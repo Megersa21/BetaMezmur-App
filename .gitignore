@@ -70,3 +70,8 @@ build/
 # Operating system
 .DS_Store
 Thumbs.db
+# React Admin Dashboard
+betamezmur-admin/node_modules/
+betamezmur-admin/dist/
+betamezmur-admin/.vite/
+betamezmur-admin/npm-debug.log*
