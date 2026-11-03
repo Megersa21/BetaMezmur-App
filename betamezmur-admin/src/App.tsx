@@ -1,9 +1,18 @@
 import { useState, type FormEvent } from 'react';
+import Categories from './components/categories/Categories';
+import {
+  initialCategories,
+  generateImagePath,
+  type Category,
+  type Language,
+} from './components/categories/categoriesData';
 import RichTextEditor from './components/RichTextEditor';
+import { useLanguage } from './i18n/LanguageContext';
+import type { TranslationKey } from './i18n/translations';
 import './App.css';
 
 type Role = 'Super Admin' | 'Language Admin' | 'Minor Admin';
-type Language = 'Amharic' | 'Afaan Oromoo';
+
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published';
 
 type Page =
@@ -16,13 +25,6 @@ type Page =
   | 'Audit Logs'
   | 'Notifications'
   | 'Settings';
-
-type Category = {
-  id: number;
-  oromoName: string;
-  amharicName: string;
-  imagePath: string;
-};
 
 type Hymn = {
   id: number;
@@ -39,43 +41,35 @@ type Hymn = {
 
 type HymnValues = Omit<Hymn, 'id' | 'createdBy' | 'revisionOf'>;
 
-type MenuItem = {
-  name: Page;
-  icon: string;
+const pageKeys: Record<Page, TranslationKey> = {
+  Dashboard: 'dashboard',
+  Categories: 'categories',
+  'Manage Hymns': 'manageHymns',
+  'Approval Requests': 'approvalRequests',
+  'User Management': 'userManagement',
+  'Archived Hymns': 'archivedHymns',
+  'Audit Logs': 'auditLogs',
+  Notifications: 'notifications',
+  Settings: 'settings',
 };
 
-const initialCategories: Category[] = [
-  {
-    id: 1,
-    oromoName: "Qulqulluu Gabri'eel",
-    amharicName: 'ቅዱስ ገብርኤል',
-    imagePath: 'assets/images/categories/st-gabriel.jpg',
-  },
-  {
-    id: 2,
-    oromoName: 'Qulqulleettii Maariyaam',
-    amharicName: 'ቅድስት ማርያም',
-    imagePath: 'assets/images/categories/st-mary.jpg',
-  },
-  {
-    id: 3,
-    oromoName: "Qulqulluu Mikaa'el",
-    amharicName: 'ቅዱስ ሚካኤል',
-    imagePath: 'assets/images/categories/st-michael.jpg',
-  },
-  {
-    id: 4,
-    oromoName: 'Qulqulloota Hunda',
-    amharicName: 'ሁሉም ቅዱሳን',
-    imagePath: 'assets/images/categories/all-saints.jpg',
-  },
-  {
-    id: 5,
-    oromoName: 'Gooftaa',
-    amharicName: 'ጌታ',
-    imagePath: 'assets/images/categories/the-lord.jpg',
-  },
-];
+const roleKeys: Record<Role, TranslationKey> = {
+  'Super Admin': 'superAdmin',
+  'Language Admin': 'languageAdmin',
+  'Minor Admin': 'minorAdmin',
+};
+
+const roleDescriptionKeys: Record<Role, TranslationKey> = {
+  'Super Admin': 'fullApplicationControl',
+  'Language Admin': 'languageContentManager',
+  'Minor Admin': 'hymnContributor',
+};
+
+const statusKeys: Record<HymnStatus, TranslationKey> = {
+  Draft: 'draft',
+  'Pending Approval': 'pending',
+  Published: 'published',
+};
 
 const initialHymns: Hymn[] = [
   {
@@ -124,49 +118,51 @@ const initialHymns: Hymn[] = [
   },
 ];
 
-function generateImagePath(categoryName: string): string {
-  const slug = categoryName
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-
-  return `assets/images/categories/${slug || 'new-category'}.jpg`;
-}
-
-const roleDescriptions: Record<Role, string> = {
-  'Super Admin': 'Full application control',
-  'Language Admin': 'Language content manager',
-  'Minor Admin': 'Hymn contributor',
-};
-
 function App() {
+  const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
+
   const [role, setRole] = useState<Role>('Super Admin');
+
+  // Assigned language for Language Admin and Minor Admin.
   const [language, setLanguage] = useState<Language>('Afaan Oromoo');
+
+  // Category display language is independent of the assigned language
+  // and the interface language.
+  const [categoryDisplayLanguage, setCategoryDisplayLanguage] =
+    useState<Language>('Afaan Oromoo');
+
   const [activePage, setActivePage] = useState<Page>('Dashboard');
+
   const [categories, setCategories] = useState<Category[]>(initialCategories);
+
   const [hymns, setHymns] = useState<Hymn[]>(initialHymns);
+
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [showHymnForm, setShowHymnForm] = useState(false);
   const [editingHymn, setEditingHymn] = useState<Hymn | null>(null);
 
-  const menuItems: MenuItem[] = [
+  const menuItems: { name: Page; icon: string }[] = [
     { name: 'Dashboard', icon: '▦' },
+
     ...(role === 'Super Admin'
       ? [{ name: 'Categories' as Page, icon: '▤' }]
       : []),
+
     { name: 'Manage Hymns', icon: '♫' },
+
     ...(role === 'Super Admin'
       ? [
           { name: 'Approval Requests' as Page, icon: '✓' },
           { name: 'User Management' as Page, icon: '♙' },
         ]
       : []),
+
     { name: 'Archived Hymns', icon: '▣' },
+
     ...(role === 'Super Admin'
       ? [{ name: 'Audit Logs' as Page, icon: '◷' }]
       : []),
+
     { name: 'Notifications', icon: '♧' },
     { name: 'Settings', icon: '⚙' },
   ];
@@ -187,10 +183,11 @@ function App() {
         imagePath: generateImagePath(names.oromoName),
       },
     ]);
+
     setShowCategoryForm(false);
   }
 
-  function canEditHymn(hymn: Hymn): boolean {
+  function canEditHymn(hymn: Hymn) {
     if (role === 'Super Admin') return true;
 
     if (hymn.language !== language) return false;
@@ -218,20 +215,19 @@ function App() {
 
   function saveHymn(values: HymnValues) {
     if (!editingHymn) {
-      const newHymn: Hymn = {
-        ...values,
-        id: Date.now(),
-        createdBy: role,
-      };
-
-      setHymns((previous) => [newHymn, ...previous]);
+      setHymns((previous) => [
+        {
+          ...values,
+          id: Date.now(),
+          createdBy: role,
+        },
+        ...previous,
+      ]);
     } else {
       const isMinorPublishedEdit =
         role === 'Minor Admin' && editingHymn.status === 'Published';
 
       if (isMinorPublishedEdit) {
-        // Keep the published hymn unchanged.
-        // Store the proposed changes as a separate approval request.
         const revision: Hymn = {
           ...values,
           id: Date.now(),
@@ -242,17 +238,9 @@ function App() {
 
         setHymns((previous) => [revision, ...previous]);
       } else {
-        // Editing an existing draft or an existing revision.
         setHymns((previous) =>
           previous.map((hymn) =>
-            hymn.id === editingHymn.id
-              ? {
-                  ...hymn,
-                  ...values,
-                  status:
-                    role === 'Minor Admin' ? values.status : values.status,
-                }
-              : hymn,
+            hymn.id === editingHymn.id ? { ...hymn, ...values } : hymn,
           ),
         );
       }
@@ -264,24 +252,23 @@ function App() {
 
   function handleApprovalDecision(id: number, approved: boolean) {
     setHymns((previous) => {
-      const submittedHymn = previous.find((hymn) => hymn.id === id);
+      const submitted = previous.find((hymn) => hymn.id === id);
 
-      if (!submittedHymn) return previous;
+      if (!submitted) return previous;
 
-      // This is an edit request for an existing published hymn.
-      if (submittedHymn.revisionOf !== undefined) {
+      if (submitted.revisionOf !== undefined) {
         if (approved) {
           return previous
             .map((hymn) =>
-              hymn.id === submittedHymn.revisionOf
+              hymn.id === submitted.revisionOf
                 ? {
                     ...hymn,
-                    title: submittedHymn.title,
-                    language: submittedHymn.language,
-                    category: submittedHymn.category,
-                    lyrics: submittedHymn.lyrics,
-                    source: submittedHymn.source,
-                    permissionConfirmed: submittedHymn.permissionConfirmed,
+                    title: submitted.title,
+                    language: submitted.language,
+                    category: submitted.category,
+                    lyrics: submitted.lyrics,
+                    source: submitted.source,
+                    permissionConfirmed: submitted.permissionConfirmed,
                     status: 'Published' as HymnStatus,
                   }
                 : hymn,
@@ -289,13 +276,11 @@ function App() {
             .filter((hymn) => hymn.id !== id);
         }
 
-        // Keep a rejected revision as a draft so it can be corrected.
         return previous.map((hymn) =>
           hymn.id === id ? { ...hymn, status: 'Draft' as HymnStatus } : hymn,
         );
       }
 
-      // This is a new hymn submission.
       return previous.map((hymn) =>
         hymn.id === id
           ? {
@@ -310,25 +295,26 @@ function App() {
   }
 
   const pageTitle = showCategoryForm
-    ? 'Add Category'
+    ? t('addCategory')
     : showHymnForm
       ? editingHymn
-        ? 'Edit Hymn'
-        : 'Add New Hymn'
-      : activePage;
+        ? t('editHymnInformation')
+        : t('addNewHymn')
+      : t(pageKeys[activePage]);
 
   return (
     <div className="app-layout">
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-icon">B</div>
+
           <div>
             <h2>BetaMezmur</h2>
-            <span>ADMIN PANEL</span>
+            <span>{t('adminPanel')}</span>
           </div>
         </div>
 
-        <div className="sidebar-label">WORKSPACE</div>
+        <div className="sidebar-label">{t('workspace')}</div>
 
         <nav className="navigation">
           {menuItems.map((item) => (
@@ -338,7 +324,8 @@ function App() {
               onClick={() => navigate(item.name)}
             >
               <span className="nav-icon">{item.icon}</span>
-              <span>{item.name}</span>
+              <span>{t(pageKeys[item.name])}</span>
+
               {item.name === 'Approval Requests' && role === 'Super Admin' && (
                 <span className="nav-count">
                   {
@@ -353,9 +340,10 @@ function App() {
 
         <div className="sidebar-bottom">
           <div className="admin-avatar">{role.charAt(0)}</div>
+
           <div className="admin-details">
-            <strong>{role}</strong>
-            <span>{roleDescriptions[role]}</span>
+            <strong>{t(roleKeys[role])}</strong>
+            <span>{t(roleDescriptionKeys[role])}</span>
           </div>
         </div>
       </aside>
@@ -369,7 +357,8 @@ function App() {
 
           <div className="topbar-right">
             <label className="role-switcher">
-              <span>Preview role</span>
+              <span>{t('previewRole')}</span>
+
               <select
                 value={role}
                 onChange={(event) => {
@@ -380,15 +369,20 @@ function App() {
                   setActivePage('Dashboard');
                 }}
               >
-                <option value="Super Admin">Super Admin</option>
-                <option value="Language Admin">Language Admin</option>
-                <option value="Minor Admin">Minor Admin</option>
+                {(
+                  ['Super Admin', 'Language Admin', 'Minor Admin'] as Role[]
+                ).map((item) => (
+                  <option key={item} value={item}>
+                    {t(roleKeys[item])}
+                  </option>
+                ))}
               </select>
             </label>
 
             {role !== 'Super Admin' && (
               <label className="role-switcher language-switcher">
-                <span>Assigned language</span>
+                <span>{t('assignedLanguage')}</span>
+
                 <select
                   value={language}
                   onChange={(event) =>
@@ -401,10 +395,32 @@ function App() {
               </label>
             )}
 
+            <label className="role-switcher interface-language-switcher">
+              <span>
+                {interfaceLanguage === 'am'
+                  ? 'የበይነገጽ ቋንቋ'
+                  : interfaceLanguage === 'om'
+                    ? 'Afaan Interfeeysii'
+                    : 'Interface language'}
+              </span>
+
+              <select
+                value={interfaceLanguage}
+                onChange={(event) =>
+                  setInterfaceLanguage(event.target.value as 'en' | 'am' | 'om')
+                }
+                aria-label="Interface language"
+              >
+                <option value="en">English</option>
+                <option value="am">አማርኛ</option>
+                <option value="om">Afaan Oromoo</option>
+              </select>
+            </label>
+
             <button
               className="notification-button"
               onClick={() => navigate('Notifications')}
-              aria-label="Open notifications"
+              aria-label={t('notifications')}
             >
               ♧
               <span className="notification-dot" />
@@ -434,6 +450,8 @@ function App() {
           ) : (
             <Categories
               categories={categories}
+              language={categoryDisplayLanguage}
+              onLanguageChange={setCategoryDisplayLanguage}
               onAdd={() => setShowCategoryForm(true)}
             />
           ))}
@@ -498,6 +516,8 @@ function Dashboard({
   hymns: Hymn[];
   onNavigate: (page: Page) => void;
 }) {
+  const { t } = useLanguage();
+
   const isSuperAdmin = role === 'Super Admin';
   const isMinorAdmin = role === 'Minor Admin';
 
@@ -508,77 +528,68 @@ function Dashboard({
   const stats = isSuperAdmin
     ? [
         {
-          title: 'Total Categories',
-          value: String(categoriesCount),
+          title: t('totalCategories'),
+          value: categoriesCount,
           icon: '▤',
         },
         {
-          title: 'Total Hymns',
-          value: String(hymns.length),
+          title: t('totalHymns'),
+          value: hymns.length,
           icon: '♫',
         },
         {
-          title: 'Published Hymns',
-          value: String(
-            hymns.filter((hymn) => hymn.status === 'Published').length,
-          ),
+          title: t('publishedHymns'),
+          value: hymns.filter((hymn) => hymn.status === 'Published').length,
           icon: '✓',
         },
         {
-          title: 'Pending Approval',
-          value: String(
-            hymns.filter((hymn) => hymn.status === 'Pending Approval').length,
-          ),
+          title: t('pendingApproval'),
+          value: hymns.filter((hymn) => hymn.status === 'Pending Approval')
+            .length,
           icon: '◷',
         },
       ]
     : isMinorAdmin
       ? [
           {
-            title: 'My Drafts',
-            value: String(
-              visibleHymns.filter(
-                (hymn) =>
-                  hymn.status === 'Draft' && hymn.createdBy === 'Minor Admin',
-              ).length,
-            ),
+            title: t('myDrafts'),
+            value: visibleHymns.filter(
+              (hymn) =>
+                hymn.status === 'Draft' && hymn.createdBy === 'Minor Admin',
+            ).length,
             icon: '✎',
           },
           {
-            title: 'Pending Approval',
-            value: String(
-              visibleHymns.filter((hymn) => hymn.status === 'Pending Approval')
-                .length,
-            ),
+            title: t('pendingApproval'),
+            value: visibleHymns.filter(
+              (hymn) => hymn.status === 'Pending Approval',
+            ).length,
             icon: '◷',
           },
           {
-            title: 'My Contributions',
-            value: String(
-              visibleHymns.filter((hymn) => hymn.createdBy === 'Minor Admin')
-                .length,
-            ),
+            title: t('myContributions'),
+            value: visibleHymns.filter(
+              (hymn) => hymn.createdBy === 'Minor Admin',
+            ).length,
             icon: '♫',
           },
         ]
       : [
           {
-            title: 'Total Hymns',
-            value: String(visibleHymns.length),
+            title: t('totalHymns'),
+            value: visibleHymns.length,
             icon: '♫',
           },
           {
-            title: 'Published Hymns',
-            value: String(
-              visibleHymns.filter((hymn) => hymn.status === 'Published').length,
-            ),
+            title: t('publishedHymns'),
+            value: visibleHymns.filter((hymn) => hymn.status === 'Published')
+              .length,
             icon: '✓',
           },
           {
-            title: 'Draft Hymns',
-            value: String(
-              visibleHymns.filter((hymn) => hymn.status === 'Draft').length,
-            ),
+            title: t('draftHymns'),
+            value: visibleHymns.filter((hymn) => hymn.status === 'Draft')
+              .length,
             icon: '✎',
           },
         ];
@@ -587,20 +598,30 @@ function Dashboard({
     <section className="page-content">
       <div className="welcome-section">
         <div>
-          <span className="welcome-eyebrow">BETAMEZMUR CONTENT MANAGEMENT</span>
-          <h2>Welcome back, {role}!</h2>
+          <span className="welcome-eyebrow">{t('contentManagement')}</span>
+
+          <h2>
+            {t('welcomeBack')}, {t(roleKeys[role])}!
+          </h2>
+
           <p>
             {isSuperAdmin
-              ? 'Oversee hymn content, administrators, and publishing activity.'
-              : `Manage ${language} hymn content and keep the collection updated.`}
+              ? t('overseeContent')
+              : t('manageLanguageContent', { language })}
           </p>
         </div>
+
         <div className="welcome-icon">♫</div>
       </div>
 
       <div className="stats-grid">
         {stats.map((stat) => (
-          <StatCard key={stat.title} {...stat} />
+          <StatCard
+            key={stat.title}
+            title={stat.title}
+            value={String(stat.value)}
+            icon={stat.icon}
+          />
         ))}
       </div>
 
@@ -609,8 +630,8 @@ function Dashboard({
           <div className="content-card">
             <div className="section-heading">
               <div>
-                <h2>Language overview</h2>
-                <p>Hymn collection by language</p>
+                <h2>{t('languageOverview')}</h2>
+                <p>{t('collectionByLanguage')}</p>
               </div>
             </div>
 
@@ -619,6 +640,7 @@ function Dashboard({
                 const count = hymns.filter(
                   (hymn) => hymn.language === lang,
                 ).length;
+
                 const percentage = hymns.length
                   ? `${(count / hymns.length) * 100}%`
                   : '0%';
@@ -627,8 +649,11 @@ function Dashboard({
                   <div className="language-row" key={lang}>
                     <div>
                       <strong>{lang}</strong>
-                      <span>{count} hymns</span>
+                      <span>
+                        {count} {t('hymns')}
+                      </span>
                     </div>
+
                     <div className="progress-track">
                       <div style={{ width: percentage }} />
                     </div>
@@ -641,15 +666,17 @@ function Dashboard({
           <div className="content-card quick-actions">
             <div className="section-heading">
               <div>
-                <h2>Quick actions</h2>
-                <p>Common administration tasks</p>
+                <h2>{t('quickActions')}</h2>
+                <p>{t('commonTasks')}</p>
               </div>
             </div>
+
             <button onClick={() => onNavigate('Categories')}>
-              ＋ Manage categories
+              ＋ {t('manageCategories')}
             </button>
+
             <button onClick={() => onNavigate('User Management')}>
-              ＋ Manage administrators
+              ＋ {t('manageAdministrators')}
             </button>
           </div>
         </div>
@@ -657,11 +684,8 @@ function Dashboard({
 
       {isMinorAdmin && (
         <div className="content-card notice-card">
-          <h2>Submission reminder</h2>
-          <p>
-            Your submitted hymns and updates must be reviewed by a Super Admin
-            before they are published.
-          </p>
+          <h2>{t('submissionReminder')}</h2>
+          <p>{t('submissionReminderText')}</p>
         </div>
       )}
 
@@ -670,16 +694,16 @@ function Dashboard({
           <div>
             <h2>
               {isMinorAdmin
-                ? 'My recent contributions'
-                : 'Recently added hymns'}
+                ? t('recentContributions')
+                : t('recentlyAddedHymns')}
             </h2>
+
             <p>
-              {isMinorAdmin
-                ? 'Track your hymn submissions.'
-                : 'Review recent hymn content.'}
+              {isMinorAdmin ? t('trackSubmissions') : t('reviewRecentContent')}
             </p>
           </div>
         </div>
+
         <HymnTable
           hymns={visibleHymns.filter(
             (hymn) => !isMinorAdmin || hymn.createdBy === 'Minor Admin',
@@ -699,88 +723,63 @@ function StatCard({
   value: string;
   icon: string;
 }) {
+  const { t } = useLanguage();
+
   return (
     <div className="stat-card">
       <div className="stat-icon">{icon}</div>
       <p>{title}</p>
       <h2>{value}</h2>
-      <span>Current session data</span>
+      <span>{t('currentSessionData')}</span>
     </div>
   );
 }
 
 function HymnTable({ hymns }: { hymns: Hymn[] }) {
+  const { t } = useLanguage();
+
   return (
     <div className="table-wrapper">
       <table>
         <thead>
           <tr>
-            <th>Hymn title</th>
-            <th>Category</th>
-            <th>Language</th>
-            <th>Status</th>
+            <th>{t('hymnTitle')}</th>
+            <th>{t('category')}</th>
+            <th>{t('language')}</th>
+            <th>{t('status')}</th>
           </tr>
         </thead>
+
         <tbody>
           {hymns.map((hymn) => (
             <tr key={hymn.id}>
               <td>
                 <strong>{hymn.title}</strong>
               </td>
+
               <td>{hymn.category}</td>
               <td>{hymn.language}</td>
+
               <td>
                 <span
                   className={`status ${hymn.status
                     .toLowerCase()
                     .replace(' ', '-')}`}
                 >
-                  {hymn.status}
+                  {t(statusKeys[hymn.status])}
                 </span>
               </td>
             </tr>
           ))}
+
           {hymns.length === 0 && (
             <tr>
-              <td colSpan={4}>No hymns found.</td>
+              <td colSpan={4}>{t('noHymnsFound')}</td>
             </tr>
           )}
         </tbody>
       </table>
     </div>
-  );
-}
-
-function Categories({
-  categories,
-  onAdd,
-}: {
-  categories: Category[];
-  onAdd: () => void;
-}) {
-  return (
-    <section className="page-content">
-      <div className="section-heading page-heading">
-        <div>
-          <h2>Hymn Categories</h2>
-          <p>Organize hymns into their appropriate categories.</p>
-        </div>
-        <button className="primary-button" onClick={onAdd}>
-          ＋ Add Category
-        </button>
-      </div>
-
-      <div className="category-grid">
-        {categories.map((category) => (
-          <div className="category-card" key={category.id}>
-            <div className="category-icon">✦</div>
-            <h3>{category.oromoName}</h3>
-            <p>{category.amharicName}</p>
-            <span className="category-image-path">{category.imagePath}</span>
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }
 
@@ -791,19 +790,21 @@ function CategoryForm({
   onSave: (names: { oromoName: string; amharicName: string }) => void;
   onCancel: () => void;
 }) {
+  const { t } = useLanguage();
+
   const [oromoName, setOromoName] = useState('');
   const [amharicName, setAmharicName] = useState('');
   const [error, setError] = useState('');
 
   const generatedImagePath = oromoName.trim()
     ? generateImagePath(oromoName)
-    : 'Enter an Afaan Oromoo name to generate the image path';
+    : t('enterOromoName');
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!oromoName.trim() || !amharicName.trim()) {
-      setError('Please enter both Afaan Oromoo and Amharic names.');
+      setError(t('enterBothCategoryNames'));
       return;
     }
 
@@ -818,13 +819,14 @@ function CategoryForm({
       <div className="content-card category-form-card">
         <div className="section-heading">
           <div>
-            <h2>New Category Information</h2>
-            <p>Enter the category names in both supported languages.</p>
+            <h2>{t('newCategoryInformation')}</h2>
+            <p>{t('enterCategoryNames')}</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="category-form">
-          <label htmlFor="oromoName">Category name — Afaan Oromoo</label>
+          <label htmlFor="oromoName">{t('categoryNameOromo')}</label>
+
           <input
             id="oromoName"
             value={oromoName}
@@ -832,7 +834,8 @@ function CategoryForm({
             placeholder="Example: Qulqulluu Gabri'eel"
           />
 
-          <label htmlFor="amharicName">Category name — Amharic</label>
+          <label htmlFor="amharicName">{t('categoryNameAmharic')}</label>
+
           <input
             id="amharicName"
             value={amharicName}
@@ -840,12 +843,11 @@ function CategoryForm({
             placeholder="ምሳሌ፡ ቅዱስ ገብርኤል"
           />
 
-          <label>Automatically generated category image path</label>
+          <label>{t('generatedImagePath')}</label>
+
           <div className="category-image-path">{generatedImagePath}</div>
 
-          <p className="form-hint">
-            Add the corresponding image file to the Flutter assets folder later.
-          </p>
+          <p className="form-hint">{t('categoryImageHint')}</p>
 
           {error && <p className="form-error">{error}</p>}
 
@@ -855,10 +857,11 @@ function CategoryForm({
               className="secondary-button"
               onClick={onCancel}
             >
-              Cancel
+              {t('cancel')}
             </button>
+
             <button type="submit" className="primary-button">
-              Save Category
+              {t('saveCategory')}
             </button>
           </div>
         </form>
@@ -882,6 +885,8 @@ function HymnForm({
   onSave: (hymn: HymnValues) => void;
   onCancel: () => void;
 }) {
+  const { t } = useLanguage();
+
   const [title, setTitle] = useState(initialHymn?.title ?? '');
 
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(
@@ -904,13 +909,17 @@ function HymnForm({
   );
 
   const [lyrics, setLyrics] = useState(initialHymn?.lyrics ?? '');
+
   const [source, setSource] = useState(initialHymn?.source ?? '');
+
   const [permissionConfirmed, setPermissionConfirmed] = useState(
     initialHymn?.permissionConfirmed ?? false,
   );
+
   const [error, setError] = useState('');
 
   const isEditing = initialHymn !== null;
+
   const isMinorPublishedEdit =
     role === 'Minor Admin' && initialHymn?.status === 'Published';
 
@@ -922,24 +931,22 @@ function HymnForm({
     setError('');
 
     if (!title.trim()) {
-      setError('Please enter the hymn title.');
+      setError(t('enterHymnTitleError'));
       return;
     }
 
     if (!selectedCategory) {
-      setError('Please select a category.');
+      setError(t('selectCategoryError'));
       return;
     }
 
     if (!lyrics.replace(/<[^>]*>/g, '').trim()) {
-      setError('Please enter the hymn lyrics.');
+      setError(t('enterLyricsError'));
       return;
     }
 
     if (status !== 'Draft' && (!source.trim() || !permissionConfirmed)) {
-      setError(
-        'A source and copyright permission confirmation are required before submission or publishing.',
-      );
+      setError(t('copyrightRequired'));
       return;
     }
 
@@ -968,15 +975,18 @@ function HymnForm({
       <div className="content-card hymn-form-card">
         <div className="section-heading">
           <div>
-            <h2>{isEditing ? 'Edit Hymn Information' : 'Hymn Information'}</h2>
+            <h2>
+              {isEditing ? t('editHymnInformation') : t('hymnInformation')}
+            </h2>
+
             <p>
               {isMinorPublishedEdit
-                ? 'Your changes will be submitted for approval. The published hymn will remain unchanged until approval.'
+                ? t('publishedEditDescription')
                 : role === 'Minor Admin'
-                  ? 'Save your work as a draft or submit it for approval.'
+                  ? t('minorAdminDescription')
                   : isEditing
-                    ? 'Update the hymn information and save your changes.'
-                    : 'Add hymn content to the collection.'}
+                    ? t('editHymnDescription')
+                    : t('addHymnDescription')}
             </p>
           </div>
         </div>
@@ -984,18 +994,20 @@ function HymnForm({
         <form className="hymn-form" onSubmit={handleSubmit}>
           <div className="hymn-form-grid">
             <div className="hymn-field">
-              <label htmlFor="hymn-title">Hymn title *</label>
+              <label htmlFor="hymn-title">{t('hymnTitleRequired')}</label>
+
               <input
                 id="hymn-title"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="Enter the hymn title"
+                placeholder={t('enterHymnTitle')}
                 maxLength={150}
               />
             </div>
 
             <div className="hymn-field">
-              <label htmlFor="hymn-language">Language *</label>
+              <label htmlFor="hymn-language">{t('language')} *</label>
+
               <select
                 id="hymn-language"
                 value={selectedLanguage}
@@ -1010,7 +1022,8 @@ function HymnForm({
             </div>
 
             <div className="hymn-field full-width">
-              <label htmlFor="hymn-category">Category *</label>
+              <label htmlFor="hymn-category">{t('selectCategory')}</label>
+
               <select
                 id="hymn-category"
                 value={categoryId}
@@ -1028,25 +1041,25 @@ function HymnForm({
           </div>
 
           <div className="hymn-field">
-            <label>Hymn lyrics *</label>
-            <p className="form-hint">
-              Write in Amharic (Ge'ez) or Afaan Oromoo (Qubee). Use the toolbar
-              to format your lyrics.
-            </p>
+            <label>{t('hymnLyrics')}</label>
+
+            <p className="form-hint">{t('lyricsInstruction')}</p>
+
             <RichTextEditor
               content={lyrics}
               onChange={setLyrics}
-              placeholder="Start writing the hymn lyrics..."
+              placeholder={t('lyricsPlaceholder')}
             />
           </div>
 
           <div className="hymn-field">
-            <label htmlFor="hymn-source">Source / Copyright information</label>
+            <label htmlFor="hymn-source">{t('copyrightInformation')}</label>
+
             <input
               id="hymn-source"
               value={source}
               onChange={(event) => setSource(event.target.value)}
-              placeholder="Enter the source or copyright permission details"
+              placeholder={t('sourcePlaceholder')}
               maxLength={500}
             />
           </div>
@@ -1057,10 +1070,8 @@ function HymnForm({
               checked={permissionConfirmed}
               onChange={(event) => setPermissionConfirmed(event.target.checked)}
             />
-            <span>
-              I confirm that I have the right or permission to submit and
-              publish this hymn.
-            </span>
+
+            <span>{t('permissionConfirmation')}</span>
           </label>
 
           {error && <p className="form-error">{error}</p>}
@@ -1071,7 +1082,7 @@ function HymnForm({
               className="secondary-button"
               onClick={onCancel}
             >
-              Cancel
+              {t('cancel')}
             </button>
 
             <button
@@ -1079,15 +1090,15 @@ function HymnForm({
               className="secondary-button"
               onClick={() => submit('Draft')}
             >
-              Save Draft
+              {t('saveDraft')}
             </button>
 
             <button type="submit" className="primary-button">
               {role === 'Minor Admin'
-                ? 'Submit for Approval'
+                ? t('submitForApproval')
                 : isEditing
-                  ? 'Save Changes'
-                  : 'Publish Hymn'}
+                  ? t('saveChanges')
+                  : t('publishHymn')}
             </button>
           </div>
         </form>
@@ -1111,6 +1122,8 @@ function ManageHymns({
   onEdit: (hymn: Hymn) => void;
   canEditHymn: (hymn: Hymn) => boolean;
 }) {
+  const { t } = useLanguage();
+
   const visibleHymns =
     role === 'Super Admin'
       ? hymns
@@ -1120,26 +1133,27 @@ function ManageHymns({
     <section className="page-content">
       <div className="section-heading page-heading">
         <div>
-          <h2>Manage Hymns</h2>
+          <h2>{t('manageHymns')}</h2>
+
           <p>
             {role === 'Super Admin'
-              ? 'Manage hymns in both supported languages.'
-              : `Manage ${language} hymns.`}
+              ? t('manageBothLanguages')
+              : t('manageLanguageHymns', { language })}
           </p>
         </div>
 
         <button className="primary-button" onClick={onAdd}>
-          ＋ Add New Hymn
+          ＋ {t('addNewHymn')}
         </button>
       </div>
 
       <div className="content-card">
         <div className="section-heading">
           <div>
-            <h2>Hymn Collection</h2>
+            <h2>{t('hymnCollection')}</h2>
+
             <p>
-              {visibleHymns.length} hymn
-              {visibleHymns.length === 1 ? '' : 's'} in this collection.
+              {visibleHymns.length} {t('hymns')}
             </p>
           </div>
         </div>
@@ -1148,11 +1162,11 @@ function ManageHymns({
           <table>
             <thead>
               <tr>
-                <th>Hymn title</th>
-                <th>Category</th>
-                <th>Language</th>
-                <th>Status</th>
-                <th>Action</th>
+                <th>{t('hymnTitle')}</th>
+                <th>{t('category')}</th>
+                <th>{t('language')}</th>
+                <th>{t('status')}</th>
+                <th>{t('actions')}</th>
               </tr>
             </thead>
 
@@ -1161,21 +1175,27 @@ function ManageHymns({
                 <tr key={hymn.id}>
                   <td>
                     <strong>{hymn.title}</strong>
+
                     {hymn.revisionOf !== undefined && (
-                      <small className="revision-label">Proposed update</small>
+                      <small className="revision-label">
+                        {t('proposedUpdate')}
+                      </small>
                     )}
                   </td>
+
                   <td>{hymn.category}</td>
                   <td>{hymn.language}</td>
+
                   <td>
                     <span
                       className={`status ${hymn.status
                         .toLowerCase()
                         .replace(' ', '-')}`}
                     >
-                      {hymn.status}
+                      {t(statusKeys[hymn.status])}
                     </span>
                   </td>
+
                   <td>
                     {canEditHymn(hymn) ? (
                       <button
@@ -1183,10 +1203,10 @@ function ManageHymns({
                         className="secondary-button edit-hymn-button"
                         onClick={() => onEdit(hymn)}
                       >
-                        Edit
+                        {t('edit')}
                       </button>
                     ) : (
-                      <span className="form-hint">View only</span>
+                      <span className="form-hint">{t('viewOnly')}</span>
                     )}
                   </td>
                 </tr>
@@ -1194,7 +1214,7 @@ function ManageHymns({
 
               {visibleHymns.length === 0 && (
                 <tr>
-                  <td colSpan={5}>No hymns found.</td>
+                  <td colSpan={5}>{t('noHymnsFound')}</td>
                 </tr>
               )}
             </tbody>
@@ -1212,6 +1232,8 @@ function ApprovalRequests({
   hymns: Hymn[];
   onDecision: (id: number, approved: boolean) => void;
 }) {
+  const { t } = useLanguage();
+
   const pending = hymns.filter((hymn) => hymn.status === 'Pending Approval');
 
   return (
@@ -1219,29 +1241,35 @@ function ApprovalRequests({
       <div className="content-card">
         <div className="section-heading">
           <div>
-            <h2>Pending Hymn Submissions</h2>
-            <p>Review new hymns and proposed changes from Minor Admins.</p>
+            <h2>{t('pendingSubmissions')}</h2>
+            <p>{t('reviewSubmissions')}</p>
           </div>
         </div>
 
         {pending.length === 0 ? (
-          <p className="empty-state">There are no pending hymn submissions.</p>
+          <p className="empty-state">{t('noPendingSubmissions')}</p>
         ) : (
           pending.map((hymn) => (
             <div className="approval-item" key={hymn.id}>
               <div>
                 <h3>{hymn.title}</h3>
+
                 <p>
                   {hymn.language} · {hymn.category}
                 </p>
-                <p>Submitted by: {hymn.createdBy}</p>
-                <p>Source: {hymn.source || 'Not provided'}</p>
+
+                <p>
+                  {t('submittedBy')}: {t(roleKeys[hymn.createdBy])}
+                </p>
+
+                <p>
+                  {t('source')}: {hymn.source || t('notProvided')}
+                </p>
 
                 {hymn.revisionOf !== undefined && (
                   <p>
-                    <strong>Proposed update:</strong> This request changes an
-                    existing published hymn. The original remains published
-                    until approval.
+                    <strong>{t('proposedChange')}</strong>{' '}
+                    {t('originalRemainsPublished')}
                   </p>
                 )}
               </div>
@@ -1251,13 +1279,14 @@ function ApprovalRequests({
                   className="secondary-button"
                   onClick={() => onDecision(hymn.id, false)}
                 >
-                  Reject
+                  {t('reject')}
                 </button>
+
                 <button
                   className="primary-button"
                   onClick={() => onDecision(hymn.id, true)}
                 >
-                  Approve & Publish
+                  {t('approvePublish')}
                 </button>
               </div>
             </div>
@@ -1277,30 +1306,37 @@ function PlaceholderPage({
   role: Role;
   language: Language;
 }) {
-  const descriptions: Partial<Record<Page, string>> = {
-    'Approval Requests':
-      'Review hymn submissions and changes from Minor Admins.',
-    'User Management':
-      'Create administrator accounts, assign roles, and manage access.',
-    'Archived Hymns': `View and restore archived hymns${
-      role === 'Super Admin' ? ' in both languages' : ` for ${language}`
-    }.`,
-    'Audit Logs':
-      'Review important administrative actions and security events.',
-    Notifications: 'View dashboard notifications and important updates.',
-    Settings: 'Manage your administrator account preferences.',
+  const { t } = useLanguage();
+
+  const descriptions: Partial<Record<Page, TranslationKey>> = {
+    'Approval Requests': 'reviewSubmissionsDescription',
+    'User Management': 'userManagementDescription',
+    'Archived Hymns': 'archivedHymnsDescription',
+    'Audit Logs': 'auditLogsDescription',
+    Notifications: 'notificationsDescription',
+    Settings: 'settingsDescription',
   };
+
+  const description = descriptions[page];
 
   return (
     <section className="page-content">
       <div className="content-card placeholder-card">
         <div className="placeholder-icon">✦</div>
-        <h2>{page}</h2>
+
+        <h2>{t(pageKeys[page])}</h2>
+
         <p>
-          {descriptions[page] ??
-            'This section will be implemented in a later step.'}
+          {page === 'Archived Hymns' && role === 'Super Admin'
+            ? `${t('archivedHymnsDescription')} (${t('manageBothLanguages')})`
+            : page === 'Archived Hymns' && role !== 'Super Admin'
+              ? `${t('archivedHymnsDescription')} (${language})`
+              : description
+                ? t(description)
+                : t('featureComingLater')}
         </p>
-        <span>Planned feature — not connected to the backend yet</span>
+
+        <span>{t('plannedFeature')}</span>
       </div>
     </section>
   );
