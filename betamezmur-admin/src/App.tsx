@@ -9,10 +9,14 @@ import {
 import RichTextEditor from './components/RichTextEditor';
 import { useLanguage } from './i18n/LanguageContext';
 import type { TranslationKey } from './i18n/translations';
-import './App.css';
+import './styles/global.css';
+import './styles/layout.css';
+import './styles/dashboard.css';
+import './styles/categories.css';
+import './styles/category-form.css';
+import './styles/responsive.css';
 
 type Role = 'Super Admin' | 'Language Admin' | 'Minor Admin';
-
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published';
 
 type Page =
@@ -122,24 +126,18 @@ function App() {
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
 
   const [role, setRole] = useState<Role>('Super Admin');
-
-  // Assigned language for Language Admin and Minor Admin.
   const [language, setLanguage] = useState<Language>('Afaan Oromoo');
-
-  // Category display language is independent of the assigned language
-  // and the interface language.
-  const [categoryDisplayLanguage, setCategoryDisplayLanguage] =
-    useState<Language>('Afaan Oromoo');
-
   const [activePage, setActivePage] = useState<Page>('Dashboard');
 
   const [categories, setCategories] = useState<Category[]>(initialCategories);
-
   const [hymns, setHymns] = useState<Hymn[]>(initialHymns);
 
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [showHymnForm, setShowHymnForm] = useState(false);
   const [editingHymn, setEditingHymn] = useState<Hymn | null>(null);
+
+  // Mobile navigation drawer state.
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const menuItems: { name: Page; icon: string }[] = [
     { name: 'Dashboard', icon: '▦' },
@@ -172,6 +170,7 @@ function App() {
     setShowCategoryForm(false);
     setShowHymnForm(false);
     setEditingHymn(null);
+    setIsMobileMenuOpen(false);
   }
 
   function addCategory(names: { oromoName: string; amharicName: string }) {
@@ -180,7 +179,7 @@ function App() {
       {
         id: Date.now(),
         ...names,
-        imagePath: generateImagePath(names.oromoName),
+        imagePath: generateImagePath(names.oromoName || names.amharicName),
       },
     ]);
 
@@ -304,7 +303,7 @@ function App() {
 
   return (
     <div className="app-layout">
-      <aside className="sidebar">
+      <aside className={`sidebar ${isMobileMenuOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
           <div className="brand-icon">B</div>
 
@@ -320,6 +319,7 @@ function App() {
           {menuItems.map((item) => (
             <button
               key={item.name}
+              type="button"
               className={`nav-item ${activePage === item.name ? 'active' : ''}`}
               onClick={() => navigate(item.name)}
             >
@@ -348,9 +348,28 @@ function App() {
         </div>
       </aside>
 
+      {isMobileMenuOpen && (
+        <button
+          type="button"
+          className="mobile-menu-overlay"
+          aria-label="Close navigation menu"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+
       <main className="main-content">
         <header className="topbar">
-          <div>
+          <button
+            type="button"
+            className="mobile-menu-toggle"
+            aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={isMobileMenuOpen}
+            onClick={() => setIsMobileMenuOpen((previous) => !previous)}
+          >
+            {isMobileMenuOpen ? '✕' : '☰'}
+          </button>
+
+          <div className="topbar-heading">
             <p className="breadcrumb">BetaMezmur / {pageTitle}</p>
             <h1>{pageTitle}</h1>
           </div>
@@ -367,6 +386,7 @@ function App() {
                   setShowHymnForm(false);
                   setEditingHymn(null);
                   setActivePage('Dashboard');
+                  setIsMobileMenuOpen(false);
                 }}
               >
                 {(
@@ -418,6 +438,7 @@ function App() {
             </label>
 
             <button
+              type="button"
               className="notification-button"
               onClick={() => navigate('Notifications')}
               aria-label={t('notifications')}
@@ -450,8 +471,6 @@ function App() {
           ) : (
             <Categories
               categories={categories}
-              language={categoryDisplayLanguage}
-              onLanguageChange={setCategoryDisplayLanguage}
               onAdd={() => setShowCategoryForm(true)}
             />
           ))}
@@ -783,6 +802,7 @@ function HymnTable({ hymns }: { hymns: Hymn[] }) {
   );
 }
 
+// ADD CATEGORY FORM
 function CategoryForm({
   onSave,
   onCancel,
@@ -790,27 +810,38 @@ function CategoryForm({
   onSave: (names: { oromoName: string; amharicName: string }) => void;
   onCancel: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, interfaceLanguage } = useLanguage();
 
-  const [oromoName, setOromoName] = useState('');
-  const [amharicName, setAmharicName] = useState('');
+  // English users can choose the category language.
+  // Amharic and Afaan Oromoo interfaces use their own language.
+  const [englishCategoryLanguage, setEnglishCategoryLanguage] =
+    useState<Language>('Amharic');
+
+  const selectedLanguage: Language =
+    interfaceLanguage === 'am'
+      ? 'Amharic'
+      : interfaceLanguage === 'om'
+        ? 'Afaan Oromoo'
+        : englishCategoryLanguage;
+
+  const [categoryName, setCategoryName] = useState('');
   const [error, setError] = useState('');
 
-  const generatedImagePath = oromoName.trim()
-    ? generateImagePath(oromoName)
+  const generatedImagePath = categoryName.trim()
+    ? generateImagePath(categoryName)
     : t('enterOromoName');
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!oromoName.trim() || !amharicName.trim()) {
+    if (!categoryName.trim()) {
       setError(t('enterBothCategoryNames'));
       return;
     }
 
     onSave({
-      oromoName: oromoName.trim(),
-      amharicName: amharicName.trim(),
+      oromoName: selectedLanguage === 'Afaan Oromoo' ? categoryName.trim() : '',
+      amharicName: selectedLanguage === 'Amharic' ? categoryName.trim() : '',
     });
   }
 
@@ -825,22 +856,44 @@ function CategoryForm({
         </div>
 
         <form onSubmit={handleSubmit} className="category-form">
-          <label htmlFor="oromoName">{t('categoryNameOromo')}</label>
+          {interfaceLanguage === 'en' && (
+            <div className="category-language-field">
+              <label htmlFor="category-language">{t('language')}</label>
+
+              <select
+                id="category-language"
+                className="category-language-select"
+                value={englishCategoryLanguage}
+                onChange={(event) => {
+                  setEnglishCategoryLanguage(event.target.value as Language);
+                  setCategoryName('');
+                  setError('');
+                }}
+              >
+                <option value="Amharic">Amharic</option>
+                <option value="Afaan Oromoo">Afaan Oromoo</option>
+              </select>
+            </div>
+          )}
+
+          <label htmlFor="category-name">
+            {selectedLanguage === 'Amharic'
+              ? t('categoryNameAmharic')
+              : t('categoryNameOromo')}
+          </label>
 
           <input
-            id="oromoName"
-            value={oromoName}
-            onChange={(event) => setOromoName(event.target.value)}
-            placeholder="Example: Qulqulluu Gabri'eel"
-          />
-
-          <label htmlFor="amharicName">{t('categoryNameAmharic')}</label>
-
-          <input
-            id="amharicName"
-            value={amharicName}
-            onChange={(event) => setAmharicName(event.target.value)}
-            placeholder="ምሳሌ፡ ቅዱስ ገብርኤል"
+            id="category-name"
+            value={categoryName}
+            onChange={(event) => {
+              setCategoryName(event.target.value);
+              setError('');
+            }}
+            placeholder={
+              selectedLanguage === 'Amharic'
+                ? 'ምሳሌ፡ ቅዱስ ገብርኤል'
+                : "Example: Qulqulluu Gabri'eel"
+            }
           />
 
           <label>{t('generatedImagePath')}</label>
@@ -909,7 +962,6 @@ function HymnForm({
   );
 
   const [lyrics, setLyrics] = useState(initialHymn?.lyrics ?? '');
-
   const [source, setSource] = useState(initialHymn?.source ?? '');
 
   const [permissionConfirmed, setPermissionConfirmed] = useState(
@@ -955,8 +1007,8 @@ function HymnForm({
       language: selectedLanguage,
       category:
         selectedLanguage === 'Amharic'
-          ? selectedCategory.amharicName
-          : selectedCategory.oromoName,
+          ? selectedCategory.amharicName || selectedCategory.oromoName
+          : selectedCategory.oromoName || selectedCategory.amharicName,
       lyrics,
       source: source.trim(),
       permissionConfirmed,
@@ -1032,8 +1084,8 @@ function HymnForm({
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {selectedLanguage === 'Amharic'
-                      ? category.amharicName
-                      : category.oromoName}
+                      ? category.amharicName || category.oromoName
+                      : category.oromoName || category.amharicName}
                   </option>
                 ))}
               </select>
