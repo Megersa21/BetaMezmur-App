@@ -1,7 +1,47 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import './App.css';
 
 type Page = 'Dashboard' | 'Categories' | 'Manage Hymns';
+
+type Category = {
+  id: number;
+  oromoName: string;
+  amharicName: string;
+  imagePath: string;
+};
+
+const initialCategories: Category[] = [
+  {
+    id: 1,
+    oromoName: "Qulqulluu Gabri'eel",
+    amharicName: 'ቅዱስ ገብርኤል',
+    imagePath: 'assets/images/categories/st-gabriel.jpg',
+  },
+  {
+    id: 2,
+    oromoName: 'Qulqulleettii Maariyaam',
+    amharicName: 'ቅድስት ማርያም',
+    imagePath: 'assets/images/categories/st-mary.jpg',
+  },
+  {
+    id: 3,
+    oromoName: "Qulqulluu Mikaa'el",
+    amharicName: 'ቅዱስ ሚካኤል',
+    imagePath: 'assets/images/categories/st-michael.jpg',
+  },
+  {
+    id: 4,
+    oromoName: 'Qulqulloota Hunda',
+    amharicName: 'ሁሉም ቅዱሳን',
+    imagePath: 'assets/images/categories/all-saints.jpg',
+  },
+  {
+    id: 5,
+    oromoName: 'Gooftaa',
+    amharicName: 'ጌታ',
+    imagePath: 'assets/images/categories/the-lord.jpg',
+  },
+];
 
 const recentHymns = [
   {
@@ -30,14 +70,39 @@ const recentHymns = [
   },
 ];
 
+function generateImagePath(categoryName: string): string {
+  const slug = categoryName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  return `assets/images/categories/${slug || 'new-category'}.jpg`;
+}
+
 function App() {
   const [activePage, setActivePage] = useState<Page>('Dashboard');
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [showCategoryForm, setShowCategoryForm] = useState(false);
 
   const menuItems: { name: Page; icon: string }[] = [
     { name: 'Dashboard', icon: '▦' },
     { name: 'Categories', icon: '▤' },
     { name: 'Manage Hymns', icon: '♫' },
   ];
+
+  function addCategory(names: { oromoName: string; amharicName: string }) {
+    const newCategory: Category = {
+      id: Date.now(),
+      oromoName: names.oromoName,
+      amharicName: names.amharicName,
+      imagePath: generateImagePath(names.oromoName),
+    };
+
+    setCategories((previous) => [...previous, newCategory]);
+    setShowCategoryForm(false);
+  }
 
   return (
     <div className="app-layout">
@@ -57,7 +122,10 @@ function App() {
             <button
               key={item.name}
               className={`nav-item ${activePage === item.name ? 'active' : ''}`}
-              onClick={() => setActivePage(item.name)}
+              onClick={() => {
+                setActivePage(item.name);
+                setShowCategoryForm(false);
+              }}
             >
               <span className="nav-icon">{item.icon}</span>
               {item.name}
@@ -78,9 +146,8 @@ function App() {
         <header className="topbar">
           <div>
             <p className="breadcrumb">BetaMezmur / {activePage}</p>
-            <h1>{activePage}</h1>
+            <h1>{showCategoryForm ? 'Add Category' : activePage}</h1>
           </div>
-
           <div className="topbar-right">
             <span className="admin-label">Admin Panel</span>
             <div className="top-avatar">A</div>
@@ -88,7 +155,20 @@ function App() {
         </header>
 
         {activePage === 'Dashboard' && <Dashboard />}
-        {activePage === 'Categories' && <Categories />}
+
+        {activePage === 'Categories' &&
+          (showCategoryForm ? (
+            <CategoryForm
+              onSave={addCategory}
+              onCancel={() => setShowCategoryForm(false)}
+            />
+          ) : (
+            <Categories
+              categories={categories}
+              onAdd={() => setShowCategoryForm(true)}
+            />
+          ))}
+
         {activePage === 'Manage Hymns' && <ManageHymns />}
       </main>
     </div>
@@ -179,15 +259,13 @@ function HymnTable() {
   );
 }
 
-function Categories() {
-  const categories = [
-    'St. Gabriel',
-    'St. Mary',
-    'St. Michael',
-    'All Saints',
-    'The Lord',
-  ];
-
+function Categories({
+  categories,
+  onAdd,
+}: {
+  categories: Category[];
+  onAdd: () => void;
+}) {
   return (
     <section className="page-content">
       <div className="section-heading page-heading">
@@ -195,18 +273,104 @@ function Categories() {
           <h2>Hymn Categories</h2>
           <p>Organize hymns into their appropriate categories.</p>
         </div>
-        <button className="primary-button">+ Add Category</button>
+        <button className="primary-button" onClick={onAdd}>
+          + Add Category
+        </button>
       </div>
 
       <div className="category-grid">
-        {categories.map((category, index) => (
-          <div className="category-card" key={category}>
+        {categories.map((category) => (
+          <div className="category-card" key={category.id}>
             <div className="category-icon">✦</div>
-            <h3>{category}</h3>
-            <p>Category {index + 1}</p>
-            <button className="text-button">Manage category →</button>
+            <h3>{category.oromoName}</h3>
+            <p>{category.amharicName}</p>
+            <span className="category-image-path">{category.imagePath}</span>
           </div>
         ))}
+      </div>
+    </section>
+  );
+}
+
+function CategoryForm({
+  onSave,
+  onCancel,
+}: {
+  onSave: (names: { oromoName: string; amharicName: string }) => void;
+  onCancel: () => void;
+}) {
+  const [oromoName, setOromoName] = useState('');
+  const [amharicName, setAmharicName] = useState('');
+  const [error, setError] = useState('');
+
+  const generatedImagePath = oromoName.trim()
+    ? generateImagePath(oromoName)
+    : 'Enter an Afaan Oromoo name to generate the image path';
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!oromoName.trim() || !amharicName.trim()) {
+      setError('Please enter both Afaan Oromoo and Amharic names.');
+      return;
+    }
+
+    onSave({
+      oromoName: oromoName.trim(),
+      amharicName: amharicName.trim(),
+    });
+  }
+
+  return (
+    <section className="page-content">
+      <div className="content-card category-form-card">
+        <div className="section-heading">
+          <div>
+            <h2>New Category Information</h2>
+            <p>Enter the category names in both supported languages.</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="category-form">
+          <label htmlFor="oromoName">Category name — Afaan Oromoo</label>
+          <input
+            id="oromoName"
+            value={oromoName}
+            onChange={(event) => setOromoName(event.target.value)}
+            placeholder="Example: Qulqulluu Gabri'eel"
+          />
+
+          <label htmlFor="amharicName">Category name — Amharic</label>
+          <input
+            id="amharicName"
+            value={amharicName}
+            onChange={(event) => setAmharicName(event.target.value)}
+            placeholder="ምሳሌ፡ ቅዱስ ገብርኤል"
+          />
+
+          <label>Automatically generated category image path</label>
+          <div className="category-image-path">{generatedImagePath}</div>
+          <p className="form-hint">
+            The image path is generated automatically from the Afaan Oromoo
+            category name. The corresponding image file must be added to the
+            Flutter assets folder later.
+          </p>
+
+          {error && <p className="form-error">{error}</p>}
+
+          <div className="form-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={onCancel}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="primary-button">
+              Save Category
+            </button>
+          </div>
+        </form>
       </div>
     </section>
   );
