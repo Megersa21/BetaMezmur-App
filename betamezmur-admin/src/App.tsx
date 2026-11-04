@@ -133,12 +133,14 @@ function App() {
   const [hymns, setHymns] = useState<Hymn[]>(initialHymns);
 
   const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [showHymnForm, setShowHymnForm] = useState(false);
   const [editingHymn, setEditingHymn] = useState<Hymn | null>(null);
 
-  // Mobile navigation drawer state.
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
+  // Notifications are accessed through the topbar bell, not the sidebar.
   const menuItems: { name: Page; icon: string }[] = [
     { name: 'Dashboard', icon: '▦' },
 
@@ -161,7 +163,6 @@ function App() {
       ? [{ name: 'Audit Logs' as Page, icon: '◷' }]
       : []),
 
-    { name: 'Notifications', icon: '♧' },
     { name: 'Settings', icon: '⚙' },
   ];
 
@@ -171,18 +172,36 @@ function App() {
     setShowHymnForm(false);
     setEditingHymn(null);
     setIsMobileMenuOpen(false);
+    setIsMoreMenuOpen(false);
   }
 
-  function addCategory(names: { oromoName: string; amharicName: string }) {
-    setCategories((previous) => [
-      ...previous,
-      {
-        id: Date.now(),
-        ...names,
-        imagePath: generateImagePath(names.oromoName || names.amharicName),
-      },
-    ]);
+  function saveCategory(names: { oromoName: string; amharicName: string }) {
+    if (editingCategory) {
+      setCategories((previous) =>
+        previous.map((category) =>
+          category.id === editingCategory.id
+            ? {
+                ...category,
+                ...names,
+                imagePath: generateImagePath(
+                  names.oromoName || names.amharicName,
+                ),
+              }
+            : category,
+        ),
+      );
+    } else {
+      setCategories((previous) => [
+        ...previous,
+        {
+          id: Date.now(),
+          ...names,
+          imagePath: generateImagePath(names.oromoName || names.amharicName),
+        },
+      ]);
+    }
 
+    setEditingCategory(null);
     setShowCategoryForm(false);
   }
 
@@ -293,6 +312,26 @@ function App() {
     });
   }
 
+  function changeRole(value: string) {
+    setRole(value as Role);
+    setShowCategoryForm(false);
+    setShowHymnForm(false);
+    setEditingHymn(null);
+    setActivePage('Dashboard');
+    setIsMobileMenuOpen(false);
+    setIsMoreMenuOpen(false);
+  }
+
+  function changeInterfaceLanguage(value: string) {
+    setInterfaceLanguage(value as 'en' | 'am' | 'om');
+    setIsMoreMenuOpen(false);
+  }
+
+  function changeAssignedLanguage(value: string) {
+    setLanguage(value as Language);
+    setIsMoreMenuOpen(false);
+  }
+
   const pageTitle = showCategoryForm
     ? t('addCategory')
     : showHymnForm
@@ -375,77 +414,187 @@ function App() {
           </div>
 
           <div className="topbar-right">
-            <label className="role-switcher">
-              <span>{t('previewRole')}</span>
-
-              <select
-                value={role}
-                onChange={(event) => {
-                  setRole(event.target.value as Role);
-                  setShowCategoryForm(false);
-                  setShowHymnForm(false);
-                  setEditingHymn(null);
-                  setActivePage('Dashboard');
-                  setIsMobileMenuOpen(false);
-                }}
-              >
-                {(
-                  ['Super Admin', 'Language Admin', 'Minor Admin'] as Role[]
-                ).map((item) => (
-                  <option key={item} value={item}>
-                    {t(roleKeys[item])}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {role !== 'Super Admin' && (
-              <label className="role-switcher language-switcher">
-                <span>{t('assignedLanguage')}</span>
+            {/* Desktop controls */}
+            <div className="desktop-topbar-controls">
+              <label className="role-switcher">
+                <span>{t('previewRole')}</span>
 
                 <select
-                  value={language}
-                  onChange={(event) =>
-                    setLanguage(event.target.value as Language)
-                  }
+                  value={role}
+                  onChange={(event) => changeRole(event.target.value)}
                 >
-                  <option value="Afaan Oromoo">Afaan Oromoo</option>
-                  <option value="Amharic">Amharic</option>
+                  {(
+                    ['Super Admin', 'Language Admin', 'Minor Admin'] as Role[]
+                  ).map((item) => (
+                    <option key={item} value={item}>
+                      {t(roleKeys[item])}
+                    </option>
+                  ))}
                 </select>
               </label>
-            )}
 
-            <label className="role-switcher interface-language-switcher">
-              <span>
-                {interfaceLanguage === 'am'
-                  ? 'የበይነገጽ ቋንቋ'
-                  : interfaceLanguage === 'om'
-                    ? 'Afaan Interfeeysii'
-                    : 'Interface language'}
-              </span>
+              {role !== 'Super Admin' && (
+                <label className="role-switcher language-switcher">
+                  <span>{t('assignedLanguage')}</span>
 
-              <select
-                value={interfaceLanguage}
-                onChange={(event) =>
-                  setInterfaceLanguage(event.target.value as 'en' | 'am' | 'om')
-                }
-                aria-label="Interface language"
-              >
-                <option value="en">English</option>
-                <option value="am">አማርኛ</option>
-                <option value="om">Afaan Oromoo</option>
-              </select>
-            </label>
+                  <select
+                    value={language}
+                    onChange={(event) =>
+                      changeAssignedLanguage(event.target.value)
+                    }
+                  >
+                    <option value="Afaan Oromoo">Afaan Oromoo</option>
+                    <option value="Amharic">Amharic</option>
+                  </select>
+                </label>
+              )}
 
+              <label className="role-switcher interface-language-switcher">
+                <span>
+                  {interfaceLanguage === 'am'
+                    ? 'የበይነገጽ ቋንቋ'
+                    : interfaceLanguage === 'om'
+                      ? 'Afaan Interfeeysii'
+                      : 'Interface language'}
+                </span>
+
+                <select
+                  value={interfaceLanguage}
+                  onChange={(event) =>
+                    changeInterfaceLanguage(event.target.value)
+                  }
+                  aria-label="Interface language"
+                >
+                  <option value="en">English</option>
+                  <option value="am">አማርኛ</option>
+                  <option value="om">Afaan Oromoo</option>
+                </select>
+              </label>
+            </div>
+
+            {/* Notification bell */}
             <button
               type="button"
               className="notification-button"
               onClick={() => navigate('Notifications')}
               aria-label={t('notifications')}
+              title={t('notifications')}
             >
-              ♧
+              <svg
+                viewBox="0 0 24 24"
+                width="21"
+                height="21"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                <path d="M10 21h4" />
+              </svg>
               <span className="notification-dot" />
             </button>
+
+            {/* Mobile three-dot menu */}
+            <div className="mobile-more-container">
+              <button
+                type="button"
+                className="mobile-more-button"
+                aria-label="More options"
+                aria-expanded={isMoreMenuOpen}
+                onClick={() => setIsMoreMenuOpen((previous) => !previous)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="5" r="1.8" />
+                  <circle cx="12" cy="12" r="1.8" />
+                  <circle cx="12" cy="19" r="1.8" />
+                </svg>
+              </button>
+
+              {isMoreMenuOpen && (
+                <>
+                  <button
+                    type="button"
+                    className="mobile-more-overlay"
+                    aria-label="Close options menu"
+                    onClick={() => setIsMoreMenuOpen(false)}
+                  />
+
+                  <div className="mobile-more-dropdown">
+                    <div className="mobile-more-heading">
+                      {interfaceLanguage === 'am'
+                        ? 'სხვა პარამეტრები'
+                        : interfaceLanguage === 'om'
+                          ? 'Filannoowwan biroo'
+                          : 'More options'}
+                    </div>
+
+                    <label className="mobile-option-field">
+                      <span>{t('previewRole')}</span>
+                      <select
+                        value={role}
+                        onChange={(event) => changeRole(event.target.value)}
+                      >
+                        {(
+                          [
+                            'Super Admin',
+                            'Language Admin',
+                            'Minor Admin',
+                          ] as Role[]
+                        ).map((item) => (
+                          <option key={item} value={item}>
+                            {t(roleKeys[item])}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {role !== 'Super Admin' && (
+                      <label className="mobile-option-field">
+                        <span>{t('assignedLanguage')}</span>
+                        <select
+                          value={language}
+                          onChange={(event) =>
+                            changeAssignedLanguage(event.target.value)
+                          }
+                        >
+                          <option value="Afaan Oromoo">Afaan Oromoo</option>
+                          <option value="Amharic">Amharic</option>
+                        </select>
+                      </label>
+                    )}
+
+                    <label className="mobile-option-field">
+                      <span>
+                        {interfaceLanguage === 'am'
+                          ? 'የበይነገጽ ቋንቋ'
+                          : interfaceLanguage === 'om'
+                            ? 'Afaan Interfeeysii'
+                            : 'Interface language'}
+                      </span>
+                      <select
+                        value={interfaceLanguage}
+                        onChange={(event) =>
+                          changeInterfaceLanguage(event.target.value)
+                        }
+                      >
+                        <option value="en">English</option>
+                        <option value="am">አማርኛ</option>
+                        <option value="om">Afaan Oromoo</option>
+                      </select>
+                    </label>
+                  </div>
+                </>
+              )}
+            </div>
 
             <div className="top-avatar">{role.charAt(0)}</div>
           </div>
@@ -465,13 +614,24 @@ function App() {
           role === 'Super Admin' &&
           (showCategoryForm ? (
             <CategoryForm
-              onSave={addCategory}
-              onCancel={() => setShowCategoryForm(false)}
+              initialCategory={editingCategory}
+              onSave={saveCategory}
+              onCancel={() => {
+                setShowCategoryForm(false);
+                setEditingCategory(null);
+              }}
             />
           ) : (
             <Categories
               categories={categories}
-              onAdd={() => setShowCategoryForm(true)}
+              onAdd={() => {
+                setEditingCategory(null);
+                setShowCategoryForm(true);
+              }}
+              onEdit={(category) => {
+                setEditingCategory(category);
+                setShowCategoryForm(true);
+              }}
             />
           ))}
 
@@ -546,16 +706,8 @@ function Dashboard({
 
   const stats = isSuperAdmin
     ? [
-        {
-          title: t('totalCategories'),
-          value: categoriesCount,
-          icon: '▤',
-        },
-        {
-          title: t('totalHymns'),
-          value: hymns.length,
-          icon: '♫',
-        },
+        { title: t('totalCategories'), value: categoriesCount, icon: '▤' },
+        { title: t('totalHymns'), value: hymns.length, icon: '♫' },
         {
           title: t('publishedHymns'),
           value: hymns.filter((hymn) => hymn.status === 'Published').length,
@@ -618,18 +770,15 @@ function Dashboard({
       <div className="welcome-section">
         <div>
           <span className="welcome-eyebrow">{t('contentManagement')}</span>
-
           <h2>
             {t('welcomeBack')}, {t(roleKeys[role])}!
           </h2>
-
           <p>
             {isSuperAdmin
               ? t('overseeContent')
               : t('manageLanguageContent', { language })}
           </p>
         </div>
-
         <div className="welcome-icon">♫</div>
       </div>
 
@@ -659,7 +808,6 @@ function Dashboard({
                 const count = hymns.filter(
                   (hymn) => hymn.language === lang,
                 ).length;
-
                 const percentage = hymns.length
                   ? `${(count / hymns.length) * 100}%`
                   : '0%';
@@ -672,7 +820,6 @@ function Dashboard({
                         {count} {t('hymns')}
                       </span>
                     </div>
-
                     <div className="progress-track">
                       <div style={{ width: percentage }} />
                     </div>
@@ -689,11 +836,9 @@ function Dashboard({
                 <p>{t('commonTasks')}</p>
               </div>
             </div>
-
             <button onClick={() => onNavigate('Categories')}>
               ＋ {t('manageCategories')}
             </button>
-
             <button onClick={() => onNavigate('User Management')}>
               ＋ {t('manageAdministrators')}
             </button>
@@ -716,7 +861,6 @@ function Dashboard({
                 ? t('recentContributions')
                 : t('recentlyAddedHymns')}
             </h2>
-
             <p>
               {isMinorAdmin ? t('trackSubmissions') : t('reviewRecentContent')}
             </p>
@@ -768,17 +912,14 @@ function HymnTable({ hymns }: { hymns: Hymn[] }) {
             <th>{t('status')}</th>
           </tr>
         </thead>
-
         <tbody>
           {hymns.map((hymn) => (
             <tr key={hymn.id}>
               <td>
                 <strong>{hymn.title}</strong>
               </td>
-
               <td>{hymn.category}</td>
               <td>{hymn.language}</td>
-
               <td>
                 <span
                   className={`status ${hymn.status
@@ -790,7 +931,6 @@ function HymnTable({ hymns }: { hymns: Hymn[] }) {
               </td>
             </tr>
           ))}
-
           {hymns.length === 0 && (
             <tr>
               <td colSpan={4}>{t('noHymnsFound')}</td>
@@ -801,21 +941,33 @@ function HymnTable({ hymns }: { hymns: Hymn[] }) {
     </div>
   );
 }
+// add categoiry form component
 
-// ADD CATEGORY FORM
 function CategoryForm({
+  initialCategory,
   onSave,
   onCancel,
 }: {
+  initialCategory: Category | null;
   onSave: (names: { oromoName: string; amharicName: string }) => void;
   onCancel: () => void;
 }) {
   const { t, interfaceLanguage } = useLanguage();
 
-  // English users can choose the category language.
-  // Amharic and Afaan Oromoo interfaces use their own language.
   const [englishCategoryLanguage, setEnglishCategoryLanguage] =
     useState<Language>('Amharic');
+
+  const [amharicName, setAmharicName] = useState(
+    initialCategory?.amharicName ?? '',
+  );
+
+  const [oromoName, setOromoName] = useState(initialCategory?.oromoName ?? '');
+
+  const [categoryName, setCategoryName] = useState('');
+
+  const [error, setError] = useState('');
+
+  const isEditing = initialCategory !== null;
 
   const selectedLanguage: Language =
     interfaceLanguage === 'am'
@@ -824,15 +976,22 @@ function CategoryForm({
         ? 'Afaan Oromoo'
         : englishCategoryLanguage;
 
-  const [categoryName, setCategoryName] = useState('');
-  const [error, setError] = useState('');
-
-  const generatedImagePath = categoryName.trim()
-    ? generateImagePath(categoryName)
-    : t('enterOromoName');
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (isEditing) {
+      if (!amharicName.trim() || !oromoName.trim()) {
+        setError(t('enterBothCategoryNames'));
+        return;
+      }
+
+      onSave({
+        amharicName: amharicName.trim(),
+        oromoName: oromoName.trim(),
+      });
+
+      return;
+    }
 
     if (!categoryName.trim()) {
       setError(t('enterBothCategoryNames'));
@@ -850,57 +1009,83 @@ function CategoryForm({
       <div className="content-card category-form-card">
         <div className="section-heading">
           <div>
-            <h2>{t('newCategoryInformation')}</h2>
+            <h2>{isEditing ? t('edit') : t('newCategoryInformation')}</h2>
             <p>{t('enterCategoryNames')}</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="category-form">
-          {interfaceLanguage === 'en' && (
-            <div className="category-language-field">
-              <label htmlFor="category-language">{t('language')}</label>
-
-              <select
-                id="category-language"
-                className="category-language-select"
-                value={englishCategoryLanguage}
+          {isEditing ? (
+            <>
+              <label htmlFor="category-amharic">
+                {t('categoryNameAmharic')}
+              </label>
+              <input
+                id="category-amharic"
+                value={amharicName}
                 onChange={(event) => {
-                  setEnglishCategoryLanguage(event.target.value as Language);
-                  setCategoryName('');
+                  setAmharicName(event.target.value);
                   setError('');
                 }}
-              >
-                <option value="Amharic">Amharic</option>
-                <option value="Afaan Oromoo">Afaan Oromoo</option>
-              </select>
-            </div>
+                placeholder="ምሳሌ፡ ቅዱስ ገብርኤል"
+              />
+
+              <label htmlFor="category-oromo">{t('categoryNameOromo')}</label>
+              <input
+                id="category-oromo"
+                value={oromoName}
+                onChange={(event) => {
+                  setOromoName(event.target.value);
+                  setError('');
+                }}
+                placeholder="Example: Qulqulluu Gabri'eel"
+              />
+            </>
+          ) : (
+            <>
+              {interfaceLanguage === 'en' && (
+                <div className="category-language-field">
+                  <label htmlFor="category-language">{t('language')}</label>
+
+                  <select
+                    id="category-language"
+                    className="category-language-select"
+                    value={englishCategoryLanguage}
+                    onChange={(event) => {
+                      setEnglishCategoryLanguage(
+                        event.target.value as Language,
+                      );
+                      setCategoryName('');
+                      setError('');
+                    }}
+                  >
+                    <option value="Amharic">Amharic</option>
+                    <option value="Afaan Oromoo">Afaan Oromoo</option>
+                  </select>
+                </div>
+              )}
+
+              <label htmlFor="category-name">
+                {selectedLanguage === 'Amharic'
+                  ? t('categoryNameAmharic')
+                  : t('categoryNameOromo')}
+              </label>
+
+              <input
+                id="category-name"
+                value={categoryName}
+                onChange={(event) => {
+                  setCategoryName(event.target.value);
+                  setError('');
+                }}
+                placeholder={
+                  selectedLanguage === 'Amharic'
+                    ? 'ምሳሌ፡ ቅዱስ ገብርኤል'
+                    : "Example: Qulqulluu Gabri'eel"
+                }
+              />
+            </>
           )}
-
-          <label htmlFor="category-name">
-            {selectedLanguage === 'Amharic'
-              ? t('categoryNameAmharic')
-              : t('categoryNameOromo')}
-          </label>
-
-          <input
-            id="category-name"
-            value={categoryName}
-            onChange={(event) => {
-              setCategoryName(event.target.value);
-              setError('');
-            }}
-            placeholder={
-              selectedLanguage === 'Amharic'
-                ? 'ምሳሌ፡ ቅዱስ ገብርኤል'
-                : "Example: Qulqulluu Gabri'eel"
-            }
-          />
-
-          <label>{t('generatedImagePath')}</label>
-
-          <div className="category-image-path">{generatedImagePath}</div>
-
-          <p className="form-hint">{t('categoryImageHint')}</p>
 
           {error && <p className="form-error">{error}</p>}
 
@@ -1018,7 +1203,6 @@ function HymnForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     submit(role === 'Minor Admin' ? 'Pending Approval' : 'Published');
   }
 
@@ -1030,7 +1214,6 @@ function HymnForm({
             <h2>
               {isEditing ? t('editHymnInformation') : t('hymnInformation')}
             </h2>
-
             <p>
               {isMinorPublishedEdit
                 ? t('publishedEditDescription')
@@ -1047,7 +1230,6 @@ function HymnForm({
           <div className="hymn-form-grid">
             <div className="hymn-field">
               <label htmlFor="hymn-title">{t('hymnTitleRequired')}</label>
-
               <input
                 id="hymn-title"
                 value={title}
@@ -1059,7 +1241,6 @@ function HymnForm({
 
             <div className="hymn-field">
               <label htmlFor="hymn-language">{t('language')} *</label>
-
               <select
                 id="hymn-language"
                 value={selectedLanguage}
@@ -1075,7 +1256,6 @@ function HymnForm({
 
             <div className="hymn-field full-width">
               <label htmlFor="hymn-category">{t('selectCategory')}</label>
-
               <select
                 id="hymn-category"
                 value={categoryId}
@@ -1094,9 +1274,7 @@ function HymnForm({
 
           <div className="hymn-field">
             <label>{t('hymnLyrics')}</label>
-
             <p className="form-hint">{t('lyricsInstruction')}</p>
-
             <RichTextEditor
               content={lyrics}
               onChange={setLyrics}
@@ -1106,7 +1284,6 @@ function HymnForm({
 
           <div className="hymn-field">
             <label htmlFor="hymn-source">{t('copyrightInformation')}</label>
-
             <input
               id="hymn-source"
               value={source}
@@ -1122,7 +1299,6 @@ function HymnForm({
               checked={permissionConfirmed}
               onChange={(event) => setPermissionConfirmed(event.target.checked)}
             />
-
             <span>{t('permissionConfirmation')}</span>
           </label>
 
@@ -1136,7 +1312,6 @@ function HymnForm({
             >
               {t('cancel')}
             </button>
-
             <button
               type="button"
               className="secondary-button"
@@ -1144,7 +1319,6 @@ function HymnForm({
             >
               {t('saveDraft')}
             </button>
-
             <button type="submit" className="primary-button">
               {role === 'Minor Admin'
                 ? t('submitForApproval')
@@ -1186,14 +1360,12 @@ function ManageHymns({
       <div className="section-heading page-heading">
         <div>
           <h2>{t('manageHymns')}</h2>
-
           <p>
             {role === 'Super Admin'
               ? t('manageBothLanguages')
               : t('manageLanguageHymns', { language })}
           </p>
         </div>
-
         <button className="primary-button" onClick={onAdd}>
           ＋ {t('addNewHymn')}
         </button>
@@ -1203,7 +1375,6 @@ function ManageHymns({
         <div className="section-heading">
           <div>
             <h2>{t('hymnCollection')}</h2>
-
             <p>
               {visibleHymns.length} {t('hymns')}
             </p>
@@ -1221,23 +1392,19 @@ function ManageHymns({
                 <th>{t('actions')}</th>
               </tr>
             </thead>
-
             <tbody>
               {visibleHymns.map((hymn) => (
                 <tr key={hymn.id}>
                   <td>
                     <strong>{hymn.title}</strong>
-
                     {hymn.revisionOf !== undefined && (
                       <small className="revision-label">
                         {t('proposedUpdate')}
                       </small>
                     )}
                   </td>
-
                   <td>{hymn.category}</td>
                   <td>{hymn.language}</td>
-
                   <td>
                     <span
                       className={`status ${hymn.status
@@ -1247,7 +1414,6 @@ function ManageHymns({
                       {t(statusKeys[hymn.status])}
                     </span>
                   </td>
-
                   <td>
                     {canEditHymn(hymn) ? (
                       <button
@@ -1263,7 +1429,6 @@ function ManageHymns({
                   </td>
                 </tr>
               ))}
-
               {visibleHymns.length === 0 && (
                 <tr>
                   <td colSpan={5}>{t('noHymnsFound')}</td>
@@ -1305,19 +1470,15 @@ function ApprovalRequests({
             <div className="approval-item" key={hymn.id}>
               <div>
                 <h3>{hymn.title}</h3>
-
                 <p>
                   {hymn.language} · {hymn.category}
                 </p>
-
                 <p>
                   {t('submittedBy')}: {t(roleKeys[hymn.createdBy])}
                 </p>
-
                 <p>
                   {t('source')}: {hymn.source || t('notProvided')}
                 </p>
-
                 {hymn.revisionOf !== undefined && (
                   <p>
                     <strong>{t('proposedChange')}</strong>{' '}
@@ -1325,7 +1486,6 @@ function ApprovalRequests({
                   </p>
                 )}
               </div>
-
               <div className="approval-actions">
                 <button
                   className="secondary-button"
@@ -1333,7 +1493,6 @@ function ApprovalRequests({
                 >
                   {t('reject')}
                 </button>
-
                 <button
                   className="primary-button"
                   onClick={() => onDecision(hymn.id, true)}
@@ -1375,9 +1534,7 @@ function PlaceholderPage({
     <section className="page-content">
       <div className="content-card placeholder-card">
         <div className="placeholder-icon">✦</div>
-
         <h2>{t(pageKeys[page])}</h2>
-
         <p>
           {page === 'Archived Hymns' && role === 'Super Admin'
             ? `${t('archivedHymnsDescription')} (${t('manageBothLanguages')})`
@@ -1387,7 +1544,6 @@ function PlaceholderPage({
                 ? t(description)
                 : t('featureComingLater')}
         </p>
-
         <span>{t('plannedFeature')}</span>
       </div>
     </section>

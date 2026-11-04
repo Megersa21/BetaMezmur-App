@@ -194,3 +194,35 @@
   color: #30283a;
   font-size: 14px;
 }
+/* Compact category language selector */
+.category-language-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.category-language-select {
+  width: 180px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid #e7e0ed;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+}
+
+/* Category edit action */
+.category-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.category-edit-button {
+  align-self: flex-end;
+  padding: 7px 14px;
+  font-size: 12px;
+}

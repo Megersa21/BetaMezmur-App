@@ -5,13 +5,22 @@ import CategoryCard from './CategoryCard';
 type CategoriesProps = {
   categories: Category[];
   onAdd: () => void;
+  onEdit: (category: Category) => void;
 };
 
-export default function Categories({ categories, onAdd }: CategoriesProps) {
+export default function Categories({
+  categories,
+  onAdd,
+  onEdit,
+}: CategoriesProps) {
   const { interfaceLanguage, t } = useLanguage();
 
   const categoryLanguage =
-    interfaceLanguage === 'am' ? 'Amharic' : 'Afaan Oromoo';
+    interfaceLanguage === 'en'
+      ? 'Both'
+      : interfaceLanguage === 'om'
+        ? 'Afaan Oromoo'
+        : 'Amharic';
 
   return (
     <section className="page-content categories-section">
@@ -29,11 +38,17 @@ export default function Categories({ categories, onAdd }: CategoriesProps) {
       <div className="categories-grid">
         {categories.length > 0 ? (
           categories.map((category) => (
-            <CategoryCard
-              key={category.id}
-              category={category}
-              language={categoryLanguage}
-            />
+            <div className="category-item" key={category.id}>
+              <CategoryCard category={category} language={categoryLanguage} />
+
+              <button
+                type="button"
+                className="secondary-button category-edit-button"
+                onClick={() => onEdit(category)}
+              >
+                {t('edit')}
+              </button>
+            </div>
           ))
         ) : (
           <p>{t('noResults')}</p>
