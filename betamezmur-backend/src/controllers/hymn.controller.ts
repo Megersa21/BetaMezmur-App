@@ -5,6 +5,7 @@ import {
   createTranslationRevision as createTranslationRevisionService,
   submitTranslationRevision as submitTranslationRevisionService,
   approveTranslationRevision as approveTranslationRevisionService,
+  rejectTranslationRevision as rejectTranslationRevisionService,
   HymnRevisionError,
 } from '../services/hymn-revision.service.js';
 
@@ -263,6 +264,70 @@ export async function approveTranslationRevision(
     res.status(200).json({
       success: true,
       message: 'Translation revision approved successfully.',
+      data: result,
+    });
+  } catch (error) {
+    if (error instanceof HymnRevisionError) {
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+}
+// ======================================================
+// REJECT TRANSLATION REVISION
+// ======================================================
+
+export async function rejectTranslationRevision(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
+    const paramsValidation = getRevisionParamsSchema.safeParse(req.params);
+
+    if (!paramsValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid revision information.',
+        errors: paramsValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const bodyValidation = reviewRevisionSchema.safeParse(req.body);
+
+    if (!bodyValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid review information.',
+        errors: bodyValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const result = await rejectTranslationRevisionService(
+      paramsValidation.data.translationId,
+      paramsValidation.data.revisionId,
+      req.user.id,
+      bodyValidation.data.reviewNotes,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Translation revision rejected successfully.',
       data: result,
     });
   } catch (error) {

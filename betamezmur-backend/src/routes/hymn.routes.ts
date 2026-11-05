@@ -4,6 +4,8 @@ import {
   createHymn,
   createTranslationRevision,
   submitTranslationRevision,
+  approveTranslationRevision,
+  rejectTranslationRevision,
 } from '../controllers/hymn.controller.js';
 
 import { authenticate } from '../middleware/auth.middleware.js';
@@ -41,6 +43,24 @@ router.post(
   authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
   requireTranslationLanguageAccess('translationId'),
   submitTranslationRevision,
+);
+
+// Approve a pending translation revision.
+router.post(
+  '/translations/:translationId/revisions/:revisionId/approve',
+  authenticate,
+  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  requireTranslationLanguageAccess('translationId'),
+  approveTranslationRevision,
+);
+
+// Reject a pending translation revision.
+router.post(
+  '/translations/:translationId/revisions/:revisionId/reject',
+  authenticate,
+  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  requireTranslationLanguageAccess('translationId'),
+  rejectTranslationRevision,
 );
 
 export default router;
