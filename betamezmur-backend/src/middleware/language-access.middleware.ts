@@ -1,5 +1,4 @@
 import type { Request, Response, NextFunction } from 'express';
-
 import { pool } from '../config/database.js';
 
 export function requireLanguageAccess(paramName = 'languageId') {
@@ -19,7 +18,7 @@ export function requireLanguageAccess(paramName = 'languageId') {
 
       const languageId = req.params[paramName];
 
-      if (typeof languageId !== 'string' || !/^\d+$/.test(languageId)) {
+      if (typeof languageId !== 'string' || !/^[1-9]\d*$/.test(languageId)) {
         res.status(400).json({
           success: false,
           message: 'A valid language ID is required.',
@@ -27,19 +26,20 @@ export function requireLanguageAccess(paramName = 'languageId') {
         return;
       }
 
-      // Check that the language exists and is active.
       const result = await pool.query(
-        `SELECT
-           l.id,
-           EXISTS (
-             SELECT 1
-             FROM language_admins la
-             WHERE la.user_id = $2
-               AND la.language_id = l.id
-           ) AS is_assigned
-         FROM languages l
-         WHERE l.id = $1
-           AND l.is_active = TRUE`,
+        `
+          SELECT
+            l.id,
+            EXISTS (
+              SELECT 1
+              FROM language_admins la
+              WHERE la.user_id = $2
+                AND la.language_id = l.id
+            ) AS is_assigned
+          FROM languages l
+          WHERE l.id = $1
+            AND l.is_active = TRUE;
+        `,
         [languageId, req.user.id],
       );
 
@@ -51,14 +51,18 @@ export function requireLanguageAccess(paramName = 'languageId') {
         return;
       }
 
-      // Super admins can access every active language.
       if (req.user.role === 'SUPER_ADMIN') {
         next();
         return;
       }
 
-      // Language admins can access only assigned languages.
-      if (req.user.role === 'LANGUAGE_ADMIN' && result.rows[0].is_assigned) {
+      const isAssigned = result.rows[0].is_assigned;
+
+      if (
+        (req.user.role === 'LANGUAGE_ADMIN' ||
+          req.user.role === 'MINOR_ADMIN') &&
+        isAssigned
+      ) {
         next();
         return;
       }

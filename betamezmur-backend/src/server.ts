@@ -9,6 +9,8 @@ import dotenv from 'dotenv';
 
 import authRoutes from './routes/auth.routes.js';
 import languageRoutes from './routes/language.routes.js';
+import hymnRoutes from './routes/hymn.routes.js';
+
 import { handleAuthError } from './controllers/auth.controller.js';
 
 dotenv.config();
@@ -45,6 +47,9 @@ app.use('/api/auth', authRoutes);
 
 // Language routes
 app.use('/api/languages', languageRoutes);
+
+// Hymn routes
+app.use('/api/hymns', hymnRoutes);
 
 // Authentication and application error handler
 app.use(handleAuthError);
