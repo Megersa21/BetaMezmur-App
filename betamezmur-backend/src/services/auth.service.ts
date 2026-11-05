@@ -137,11 +137,11 @@ async function insertRefreshSession(
 
   return String(result.rows[0].id);
 }
-
 export async function registerUser(input: {
   fullName: string;
   email: string;
   password: string;
+  userAgent?: string;
 }): Promise<AuthTokens> {
   const fullName = input.fullName.trim();
   const email = input.email.trim().toLowerCase();
@@ -190,7 +190,13 @@ export async function registerUser(input: {
       role: 'ORDINARY_USER',
     });
 
-    await insertRefreshSession(client, user.id, refreshToken, tokenFamily);
+    await insertRefreshSession(
+      client,
+      user.id,
+      refreshToken,
+      tokenFamily,
+      input.userAgent,
+    );
 
     await client.query('COMMIT');
 
