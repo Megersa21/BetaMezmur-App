@@ -79,3 +79,41 @@ export async function getActiveLanguages(
     },
   };
 }
+
+export async function getActiveLanguageById(
+  id: string,
+): Promise<Language | null> {
+  const result = await pool.query<{
+    id: string;
+    name: string;
+    native_name: string;
+    code: string;
+    is_active: boolean;
+  }>(
+    `SELECT
+       id,
+       name,
+       native_name,
+       code,
+       is_active
+     FROM languages
+     WHERE id = $1
+       AND is_active = TRUE
+     LIMIT 1`,
+    [id],
+  );
+
+  const row = result.rows[0];
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    id: row.id,
+    name: row.name,
+    nativeName: row.native_name,
+    code: row.code,
+    isActive: row.is_active,
+  };
+}
