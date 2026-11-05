@@ -1,17 +1,19 @@
-import { pool } from './database.js';
+import { Pool } from 'pg';
+import dotenv from 'dotenv';
 
-async function testDatabaseConnection() {
-  try {
-    const result = await pool.query('SELECT NOW() AS current_time');
+dotenv.config();
 
-    console.log('PostgreSQL connected successfully!');
-    console.log('Database time:', result.rows[0].current_time);
-  } catch (error) {
-    console.error('PostgreSQL connection failed:', error);
-    process.exitCode = 1;
-  } finally {
-    await pool.end();
-  }
-}
+export const testPool = new Pool({
+  host: process.env.DB_HOST || 'localhost',
+  port: Number(process.env.DB_PORT) || 5432,
+  database: process.env.TEST_DB_NAME || 'betamezmur_test_db',
+  user: process.env.DB_USER || 'postgres',
+  password: process.env.DB_PASSWORD,
+  max: 5,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+});
 
-testDatabaseConnection();
+testPool.on('error', (error) => {
+  console.error('Unexpected test database error:', error.message);
+});

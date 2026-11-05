@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { pool } from '../config/database.js';
+import { testPool } from '../config/testDatabase.js';
 import { generateLyricsHash } from '../utils/lyrics.util.js';
 import { checkDuplicateLyrics } from './hymn-duplicate.service.js';
 
@@ -13,7 +13,7 @@ function assertTest(condition: boolean, message: string): void {
 }
 
 async function runDuplicateDetectionTests(): Promise<void> {
-  const client = await pool.connect();
+  const client = await testPool.connect();
 
   try {
     console.log('\nStarting duplicate detection tests...\n');
@@ -231,7 +231,7 @@ async function runDuplicateDetectionTests(): Promise<void> {
       console.log('\nTemporary database changes rolled back.');
     } finally {
       client.release();
-      await pool.end();
+      await testPool.end();
     }
   }
 }
