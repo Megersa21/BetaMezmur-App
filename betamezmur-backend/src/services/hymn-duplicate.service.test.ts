@@ -1,30 +1,28 @@
-import { pool } from '../config/database.js';
-import { checkDuplicateLyrics } from './hymn-duplicate.service.js';
-import { generateLyricsHash } from '../utils/lyrics.util.js';
+import { randomUUID } from 'node:crypto';
 
-function assertTest(
-  condition: boolean,
-  successMessage: string,
-  errorMessage: string,
-): void {
+import { pool } from '../config/database.js';
+import { generateLyricsHash } from '../utils/lyrics.util.js';
+import { checkDuplicateLyrics } from './hymn-duplicate.service.js';
+
+function assertTest(condition: boolean, message: string): void {
   if (!condition) {
-    throw new Error(errorMessage);
+    throw new Error(`FAIL: ${message}`);
   }
 
-  console.log(`PASS: ${successMessage}`);
+  console.log(`PASS: ${message}`);
 }
 
-async function testDuplicateDetection(): Promise<void> {
+async function runDuplicateDetectionTests(): Promise<void> {
   const client = await pool.connect();
-  let transactionStarted = false;
 
   try {
-    console.log('Starting duplicate detection tests...\n');
+    console.log('\nStarting duplicate detection tests...\n');
 
     await client.query('BEGIN');
-    transactionStarted = true;
 
-    // Create a temporary user inside the transaction.
+    // 1. Create a temporary test user.
+    const email = `duplicate-test-${randomUUID()}@example.invalid`;
+
     const userResult = await client.query<{ id: string }>(
       `
         INSERT INTO users (
@@ -34,22 +32,19 @@ async function testDuplicateDetection(): Promise<void> {
           role_id
         )
         VALUES (
-          'Temporary Duplicate Test User',
-          'duplicate-test-' || txid_current()::text || '@example.invalid',
-          'temporary-test-only',
+          'Duplicate Test User',
+          $1,
+          'temporary-test-hash',
           (SELECT id FROM roles WHERE name = 'ORDINARY_USER')
         )
         RETURNING id;
       `,
+      [email],
     );
-
-    if (userResult.rowCount !== 1) {
-      throw new Error('Could not create the temporary test user.');
-    }
 
     const userId = userResult.rows[0].id;
 
-    // Create a temporary hymn.
+    // 2. Create a temporary hymn.
     const hymnResult = await client.query<{ id: string }>(
       `
         INSERT INTO hymns (created_by)
@@ -59,16 +54,15 @@ async function testDuplicateDetection(): Promise<void> {
       [userId],
     );
 
-    if (hymnResult.rowCount !== 1) {
-      throw new Error('Could not create the temporary test hymn.');
-    }
-
     const hymnId = hymnResult.rows[0].id;
-    const languageId = 3;
-    const lyrics = 'Amazing Grace How sweet the sound';
 
-    // Insert a temporary translation.
-    await client.query(
+    // 3. Prepare test lyrics and their SHA-256 hash.
+    const originalLyrics = 'Test hymn lyrics for duplicate detection.';
+
+    const originalHash = generateLyricsHash(originalLyrics);
+
+    // 4. Create a translation in Amharic.
+    const translationResult = await client.query<{ id: string }>(
       `
         INSERT INTO hymn_translations (
           hymn_id,
@@ -79,67 +73,162 @@ async function testDuplicateDetection(): Promise<void> {
           status,
           created_by
         )
-        VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6);
+        VALUES (
+          $1,
+          1,
+          'Duplicate Test Hymn',
+          $2,
+          $3,
+          'DRAFT',
+          $4
+        )
+        RETURNING id;
       `,
-      [
-        hymnId,
-        languageId,
-        'Temporary Duplicate Test',
-        lyrics,
-        generateLyricsHash(lyrics),
-        userId,
-      ],
+      [hymnId, originalLyrics, originalHash, userId],
     );
 
-    // Test 1: Existing duplicate.
-    const duplicateResult = await checkDuplicateLyrics(
-      languageId,
-      lyrics,
+    const translationId = translationResult.rows[0].id;
+
+    // 5. Create the first active revision.
+    const revisionResult = await client.query<{ id: string }>(
+      `
+        INSERT INTO hymn_translation_revisions (
+          translation_id,
+          language_id,
+          revision_number,
+          title,
+          lyrics,
+          lyrics_hash,
+          status,
+          is_current_submission,
+          is_published,
+          created_by
+        )
+        VALUES (
+          $1,
+          1,
+          1,
+          'Duplicate Test Hymn',
+          $2,
+          $3,
+          'DRAFT',
+          TRUE,
+          FALSE,
+          $4
+        )
+        RETURNING id;
+      `,
+      [translationId, originalLyrics, originalHash, userId],
+    );
+
+    const revisionId = revisionResult.rows[0].id;
+
+    // 6. Connect the parent translation to its current revision.
+    await client.query(
+      `
+        UPDATE hymn_translations
+        SET current_revision_id = $1
+        WHERE id = $2;
+      `,
+      [revisionId, translationId],
+    );
+
+    // TEST 1: Identical active lyrics in the same language.
+    const sameLanguageResult = await checkDuplicateLyrics(
+      1,
+      originalLyrics,
       client,
     );
 
     assertTest(
-      duplicateResult.isDuplicate,
-      'Existing duplicate detected.',
-      'Existing duplicate was not detected.',
+      sameLanguageResult.isDuplicate,
+      'Identical active lyrics in the same language are detected.',
     );
 
-    // Test 2: Different lyrics.
-    const differentResult = await checkDuplicateLyrics(
-      languageId,
-      'Different hymn lyrics for testing',
+    // TEST 2: Different lyrics in the same language.
+    const differentLyricsResult = await checkDuplicateLyrics(
+      1,
+      'A completely different hymn.',
       client,
     );
 
     assertTest(
-      !differentResult.isDuplicate,
-      'Different lyrics were not considered duplicates.',
-      'Different lyrics were incorrectly identified as duplicates.',
+      !differentLyricsResult.isDuplicate,
+      'Different lyrics in the same language are allowed.',
     );
 
-    // Test 3: Same lyrics in another language.
-    const differentLanguageResult = await checkDuplicateLyrics(
+    // TEST 3: Identical lyrics in a different language.
+    const anotherLanguageResult = await checkDuplicateLyrics(
       2,
-      lyrics,
+      originalLyrics,
       client,
     );
 
     assertTest(
-      !differentLanguageResult.isDuplicate,
-      'Same lyrics in another language were allowed.',
-      'Duplicate detection incorrectly crossed language boundaries.',
+      !anotherLanguageResult.isDuplicate,
+      'Identical lyrics in a different language are allowed.',
+    );
+
+    // TEST 4: Rejected historical revisions do not block reuse.
+    const rejectedLyrics = 'Previously rejected test lyrics.';
+    const rejectedHash = generateLyricsHash(rejectedLyrics);
+
+    await client.query(
+      `
+        INSERT INTO hymn_translation_revisions (
+          translation_id,
+          language_id,
+          revision_number,
+          title,
+          lyrics,
+          lyrics_hash,
+          status,
+          is_current_submission,
+          is_published,
+          created_by,
+          reviewed_by,
+          reviewed_at,
+          review_notes
+        )
+        VALUES (
+          $1,
+          1,
+          2,
+          'Rejected Test Revision',
+          $2,
+          $3,
+          'REJECTED',
+          FALSE,
+          FALSE,
+          $4,
+          $4,
+          NOW(),
+          'Temporary test rejection.'
+        );
+      `,
+      [translationId, rejectedLyrics, rejectedHash, userId],
+    );
+
+    const rejectedResult = await checkDuplicateLyrics(
+      1,
+      rejectedLyrics,
+      client,
+    );
+
+    assertTest(
+      !rejectedResult.isDuplicate,
+      'Rejected historical revisions do not block future submissions.',
     );
 
     console.log('\nAll duplicate detection tests passed.');
   } catch (error) {
-    console.error('\nDuplicate detection test failed:', error);
-    process.exitCode = 1;
+    console.error('\nDuplicate detection tests failed:', error);
+    throw error;
   } finally {
+    // Roll back all temporary test records.
     try {
-      if (transactionStarted) {
-        await client.query('ROLLBACK');
-        console.log('\nTemporary database changes rolled back.');
-      }
+      await client.query('ROLLBACK');
+      console.log('\nTemporary database changes rolled back.');
     } finally {
       client.release();
       await pool.end();
@@ -147,4 +236,6 @@ async function testDuplicateDetection(): Promise<void> {
   }
 }
 
-testDuplicateDetection();
+runDuplicateDetectionTests().catch(() => {
+  process.exitCode = 1;
+});

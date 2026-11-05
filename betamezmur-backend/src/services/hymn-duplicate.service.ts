@@ -11,14 +11,12 @@ export interface DuplicateLyricsResult {
 type DatabaseClient = Pool | PoolClient;
 
 /**
- * Checks whether identical normalized lyrics already exist
- * in the specified language.
+ * Checks for identical lyrics in the same language.
  *
- * All translation statuses are checked:
- * DRAFT, PENDING, APPROVED, and REJECTED.
+ * Checks active drafts, pending submissions, and published revisions.
+ * Rejected and superseded historical revisions do not block reuse.
  *
- * An optional database client allows this function to participate
- * in an existing PostgreSQL transaction.
+ * The database migration must be applied before using this version.
  */
 export async function checkDuplicateLyrics(
   languageId: number,
@@ -34,9 +32,13 @@ export async function checkDuplicateLyrics(
   const result = await db.query<QueryResultRow>(
     `
       SELECT id
-      FROM hymn_translations
+      FROM hymn_translation_revisions
       WHERE language_id = $1
         AND lyrics_hash = $2
+        AND (
+          is_current_submission = TRUE
+          OR is_published = TRUE
+        )
       LIMIT 1;
     `,
     [languageId, lyricsHash],
