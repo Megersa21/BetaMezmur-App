@@ -1,0 +1,81 @@
+import { pool } from '../config/database.js';
+
+import type { ListLanguagesQuery } from '../validators/language.validator.js';
+
+export interface Language {
+  id: string;
+  name: string;
+  nativeName: string;
+  code: string;
+  isActive: boolean;
+}
+
+export interface PaginatedLanguages {
+  data: Language[];
+  pagination: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+}
+
+export async function getActiveLanguages(
+  query: ListLanguagesQuery,
+): Promise<PaginatedLanguages> {
+  const { page, limit } = query;
+  const offset = (page - 1) * limit;
+
+  const [languagesResult, countResult] = await Promise.all([
+    pool.query<{
+      id: string;
+      name: string;
+      native_name: string;
+      code: string;
+      is_active: boolean;
+    }>(
+      `SELECT
+         id,
+         name,
+         native_name,
+         code,
+         is_active
+       FROM languages
+       WHERE is_active = TRUE
+       ORDER BY name ASC, id ASC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    ),
+
+    pool.query<{ total: string }>(
+      `SELECT COUNT(*) AS total
+       FROM languages
+       WHERE is_active = TRUE`,
+    ),
+  ]);
+
+  const totalItems = Number(countResult.rows[0]?.total ?? 0);
+  const totalPages = Math.ceil(totalItems / limit);
+
+  const data: Language[] = languagesResult.rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    nativeName: row.native_name,
+    code: row.code,
+    isActive: row.is_active,
+  }));
+
+  return {
+    data,
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1 && totalPages > 0,
+    },
+  };
+}

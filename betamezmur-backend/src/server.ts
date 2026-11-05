@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 
 import authRoutes from './routes/auth.routes.js';
+import languageRoutes from './routes/language.routes.js';
 import { handleAuthError } from './controllers/auth.controller.js';
 
 dotenv.config();
@@ -41,6 +42,9 @@ app.get('/api/health', (_req, res) => {
 
 // Authentication routes
 app.use('/api/auth', authRoutes);
+
+// Language routes
+app.use('/api/languages', languageRoutes);
 
 // Authentication and application error handler
 app.use(handleAuthError);
