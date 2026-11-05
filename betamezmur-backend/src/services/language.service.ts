@@ -1,6 +1,10 @@
 import { pool } from '../config/database.js';
 
-import type { ListLanguagesQuery } from '../validators/language.validator.js';
+import type {
+  ListLanguagesQuery,
+  CreateLanguageInput,
+  UpdateLanguageInput,
+} from '../validators/language.validator.js';
 
 export interface Language {
   id: string;
@@ -101,6 +105,88 @@ export async function getActiveLanguageById(
        AND is_active = TRUE
      LIMIT 1`,
     [id],
+  );
+
+  const row = result.rows[0];
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    id: row.id,
+    name: row.name,
+    nativeName: row.native_name,
+    code: row.code,
+    isActive: row.is_active,
+  };
+}
+
+export async function createLanguage(
+  input: CreateLanguageInput,
+): Promise<Language> {
+  const result = await pool.query<{
+    id: string;
+    name: string;
+    native_name: string;
+    code: string;
+    is_active: boolean;
+  }>(
+    `INSERT INTO languages (
+       name,
+       native_name,
+       code
+     )
+     VALUES ($1, $2, $3)
+     RETURNING
+       id,
+       name,
+       native_name,
+       code,
+       is_active`,
+    [input.name, input.nativeName, input.code],
+  );
+
+  const row = result.rows[0];
+
+  if (!row) {
+    throw new Error('Language creation failed.');
+  }
+
+  return {
+    id: row.id,
+    name: row.name,
+    nativeName: row.native_name,
+    code: row.code,
+    isActive: row.is_active,
+  };
+}
+
+export async function updateLanguageById(
+  id: string,
+  input: UpdateLanguageInput,
+): Promise<Language | null> {
+  const result = await pool.query<{
+    id: string;
+    name: string;
+    native_name: string;
+    code: string;
+    is_active: boolean;
+  }>(
+    `UPDATE languages
+     SET
+       name = COALESCE($2, name),
+       native_name = COALESCE($3, native_name),
+       code = COALESCE($4, code),
+       updated_at = NOW()
+     WHERE id = $1
+     RETURNING
+       id,
+       name,
+       native_name,
+       code,
+       is_active`,
+    [id, input.name ?? null, input.nativeName ?? null, input.code ?? null],
   );
 
   const row = result.rows[0];

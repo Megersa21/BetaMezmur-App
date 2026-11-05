@@ -3,14 +3,22 @@ import { Router } from 'express';
 import {
   listLanguages,
   getLanguageById,
+  createLanguage,
+  updateLanguage,
 } from '../controllers/language.controller.js';
+
+import { authenticate } from '../middleware/auth.middleware.js';
+import { authorize } from '../middleware/authorize.middleware.js';
 
 const router = Router();
 
-// Public route: list active languages with pagination.
+// Public routes
 router.get('/', listLanguages);
-
-// Public route: get one active language by ID.
 router.get('/:id', getLanguageById);
+
+// Super Admin routes
+router.post('/', authenticate, authorize('SUPER_ADMIN'), createLanguage);
+
+router.patch('/:id', authenticate, authorize('SUPER_ADMIN'), updateLanguage);
 
 export default router;
