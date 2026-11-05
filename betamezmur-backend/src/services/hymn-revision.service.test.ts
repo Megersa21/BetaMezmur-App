@@ -9,12 +9,32 @@ import {
   approveTranslationRevision,
   rejectTranslationRevision,
   getTranslationRevisionHistory,
+  deleteHymn,
+  restoreHymn,
 } from './hymn-revision.service.js';
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
     throw new Error(message);
   }
+}
+
+async function expectError(
+  operation: () => Promise<unknown>,
+  expectedMessage: string,
+  failureMessage: string,
+): Promise<void> {
+  try {
+    await operation();
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === expectedMessage) {
+      return;
+    }
+
+    throw error;
+  }
+
+  throw new Error(failureMessage);
 }
 
 async function runTests(): Promise<void> {
@@ -284,47 +304,84 @@ async function runTests(): Promise<void> {
 
     console.log('PASS: Previous published revision and metadata restored.');
 
-    // TEST 8: Verify deleted hymns cannot receive new revisions.
-    await testPool.query(
-      `UPDATE hymns
-       SET deleted_at = NOW(),
-           deleted_by = $2,
-           deletion_reason = $3
-       WHERE id = $1`,
-      [first.hymnId, testUserId, 'Automated soft-delete test.'],
+    // TEST 8: Delete hymn using the service.
+    const deletionReason = 'Automated soft-delete test.';
+
+    const deletion = await deleteHymn(
+      {
+        hymnId: first.hymnId,
+        deletedBy: testUserId,
+        deletionReason,
+      },
+      testPool,
     );
 
-    let deletedHymnRejected = false;
+    assert(deletion.hymnId === first.hymnId, 'Deleted hymn ID does not match.');
 
-    try {
-      await createTranslationRevision(
-        {
-          translationId: first.translationId,
-          title: `Deleted Hymn Revision ${testId}`,
-          lyrics: `Lyrics for deleted hymn ${testId}`,
-          createdBy: testUserId,
-        },
-        testPool,
-      );
-    } catch (error: unknown) {
-      if (
-        error instanceof Error &&
-        error.message === 'Cannot create a revision for a deleted hymn.'
-      ) {
-        deletedHymnRejected = true;
-      } else {
-        throw error;
-      }
-    }
+    const deletedHymn = await testPool.query<{
+      deleted_at: Date | null;
+      deleted_by: string | null;
+      deletion_reason: string | null;
+    }>(
+      `SELECT deleted_at, deleted_by, deletion_reason
+       FROM hymns
+       WHERE id = $1`,
+      [first.hymnId],
+    );
 
     assert(
-      deletedHymnRejected,
+      deletedHymn.rows[0]?.deleted_at !== null,
+      'Hymn should have a deletion date.',
+    );
+
+    assert(
+      deletedHymn.rows[0]?.deleted_by === testUserId,
+      'Hymn deletion administrator was not saved.',
+    );
+
+    assert(
+      deletedHymn.rows[0]?.deletion_reason === deletionReason,
+      'Hymn deletion reason was not saved.',
+    );
+
+    console.log('PASS: Hymn soft-deleted successfully.');
+
+    // TEST 9: Repeated deletion must be rejected.
+    await expectError(
+      () =>
+        deleteHymn(
+          {
+            hymnId: first.hymnId,
+            deletedBy: testUserId!,
+            deletionReason,
+          },
+          testPool,
+        ),
+      'This hymn is already deleted.',
+      'Repeated deletion should have been rejected.',
+    );
+
+    console.log('PASS: Repeated hymn deletion rejected.');
+
+    // TEST 10: Deleted hymns cannot receive new revisions.
+    await expectError(
+      () =>
+        createTranslationRevision(
+          {
+            translationId: first.translationId,
+            title: `Deleted Hymn Revision ${testId}`,
+            lyrics: `Lyrics for deleted hymn ${testId}`,
+            createdBy: testUserId!,
+          },
+          testPool,
+        ),
+      'Cannot create a revision for a deleted hymn.',
       'A revision was incorrectly created for a deleted hymn.',
     );
 
     console.log('PASS: Deleted hymns cannot receive new revisions.');
 
-    // TEST 9: Verify revision history.
+    // TEST 11: Verify revision history while hymn is deleted.
     const history = await getTranslationRevisionHistory(
       first.translationId,
       testPool,
@@ -333,6 +390,95 @@ async function runTests(): Promise<void> {
     assert(history.length === 3, 'Expected three revision history records.');
 
     console.log('PASS: Revision history retrieved.');
+
+    // TEST 12: Restore the deleted hymn.
+    const restoration = await restoreHymn(
+      {
+        hymnId: first.hymnId,
+        restoredBy: testUserId,
+      },
+      testPool,
+    );
+
+    assert(
+      restoration.restored === true,
+      'Hymn should be restored successfully.',
+    );
+
+    const restoredHymn = await testPool.query<{
+      deleted_at: Date | null;
+      deleted_by: string | null;
+      deletion_reason: string | null;
+    }>(
+      `SELECT deleted_at, deleted_by, deletion_reason
+       FROM hymns
+       WHERE id = $1`,
+      [first.hymnId],
+    );
+
+    assert(
+      restoredHymn.rows[0]?.deleted_at === null,
+      'Restored hymn should have no deletion date.',
+    );
+
+    assert(
+      restoredHymn.rows[0]?.deleted_by === null,
+      'Restored hymn should have no deletion administrator.',
+    );
+
+    assert(
+      restoredHymn.rows[0]?.deletion_reason === null,
+      'Restored hymn should have no deletion reason.',
+    );
+
+    console.log('PASS: Hymn restored successfully.');
+
+    // TEST 13: Restoring an active hymn must be rejected.
+    await expectError(
+      () =>
+        restoreHymn(
+          {
+            hymnId: first.hymnId,
+            restoredBy: testUserId!,
+          },
+          testPool,
+        ),
+      'This hymn is not deleted.',
+      'Restoring an active hymn should have been rejected.',
+    );
+
+    console.log('PASS: Restoring an active hymn rejected.');
+
+    // TEST 14: Verify revision history after restoration.
+    const finalHistory = await getTranslationRevisionHistory(
+      first.translationId,
+      testPool,
+    );
+
+    assert(
+      finalHistory.length === 3,
+      'Revision history should remain intact after restoration.',
+    );
+
+    console.log('PASS: Revision history preserved after restoration.');
+
+    // TEST 15: Verify new revisions are allowed after restoration.
+    const fourth = await createTranslationRevision(
+      {
+        translationId: first.translationId,
+        title: `Restored Hymn Revision ${testId}`,
+        lyrics: `Lyrics after restoring hymn ${testId}`,
+        createdBy: testUserId,
+      },
+      testPool,
+    );
+
+    assert(
+      fourth.revisionNumber === 4,
+      'New revision after restoration should be revision 4.',
+    );
+
+    console.log('PASS: New revision allowed after restoration.');
 
     console.log('\nAll hymn revision management tests passed.\n');
   } finally {

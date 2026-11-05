@@ -1049,3 +1049,211 @@ export async function getTranslationRevisionHistory(
 
   return result.rows;
 }
+// ======================================================
+// 7. SOFT DELETE HYMN
+// ======================================================
+
+export interface DeleteHymnInput {
+  hymnId: string;
+  deletedBy: string;
+  deletionReason: string;
+}
+
+/**
+ * Soft-deletes a hymn.
+ *
+ * Locks the hymn first to maintain the same locking order
+ * used by translation revision operations.
+ *
+ * All translations and their revision history are preserved.
+ */
+export async function deleteHymn(
+  input: DeleteHymnInput,
+  db: DatabasePool = pool,
+): Promise<{ hymnId: string; deletedAt: Date }> {
+  validatePositiveId(input.hymnId, 'hymn ID');
+  validatePositiveId(input.deletedBy, 'administrator ID');
+
+  if (
+    typeof input.deletionReason !== 'string' ||
+    !input.deletionReason.trim()
+  ) {
+    throw new HymnRevisionError('A deletion reason is required.');
+  }
+
+  if (input.deletionReason.trim().length > 1000) {
+    throw new HymnRevisionError(
+      'The deletion reason cannot exceed 1000 characters.',
+    );
+  }
+
+  const client = await db.connect();
+  let transactionStarted = false;
+
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const hymnResult = await client.query<{
+      id: string;
+      deleted_at: Date | null;
+    }>(
+      `
+        SELECT id, deleted_at
+        FROM hymns
+        WHERE id = $1
+        FOR UPDATE;
+      `,
+      [input.hymnId],
+    );
+
+    if (hymnResult.rowCount === 0) {
+      throw new HymnRevisionError('Hymn was not found.');
+    }
+
+    if (hymnResult.rows[0].deleted_at !== null) {
+      throw new HymnRevisionError('This hymn is already deleted.');
+    }
+
+    const administratorResult = await client.query(
+      `
+        SELECT id
+        FROM users
+        WHERE id = $1
+          AND status = 'ACTIVE'
+        FOR SHARE;
+      `,
+      [input.deletedBy],
+    );
+
+    if (administratorResult.rowCount === 0) {
+      throw new HymnRevisionError(
+        'The administrator does not exist or is inactive.',
+      );
+    }
+
+    const deleteResult = await client.query<{ deleted_at: Date }>(
+      `
+        UPDATE hymns
+        SET deleted_at = NOW(),
+            deleted_by = $2,
+            deletion_reason = $3
+        WHERE id = $1
+        RETURNING deleted_at;
+      `,
+      [input.hymnId, input.deletedBy, input.deletionReason.trim()],
+    );
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return {
+      hymnId: input.hymnId,
+      deletedAt: deleteResult.rows[0].deleted_at,
+    };
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
+
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// ======================================================
+// 8. RESTORE SOFT-DELETED HYMN
+// ======================================================
+
+export interface RestoreHymnInput {
+  hymnId: string;
+  restoredBy: string;
+}
+
+/**
+ * Restores a previously soft-deleted hymn.
+ *
+ * Translation records and revision history are preserved
+ * throughout deletion and restoration.
+ */
+export async function restoreHymn(
+  input: RestoreHymnInput,
+  db: DatabasePool = pool,
+): Promise<{ hymnId: string; restored: true }> {
+  validatePositiveId(input.hymnId, 'hymn ID');
+  validatePositiveId(input.restoredBy, 'administrator ID');
+
+  const client = await db.connect();
+  let transactionStarted = false;
+
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const hymnResult = await client.query<{
+      id: string;
+      deleted_at: Date | null;
+    }>(
+      `
+        SELECT id, deleted_at
+        FROM hymns
+        WHERE id = $1
+        FOR UPDATE;
+      `,
+      [input.hymnId],
+    );
+
+    if (hymnResult.rowCount === 0) {
+      throw new HymnRevisionError('Hymn was not found.');
+    }
+
+    if (hymnResult.rows[0].deleted_at === null) {
+      throw new HymnRevisionError('This hymn is not deleted.');
+    }
+
+    const administratorResult = await client.query(
+      `
+        SELECT id
+        FROM users
+        WHERE id = $1
+          AND status = 'ACTIVE'
+        FOR SHARE;
+      `,
+      [input.restoredBy],
+    );
+
+    if (administratorResult.rowCount === 0) {
+      throw new HymnRevisionError(
+        'The administrator does not exist or is inactive.',
+      );
+    }
+
+    await client.query(
+      `
+        UPDATE hymns
+        SET deleted_at = NULL,
+            deleted_by = NULL,
+            deletion_reason = NULL
+        WHERE id = $1;
+      `,
+      [input.hymnId],
+    );
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return {
+      hymnId: input.hymnId,
+      restored: true,
+    };
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
+
+    throw error;
+  } finally {
+    client.release();
+  }
+}
