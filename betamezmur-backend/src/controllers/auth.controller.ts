@@ -7,6 +7,12 @@ import {
   refreshUserSession,
   logoutUser,
 } from '../services/auth.service.js';
+import {
+  registerSchema,
+  loginSchema,
+  refreshSchema,
+  logoutSchema,
+} from '../validators/auth.validator.js';
 
 export async function register(
   req: Request,
@@ -14,12 +20,22 @@ export async function register(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { fullName, email, password } = req.body;
+    const validation = registerSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+      return;
+    }
 
     const result = await registerUser({
-      fullName,
-      email,
-      password,
+      ...validation.data,
       userAgent: req.get('user-agent') || undefined,
     });
 
@@ -32,18 +48,28 @@ export async function register(
     next(error);
   }
 }
-
 export async function login(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { email, password } = req.body;
+    const validation = loginSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+      return;
+    }
 
     const result = await loginUser({
-      email,
-      password,
+      ...validation.data,
       userAgent: req.get('user-agent') || undefined,
     });
 
@@ -63,18 +89,22 @@ export async function refresh(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { refreshToken } = req.body;
+    const validation = refreshSchema.safeParse(req.body);
 
-    if (typeof refreshToken !== 'string' || !refreshToken.trim()) {
+    if (!validation.success) {
       res.status(400).json({
         success: false,
-        message: 'A refresh token is required.',
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
       });
       return;
     }
 
     const result = await refreshUserSession(
-      refreshToken,
+      validation.data.refreshToken,
       req.get('user-agent') || undefined,
     );
 
@@ -87,24 +117,27 @@ export async function refresh(
     next(error);
   }
 }
-
 export async function logout(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { refreshToken } = req.body;
+    const validation = logoutSchema.safeParse(req.body);
 
-    if (typeof refreshToken !== 'string' || !refreshToken.trim()) {
+    if (!validation.success) {
       res.status(400).json({
         success: false,
-        message: 'A refresh token is required.',
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
       });
       return;
     }
 
-    await logoutUser(refreshToken);
+    await logoutUser(validation.data.refreshToken);
 
     res.status(200).json({
       success: true,

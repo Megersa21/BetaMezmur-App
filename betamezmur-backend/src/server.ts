@@ -1,8 +1,14 @@
-import express from 'express';
+import express, {
+  type Request,
+  type Response,
+  type NextFunction,
+} from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import authRoutes from './routes/auth.routes.js';
 import dotenv from 'dotenv';
+
+import authRoutes from './routes/auth.routes.js';
+import { handleAuthError } from './controllers/auth.controller.js';
 
 dotenv.config();
 
@@ -23,7 +29,6 @@ app.use(
 
 // JSON middleware
 app.use(express.json());
-app.use('/api/auth', authRoutes);
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -33,6 +38,33 @@ app.get('/api/health', (_req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Authentication routes
+app.use('/api/auth', authRoutes);
+
+// Authentication and application error handler
+app.use(handleAuthError);
+
+// Final global error handler
+app.use(
+  (error: unknown, _req: Request, res: Response, _next: NextFunction): void => {
+    console.error('Unhandled API error:', error);
+
+    if (res.headersSent) {
+      return;
+    }
+
+    res.status(500).json({
+      success: false,
+      message:
+        process.env.NODE_ENV === 'production'
+          ? 'Internal server error.'
+          : error instanceof Error
+            ? error.message
+            : 'An unexpected error occurred.',
+    });
+  },
+);
 
 // Start server
 app.listen(PORT, () => {
