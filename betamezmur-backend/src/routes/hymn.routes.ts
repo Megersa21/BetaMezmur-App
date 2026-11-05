@@ -1,21 +1,46 @@
 import { Router } from 'express';
 
-import { createHymn } from '../controllers/hymn.controller.js';
+import {
+  createHymn,
+  createTranslationRevision,
+  submitTranslationRevision,
+} from '../controllers/hymn.controller.js';
 
 import { authenticate } from '../middleware/auth.middleware.js';
 import { authorize } from '../middleware/authorize.middleware.js';
-import { requireLanguageAccess } from '../middleware/language-access.middleware.js';
+
+import {
+  requireLanguageAccess,
+  requireTranslationLanguageAccess,
+} from '../middleware/language-access.middleware.js';
 
 const router = Router();
 
 // Create a hymn and its initial translation draft.
-// Super Admin, assigned Language Admin, or assigned Minor Admin.
 router.post(
   '/languages/:languageId/hymns',
   authenticate,
   authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
   requireLanguageAccess('languageId'),
   createHymn,
+);
+
+// Create a new draft revision for an existing translation.
+router.post(
+  '/translations/:translationId/revisions',
+  authenticate,
+  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+  requireTranslationLanguageAccess('translationId'),
+  createTranslationRevision,
+);
+
+// Submit the current draft revision for administrative review.
+router.post(
+  '/translations/:translationId/revisions/:revisionId/submit',
+  authenticate,
+  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  requireTranslationLanguageAccess('translationId'),
+  submitTranslationRevision,
 );
 
 export default router;
