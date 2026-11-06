@@ -5,6 +5,7 @@ import express, {
 } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 
 import authRoutes from './routes/auth.routes.js';
@@ -20,19 +21,22 @@ const app = express();
 
 const PORT = Number(process.env.PORT) || 5000;
 
+const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+
 // Security middleware
 app.use(helmet());
 
 // Frontend communication
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: clientUrl,
     credentials: true,
   }),
 );
 
-// JSON middleware
+// Request parsing
 app.use(express.json());
+app.use(cookieParser());
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -49,8 +53,8 @@ app.use('/api/auth', authRoutes);
 // Language routes
 app.use('/api/languages', languageRoutes);
 
-app.use('/api/hymns', hymnCategoryRoutes);
 // Hymn routes
+app.use('/api/hymns', hymnCategoryRoutes);
 app.use('/api/hymns', hymnRoutes);
 
 // Category routes

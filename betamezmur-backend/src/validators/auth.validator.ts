@@ -31,7 +31,6 @@ export const loginSchema = z.object({
     .min(1, 'Password is required.')
     .max(128, 'Password cannot exceed 128 characters.'),
 });
-
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1, 'A refresh token is required.'),
 });

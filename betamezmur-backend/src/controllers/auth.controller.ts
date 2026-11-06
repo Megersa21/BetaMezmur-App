@@ -13,6 +13,11 @@ import {
   refreshSchema,
   logoutSchema,
 } from '../validators/auth.validator.js';
+import {
+  REFRESH_COOKIE_NAME,
+  REFRESH_COOKIE_OPTIONS,
+  REFRESH_COOKIE_CLEAR_OPTIONS,
+} from '../config/auth-cookie.js';
 
 export async function register(
   req: Request,
@@ -73,10 +78,70 @@ export async function login(
       userAgent: req.get('user-agent') || undefined,
     });
 
+    // Preserve the existing mobile API response.
     res.status(200).json({
       success: true,
       message: 'Login successful.',
       data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function adminLogin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validation = loginSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+      return;
+    }
+
+    const result = await loginUser({
+      ...validation.data,
+      userAgent: req.get('user-agent') || undefined,
+    });
+
+    const allowedAdminRoles = ['SUPER_ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'];
+
+    if (!allowedAdminRoles.includes(result.user.role)) {
+      // Do not leave a refresh session active for a rejected login.
+      await logoutUser(result.refreshToken);
+
+      res.status(403).json({
+        success: false,
+        message: 'You do not have permission to access the admin dashboard.',
+      });
+      return;
+    }
+
+    res.cookie(
+      REFRESH_COOKIE_NAME,
+      result.refreshToken,
+      REFRESH_COOKIE_OPTIONS,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Admin login successful.',
+      data: {
+        accessToken: result.accessToken,
+        tokenType: result.tokenType,
+        expiresIn: result.expiresIn,
+        user: result.user,
+      },
     });
   } catch (error) {
     next(error);
@@ -89,31 +154,68 @@ export async function refresh(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const validation = refreshSchema.safeParse(req.body);
+    const cookieToken = req.cookies?.[REFRESH_COOKIE_NAME];
 
-    if (!validation.success) {
-      res.status(400).json({
-        success: false,
-        message: 'Validation failed.',
-        errors: validation.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
+    let refreshToken: string;
+    let isBrowserSession = false;
+
+    if (typeof cookieToken === 'string' && cookieToken) {
+      refreshToken = cookieToken;
+      isBrowserSession = true;
+    } else {
+      const validation = refreshSchema.safeParse(req.body);
+
+      if (!validation.success) {
+        res.status(400).json({
+          success: false,
+          message: 'A refresh token is required.',
+        });
+        return;
+      }
+
+      refreshToken = validation.data.refreshToken;
+    }
+
+    const result = await refreshUserSession(
+      refreshToken,
+      req.get('user-agent') || undefined,
+    );
+
+    if (isBrowserSession) {
+      res.cookie(
+        REFRESH_COOKIE_NAME,
+        result.refreshToken,
+        REFRESH_COOKIE_OPTIONS,
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Token refreshed successfully.',
+        data: {
+          accessToken: result.accessToken,
+          tokenType: result.tokenType,
+          expiresIn: result.expiresIn,
+          user: result.user,
+        },
       });
       return;
     }
 
-    const result = await refreshUserSession(
-      validation.data.refreshToken,
-      req.get('user-agent') || undefined,
-    );
-
+    // Preserve the existing mobile response.
     res.status(200).json({
       success: true,
       message: 'Token refreshed successfully.',
       data: result,
     });
   } catch (error) {
+    if (
+      error instanceof AuthError &&
+      (error.statusCode === 401 || error.statusCode === 403) &&
+      req.cookies?.[REFRESH_COOKIE_NAME]
+    ) {
+      res.clearCookie(REFRESH_COOKIE_NAME, REFRESH_COOKIE_CLEAR_OPTIONS);
+    }
+
     next(error);
   }
 }
@@ -123,21 +225,33 @@ export async function logout(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const validation = logoutSchema.safeParse(req.body);
+    const cookieToken = req.cookies?.[REFRESH_COOKIE_NAME];
 
-    if (!validation.success) {
-      res.status(400).json({
-        success: false,
-        message: 'Validation failed.',
-        errors: validation.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
-      });
-      return;
+    let refreshToken: string;
+    let isBrowserSession = false;
+
+    if (typeof cookieToken === 'string' && cookieToken) {
+      refreshToken = cookieToken;
+      isBrowserSession = true;
+    } else {
+      const validation = logoutSchema.safeParse(req.body);
+
+      if (!validation.success) {
+        res.status(400).json({
+          success: false,
+          message: 'A refresh token is required.',
+        });
+        return;
+      }
+
+      refreshToken = validation.data.refreshToken;
     }
 
-    await logoutUser(validation.data.refreshToken);
+    await logoutUser(refreshToken);
+
+    if (isBrowserSession) {
+      res.clearCookie(REFRESH_COOKIE_NAME, REFRESH_COOKIE_CLEAR_OPTIONS);
+    }
 
     res.status(200).json({
       success: true,
@@ -147,7 +261,6 @@ export async function logout(
     next(error);
   }
 }
-
 export function handleAuthError(
   error: unknown,
   _req: Request,
@@ -164,6 +277,7 @@ export function handleAuthError(
 
   next(error);
 }
+
 export function me(req: Request, res: Response): void {
   if (!req.user) {
     res.status(401).json({
