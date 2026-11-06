@@ -8,9 +8,10 @@ import {
   createCategory,
   updateCategory,
   createCategoryTranslation,
+  getCategoryPublishedHymns,
   updateCategoryTranslationController,
 } from '../controllers/category.controller.js';
-import { getCategoryPublishedHymns } from '../controllers/category.controller.js';
+
 import { authenticate } from '../middleware/auth.middleware.js';
 import { authorize } from '../middleware/authorize.middleware.js';
 import { requireLanguageAccess } from '../middleware/language-access.middleware.js';
