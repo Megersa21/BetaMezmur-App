@@ -6,6 +6,7 @@ import {
   submitTranslationRevision,
   approveTranslationRevision,
   rejectTranslationRevision,
+  getTranslationRevisionHistoryController,
 } from '../controllers/hymn.controller.js';
 
 import { authenticate } from '../middleware/auth.middleware.js';
@@ -43,6 +44,14 @@ router.post(
   authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
   requireTranslationLanguageAccess('translationId'),
   submitTranslationRevision,
+);
+// Get the complete revision history of a translation.
+router.get(
+  '/translations/:translationId/revisions',
+  authenticate,
+  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+  requireTranslationLanguageAccess('translationId'),
+  getTranslationRevisionHistoryController,
 );
 
 // Approve a pending translation revision.

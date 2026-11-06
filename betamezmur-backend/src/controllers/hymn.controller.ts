@@ -6,6 +6,7 @@ import {
   submitTranslationRevision as submitTranslationRevisionService,
   approveTranslationRevision as approveTranslationRevisionService,
   rejectTranslationRevision as rejectTranslationRevisionService,
+  getTranslationRevisionHistory,
   HymnRevisionError,
 } from '../services/hymn-revision.service.js';
 
@@ -339,6 +340,34 @@ export async function rejectTranslationRevision(
       return;
     }
 
+    next(error);
+  }
+}
+export async function getTranslationRevisionHistoryController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const params = getTranslationParamsSchema.safeParse(req.params);
+
+    if (!params.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid translation ID.',
+      });
+      return;
+    }
+
+    const revisions = await getTranslationRevisionHistory(
+      params.data.translationId,
+    );
+
+    res.status(200).json({
+      success: true,
+      data: revisions,
+    });
+  } catch (error) {
     next(error);
   }
 }
