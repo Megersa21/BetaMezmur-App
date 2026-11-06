@@ -18,6 +18,8 @@ import {
   createTranslationRevisionSchema,
   reviewRevisionSchema,
 } from '../validators/hymn.validator.js';
+import { getPublishedHymnsByLanguage } from '../services/hymn-query.service.js';
+import { listPublishedHymnsQuerySchema } from '../validators/hymn.validator.js';
 
 // ======================================================
 // CREATE HYMN WITH INITIAL TRANSLATION
@@ -159,6 +161,63 @@ export async function createTranslationRevision(
       return;
     }
 
+    next(error);
+  }
+}
+
+// ======================================================
+// GET PUBLISHED HYMNS BY LANGUAGE
+// ======================================================
+
+export async function getPublishedHymnsByLanguageController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const paramsValidation = getHymnLanguageParamsSchema.safeParse(req.params);
+
+    if (!paramsValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid language ID.',
+        errors: paramsValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const queryValidation = listPublishedHymnsQuerySchema.safeParse(req.query);
+
+    if (!queryValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid pagination parameters.',
+        errors: queryValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const languageId = Number(paramsValidation.data.languageId);
+
+    if (!Number.isSafeInteger(languageId)) {
+      res.status(400).json({
+        success: false,
+        message: 'Language ID is outside the supported range.',
+      });
+      return;
+    }
+
+    const result = await getPublishedHymnsByLanguage(
+      paramsValidation.data.languageId,
+      queryValidation.data,
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      pagination: result.pagination,
+    });
+  } catch (error) {
     next(error);
   }
 }

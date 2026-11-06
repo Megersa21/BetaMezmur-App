@@ -32,6 +32,16 @@ export const getRevisionParamsSchema = z.object({
 });
 
 // ======================================================
+// LIST PUBLISHED HYMNS
+// ======================================================
+
+export const listPublishedHymnsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+// ======================================================
 // CREATE HYMN AND INITIAL TRANSLATION
 // ======================================================
 
@@ -108,3 +118,6 @@ export type CreateTranslationRevisionBody = z.infer<
 export type ReviewRevisionBody = z.infer<typeof reviewRevisionSchema>;
 
 export type DeleteHymnBody = z.infer<typeof deleteHymnSchema>;
+export type ListPublishedHymnsQuery = z.infer<
+  typeof listPublishedHymnsQuerySchema
+>;
