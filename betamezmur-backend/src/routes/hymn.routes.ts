@@ -9,6 +9,7 @@ import {
   getTranslationRevisionHistoryController,
   getPublishedHymnsByLanguageController,
   getPublishedHymnByIdController,
+  searchPublishedHymnsController,
 } from '../controllers/hymn.controller.js';
 
 import { authenticate } from '../middleware/auth.middleware.js';
@@ -25,6 +26,11 @@ const router = Router();
 router.get(
   '/languages/:languageId/hymns',
   getPublishedHymnsByLanguageController,
+);
+// Search published hymns by title or lyrics (public endpoint).
+router.get(
+  '/languages/:languageId/hymns/search',
+  searchPublishedHymnsController,
 );
 
 // Create a hymn and its initial translation draft.

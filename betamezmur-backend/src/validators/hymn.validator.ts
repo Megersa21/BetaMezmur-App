@@ -35,7 +35,23 @@ export const getRevisionParamsSchema = z.object({
 // LIST PUBLISHED HYMNS
 // ======================================================
 
+// ======================================================
+// LIST AND SEARCH PUBLISHED HYMNS
+// ======================================================
+
 export const listPublishedHymnsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const searchPublishedHymnsQuerySchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(1, 'Search query cannot be empty.')
+    .max(100, 'Search query cannot exceed 100 characters.'),
+
   page: z.coerce.number().int().min(1).default(1),
 
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -120,4 +136,7 @@ export type ReviewRevisionBody = z.infer<typeof reviewRevisionSchema>;
 export type DeleteHymnBody = z.infer<typeof deleteHymnSchema>;
 export type ListPublishedHymnsQuery = z.infer<
   typeof listPublishedHymnsQuerySchema
+>;
+export type SearchPublishedHymnsQuery = z.infer<
+  typeof searchPublishedHymnsQuerySchema
 >;
