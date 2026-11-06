@@ -21,7 +21,9 @@ import {
   createCategoryTranslationSchema,
   updateCategoryTranslationSchema,
 } from '../validators/category.validator.js';
+import { getPublishedHymnsByCategoryAndLanguage } from '../services/hymn-query.service.js';
 
+import { listPublishedHymnsQuerySchema } from '../validators/hymn.validator.js';
 // ======================================================
 // COMMON VALIDATORS
 // ======================================================
@@ -439,6 +441,69 @@ export async function updateCategoryTranslationController(
 
     res.status(500).json({
       message: 'Failed to update category translation.',
+    });
+  }
+}
+// ======================================================
+// GET PUBLISHED HYMNS BY CATEGORY AND LANGUAGE — PUBLIC
+// ======================================================
+
+export async function getCategoryPublishedHymns(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  try {
+    const categoryValidation = getCategoryParamsSchema.safeParse({
+      id: req.params.categoryId,
+    });
+
+    if (!categoryValidation.success) {
+      res.status(400).json({
+        message: 'Invalid category ID.',
+        errors: categoryValidation.error.flatten(),
+      });
+      return;
+    }
+
+    const languageValidation = languageIdSchema.safeParse(
+      req.params.languageId,
+    );
+
+    if (!languageValidation.success) {
+      res.status(400).json({
+        message: 'Invalid language ID.',
+        errors: languageValidation.error.flatten(),
+      });
+      return;
+    }
+
+    const queryValidation = listPublishedHymnsQuerySchema.safeParse(req.query);
+
+    if (!queryValidation.success) {
+      res.status(400).json({
+        message: 'Invalid pagination parameters.',
+        errors: queryValidation.error.flatten(),
+      });
+      return;
+    }
+
+    const result = await getPublishedHymnsByCategoryAndLanguage(
+      categoryValidation.data.id,
+      languageValidation.data,
+      queryValidation.data,
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    console.error('Get category published hymns error:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve category hymns.',
     });
   }
 }
