@@ -12,13 +12,17 @@ import {
 
 import {
   getHymnLanguageParamsSchema,
+  getHymnParamsSchema,
   getTranslationParamsSchema,
   getRevisionParamsSchema,
   createHymnSchema,
   createTranslationRevisionSchema,
   reviewRevisionSchema,
 } from '../validators/hymn.validator.js';
-import { getPublishedHymnsByLanguage } from '../services/hymn-query.service.js';
+import {
+  getPublishedHymnsByLanguage,
+  getPublishedHymnById,
+} from '../services/hymn-query.service.js';
 import { listPublishedHymnsQuerySchema } from '../validators/hymn.validator.js';
 
 // ======================================================
@@ -216,6 +220,61 @@ export async function getPublishedHymnsByLanguageController(
       success: true,
       data: result.data,
       pagination: result.pagination,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+// ======================================================
+// GET INDIVIDUAL PUBLISHED HYMN
+// ======================================================
+
+export async function getPublishedHymnByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const paramsValidation = getHymnParamsSchema.safeParse(req.params);
+
+    if (!paramsValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid hymn ID.',
+        errors: paramsValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const languageValidation = getHymnLanguageParamsSchema.safeParse({
+      languageId: req.params.languageId,
+    });
+
+    if (!languageValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid language ID.',
+        errors: languageValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const hymn = await getPublishedHymnById(
+      paramsValidation.data.hymnId,
+      languageValidation.data.languageId,
+    );
+
+    if (!hymn) {
+      res.status(404).json({
+        success: false,
+        message: 'Published hymn not found.',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: hymn,
     });
   } catch (error) {
     next(error);

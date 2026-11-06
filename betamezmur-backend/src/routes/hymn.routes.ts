@@ -8,6 +8,7 @@ import {
   rejectTranslationRevision,
   getTranslationRevisionHistoryController,
   getPublishedHymnsByLanguageController,
+  getPublishedHymnByIdController,
 } from '../controllers/hymn.controller.js';
 
 import { authenticate } from '../middleware/auth.middleware.js';
@@ -34,6 +35,8 @@ router.post(
   requireLanguageAccess('languageId'),
   createHymn,
 );
+// Get one published hymn by ID and language (public endpoint).
+router.get('/:hymnId/languages/:languageId', getPublishedHymnByIdController);
 
 // Create a new draft revision for an existing translation.
 router.post(

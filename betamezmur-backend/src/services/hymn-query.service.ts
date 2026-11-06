@@ -117,3 +117,61 @@ export async function getPublishedHymnsByLanguage(
     },
   };
 }
+export async function getPublishedHymnById(
+  hymnId: string,
+  languageId: string,
+): Promise<PublishedHymn | null> {
+  const result = await pool.query<{
+    hymn_id: string;
+    translation_id: string;
+    language_id: string;
+    revision_id: string;
+    revision_number: number;
+    title: string;
+    lyrics: string;
+    published_at: Date;
+  }>(
+    `SELECT
+       hymn.id AS hymn_id,
+       translation.id AS translation_id,
+       translation.language_id,
+       revision.id AS revision_id,
+       revision.revision_number,
+       revision.title,
+       revision.lyrics,
+       revision.reviewed_at AS published_at
+     FROM hymns AS hymn
+     INNER JOIN hymn_translations AS translation
+       ON translation.hymn_id = hymn.id
+     INNER JOIN hymn_translation_revisions AS revision
+       ON revision.id = translation.published_revision_id
+       AND revision.translation_id = translation.id
+     INNER JOIN languages AS language
+       ON language.id = translation.language_id
+     WHERE hymn.id = $1
+       AND translation.language_id = $2
+       AND language.is_active = TRUE
+       AND hymn.deleted_at IS NULL
+       AND revision.is_published = TRUE
+       AND revision.status = 'APPROVED'
+     LIMIT 1`,
+    [hymnId, languageId],
+  );
+
+  const row = result.rows[0];
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    hymnId: row.hymn_id,
+    translationId: row.translation_id,
+    languageId: row.language_id,
+    revisionId: row.revision_id,
+    revisionNumber: row.revision_number,
+    title: row.title,
+    lyrics: row.lyrics,
+    publishedAt: row.published_at,
+  };
+}
