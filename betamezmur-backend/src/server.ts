@@ -10,6 +10,7 @@ import dotenv from 'dotenv';
 import authRoutes from './routes/auth.routes.js';
 import languageRoutes from './routes/language.routes.js';
 import hymnRoutes from './routes/hymn.routes.js';
+import categoryRoutes from './routes/category.routes.js';
 
 import { handleAuthError } from './controllers/auth.controller.js';
 
@@ -50,6 +51,9 @@ app.use('/api/languages', languageRoutes);
 
 // Hymn routes
 app.use('/api/hymns', hymnRoutes);
+
+// Category routes
+app.use('/api/categories', categoryRoutes);
 
 // Authentication and application error handler
 app.use(handleAuthError);
