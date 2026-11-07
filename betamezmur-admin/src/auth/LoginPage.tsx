@@ -107,9 +107,7 @@ export default function LoginPage() {
 
       <main className="login-main">
         <section className="login-card">
-          <div className="login-emblem" aria-hidden="true">
-            ♫
-          </div>
+          <div className="login-emblem" aria-hidden="true"></div>
 
           <p className="login-subtitle">{labels.subtitle}</p>
           <h1>{labels.heading}</h1>

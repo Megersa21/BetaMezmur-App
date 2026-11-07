@@ -238,3 +238,57 @@
   max-width: 1500px;
   margin: auto;
 }
+.topbar-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.topbar-user-info strong {
+  font-size: 13px;
+  color: #30283a;
+}
+
+.topbar-user-info span {
+  font-size: 11px;
+  color: #81778d;
+}
+
+.logout-button {
+  border: 1px solid #e5ddeb;
+  background: #fff;
+  color: #70568f;
+  border-radius: 8px;
+  padding: 9px 13px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.logout-button:hover {
+  background: #f4eff8;
+}
+
+.logout-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .topbar-user-info {
+    display: none;
+  }
+
+  .topbar-account {
+    gap: 7px;
+  }
+
+  .logout-button {
+    padding: 8px 10px;
+  }
+}

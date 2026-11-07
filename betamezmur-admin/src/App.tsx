@@ -126,7 +126,7 @@ const initialHymns: Hymn[] = [
 
 function App() {
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, logout } = useAuth();
 
   const [language] = useState<Language>('Afaan Oromoo');
   const [activePage, setActivePage] = useState<Page>('Dashboard');
@@ -141,7 +141,23 @@ function App() {
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
+  async function handleLogout() {
+    setIsLoggingOut(true);
+    setLogoutError('');
+
+    try {
+      await logout();
+    } catch {
+      setLogoutError(
+        'Unable to contact the server. Your local session has been cleared.',
+      );
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
   if (isLoading) {
     return (
       <div className="auth-loading">
@@ -169,7 +185,7 @@ function App() {
       ? [{ name: 'Categories' as Page, icon: '▤' }]
       : []),
 
-    { name: 'Manage Hymns', icon: '♫' },
+    { name: 'Manage Hymns', icon: '' },
 
     ...(role === 'Super Admin'
       ? [
@@ -535,9 +551,33 @@ function App() {
               )}
             </div>
 
-            <div className="top-avatar">{role.charAt(0)}</div>
+            <div className="topbar-account">
+              <div className="topbar-user-info">
+                <strong>{user.fullName}</strong>
+                <span>{t(roleKeys[role])}</span>
+              </div>
+
+              <div className="top-avatar">
+                {user.fullName.charAt(0).toUpperCase()}
+              </div>
+
+              <button
+                type="button"
+                className="logout-button"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+              >
+                {isLoggingOut ? 'Logging out...' : 'Logout'}
+              </button>
+            </div>
           </div>
         </header>
+
+        {logoutError && (
+          <p className="form-error" role="alert">
+            {logoutError}
+          </p>
+        )}
 
         {activePage === 'Dashboard' && (
           <Dashboard
@@ -653,7 +693,7 @@ function Dashboard({
         {
           title: t('totalHymns'),
           value: hymns.length,
-          icon: '♫',
+          icon: '',
         },
         {
           title: t('publishedHymns'),
@@ -689,14 +729,14 @@ function Dashboard({
             value: visibleHymns.filter(
               (hymn) => hymn.createdBy === 'Minor Admin',
             ).length,
-            icon: '♫',
+            icon: '',
           },
         ]
       : [
           {
             title: t('totalHymns'),
             value: visibleHymns.length,
-            icon: '♫',
+            icon: '',
           },
           {
             title: t('publishedHymns'),
@@ -726,7 +766,7 @@ function Dashboard({
               : t('manageLanguageContent', { language })}
           </p>
         </div>
-        <div className="welcome-icon">♫</div>
+        <div className="welcome-icon"></div>
       </div>
 
       <div className="stats-grid">
