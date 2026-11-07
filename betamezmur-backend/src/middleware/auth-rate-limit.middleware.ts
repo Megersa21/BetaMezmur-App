@@ -32,3 +32,14 @@ export const refreshRateLimiter = rateLimit({
     message: 'Too many token refresh attempts. Please try again later.',
   },
 });
+
+export const invitationAcceptRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many invitation acceptance attempts. Please try again later.',
+  },
+});

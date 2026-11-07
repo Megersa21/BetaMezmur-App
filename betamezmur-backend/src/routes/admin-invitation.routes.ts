@@ -5,6 +5,7 @@ import {
 } from '../controllers/admin-invitation.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { authorize } from '../middleware/authorize.middleware';
+import { invitationAcceptRateLimiter } from '../middleware/auth-rate-limit.middleware';
 
 const router = Router();
 
@@ -17,6 +18,6 @@ router.post(
 );
 
 // Invitees can accept an invitation without logging in.
-router.post('/accept', acceptInvitation);
+router.post('/accept', invitationAcceptRateLimiter, acceptInvitation);
 
 export default router;
