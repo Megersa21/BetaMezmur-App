@@ -14,9 +14,9 @@ import hymnRoutes from './routes/hymn.routes.js';
 import categoryRoutes from './routes/category.routes.js';
 import hymnCategoryRoutes from './routes/hymn-category.routes.js';
 import { handleAuthError } from './controllers/auth.controller.js';
+import anonymousRoutes from './routes/anonymous.routes.js';
 
 dotenv.config();
-
 const app = express();
 
 const PORT = Number(process.env.PORT) || 5000;
@@ -49,7 +49,7 @@ app.get('/api/health', (_req, res) => {
 
 // Authentication routes
 app.use('/api/auth', authRoutes);
-
+app.use('/api/anonymous', anonymousRoutes);
 // Language routes
 app.use('/api/languages', languageRoutes);
 
