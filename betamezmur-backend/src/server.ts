@@ -15,7 +15,7 @@ import categoryRoutes from './routes/category.routes.js';
 import hymnCategoryRoutes from './routes/hymn-category.routes.js';
 import { handleAuthError } from './controllers/auth.controller.js';
 import anonymousRoutes from './routes/anonymous.routes.js';
-
+import adminInvitationRoutes from './routes/admin-invitation.routes.js';
 dotenv.config();
 const app = express();
 
@@ -33,7 +33,7 @@ app.use(
     credentials: true,
   }),
 );
-
+app.use('/api/admin/invitations', adminInvitationRoutes);
 // Request parsing
 app.use(express.json());
 app.use(cookieParser());
