@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Categories from './components/categories/Categories';
 import {
   initialCategories,
@@ -17,9 +17,10 @@ import './styles/category-form.css';
 import './styles/responsive.css';
 import { useAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
+import { hymnsApi, type AdminHymnStatus } from './services/api';
 
 type Role = 'Super Admin' | 'Language Admin' | 'Minor Admin';
-type HymnStatus = 'Draft' | 'Pending Approval' | 'Published';
+type HymnStatus = 'Draft' | 'Pending Approval' | 'Published' | 'Rejected';
 
 type Page =
   | 'Dashboard'
@@ -33,7 +34,7 @@ type Page =
   | 'Settings';
 
 type Hymn = {
-  id: number;
+  id: string | number;
   title: string;
   language: Language;
   category: string;
@@ -41,8 +42,8 @@ type Hymn = {
   source: string;
   permissionConfirmed: boolean;
   status: HymnStatus;
-  createdBy: Role;
-  revisionOf?: number;
+  createdBy: Role | 'Unknown';
+  revisionOf?: string | number;
 };
 
 type HymnValues = Omit<Hymn, 'id' | 'createdBy' | 'revisionOf'>;
@@ -71,68 +72,39 @@ const roleDescriptionKeys: Record<Role, TranslationKey> = {
   'Minor Admin': 'hymnContributor',
 };
 
-const statusKeys: Record<HymnStatus, TranslationKey> = {
+const statusKeys: Partial<Record<HymnStatus, TranslationKey>> = {
   Draft: 'draft',
   'Pending Approval': 'pending',
   Published: 'published',
 };
 
-const initialHymns: Hymn[] = [
-  {
-    id: 1,
-    title: 'Mezmur 1',
-    category: 'St. Gabriel',
-    language: 'Afaan Oromoo',
-    lyrics: '<p>Demo hymn lyrics.</p>',
-    source: '',
-    permissionConfirmed: false,
-    status: 'Published',
-    createdBy: 'Super Admin',
-  },
-  {
-    id: 2,
-    title: 'Mezmur 2',
-    category: 'St. Mary',
-    language: 'Amharic',
-    lyrics: '<p>Demo hymn lyrics.</p>',
-    source: '',
-    permissionConfirmed: false,
-    status: 'Published',
-    createdBy: 'Super Admin',
-  },
-  {
-    id: 3,
-    title: 'Mezmur 3',
-    category: 'St. Michael',
-    language: 'Afaan Oromoo',
-    lyrics: '<p>Demo hymn lyrics.</p>',
-    source: '',
-    permissionConfirmed: false,
-    status: 'Draft',
-    createdBy: 'Minor Admin',
-  },
-  {
-    id: 4,
-    title: 'Mezmur 4',
-    category: 'All Saints',
-    language: 'Amharic',
-    lyrics: '<p>Demo hymn lyrics.</p>',
-    source: '',
-    permissionConfirmed: false,
-    status: 'Published',
-    createdBy: 'Super Admin',
-  },
-];
+const statusMap: Record<AdminHymnStatus, HymnStatus> = {
+  DRAFT: 'Draft',
+  PENDING: 'Pending Approval',
+  APPROVED: 'Published',
+  REJECTED: 'Rejected',
+};
+
+function getStatusLabel(
+  status: HymnStatus,
+  t: (key: TranslationKey) => string,
+) {
+  const translationKey = statusKeys[status];
+
+  return translationKey ? t(translationKey) : status;
+}
 
 function App() {
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
-  const { user, isLoading, logout } = useAuth();
+  const { user, accessToken, isLoading, logout } = useAuth();
 
   const [language] = useState<Language>('Afaan Oromoo');
   const [activePage, setActivePage] = useState<Page>('Dashboard');
 
   const [categories, setCategories] = useState<Category[]>(initialCategories);
-  const [hymns, setHymns] = useState<Hymn[]>(initialHymns);
+  const [hymns, setHymns] = useState<Hymn[]>([]);
+  const [hymnsLoading, setHymnsLoading] = useState(true);
+  const [hymnsError, setHymnsError] = useState('');
 
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -143,6 +115,76 @@ function App() {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
+
+  // Load hymns from the backend when the authenticated user is available.
+  useEffect(() => {
+    if (!user || !accessToken) {
+      setHymnsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadHymns() {
+      setHymnsLoading(true);
+      setHymnsError('');
+
+      try {
+        const result = await hymnsApi.listAdminHymns(accessToken, {
+          page: 1,
+          limit: 100,
+        });
+
+        if (cancelled) return;
+
+        const currentRole: Role =
+          user.role === 'SUPER_ADMIN'
+            ? 'Super Admin'
+            : user.role === 'LANGUAGE_ADMIN'
+              ? 'Language Admin'
+              : 'Minor Admin';
+
+        const mappedHymns: Hymn[] = result.data.map((item) => {
+          const languageName = item.languageName.toLowerCase();
+
+          const hymnLanguage: Language =
+            languageName.includes('oromo') || languageName.includes('afaan')
+              ? 'Afaan Oromoo'
+              : 'Amharic';
+
+          return {
+            id: item.hymnId,
+            title: item.title,
+            language: hymnLanguage,
+            category: '—',
+            lyrics: item.lyrics,
+            source: '',
+            permissionConfirmed: false,
+            status: statusMap[item.status],
+            createdBy: item.createdBy === user.id ? currentRole : 'Unknown',
+          };
+        });
+
+        setHymns(mappedHymns);
+      } catch (error) {
+        if (!cancelled) {
+          setHymnsError(
+            error instanceof Error ? error.message : 'Unable to load hymns.',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setHymnsLoading(false);
+        }
+      }
+    }
+
+    void loadHymns();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, accessToken]);
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -158,6 +200,7 @@ function App() {
       setIsLoggingOut(false);
     }
   }
+
   if (isLoading) {
     return (
       <div className="auth-loading">
@@ -305,7 +348,7 @@ function App() {
     setShowHymnForm(false);
   }
 
-  function handleApprovalDecision(id: number, approved: boolean) {
+  function handleApprovalDecision(id: string | number, approved: boolean) {
     setHymns((previous) => {
       const submitted = previous.find((hymn) => hymn.id === id);
 
@@ -436,7 +479,6 @@ function App() {
           </div>
 
           <div className="topbar-right">
-            {/* Desktop interface-language selector */}
             <div className="desktop-topbar-controls">
               <label className="role-switcher interface-language-switcher">
                 <span>
@@ -461,7 +503,6 @@ function App() {
               </label>
             </div>
 
-            {/* Notification bell */}
             <button
               type="button"
               className="notification-button"
@@ -486,7 +527,6 @@ function App() {
               <span className="notification-dot" />
             </button>
 
-            {/* Mobile three-dot menu */}
             <div className="mobile-more-container">
               <button
                 type="button"
@@ -576,6 +616,16 @@ function App() {
         {logoutError && (
           <p className="form-error" role="alert">
             {logoutError}
+          </p>
+        )}
+
+        {hymnsLoading && (
+          <p className="form-hint">Loading hymns from the server...</p>
+        )}
+
+        {hymnsError && (
+          <p className="form-error" role="alert">
+            {hymnsError}
           </p>
         )}
 
@@ -914,7 +964,7 @@ function HymnTable({ hymns }: { hymns: Hymn[] }) {
                     .toLowerCase()
                     .replace(' ', '-')}`}
                 >
-                  {t(statusKeys[hymn.status])}
+                  {getStatusLabel(hymn.status, t)}
                 </span>
               </td>
             </tr>
@@ -1398,7 +1448,7 @@ function ManageHymns({
                         .toLowerCase()
                         .replace(' ', '-')}`}
                     >
-                      {t(statusKeys[hymn.status])}
+                      {getStatusLabel(hymn.status, t)}
                     </span>
                   </td>
                   <td>
@@ -1434,7 +1484,7 @@ function ApprovalRequests({
   onDecision,
 }: {
   hymns: Hymn[];
-  onDecision: (id: number, approved: boolean) => void;
+  onDecision: (id: string | number, approved: boolean) => void;
 }) {
   const { t } = useLanguage();
 
@@ -1461,7 +1511,10 @@ function ApprovalRequests({
                   {hymn.language} · {hymn.category}
                 </p>
                 <p>
-                  {t('submittedBy')}: {t(roleKeys[hymn.createdBy])}
+                  {t('submittedBy')}:{' '}
+                  {hymn.createdBy === 'Unknown'
+                    ? 'Unknown'
+                    : t(roleKeys[hymn.createdBy])}
                 </p>
                 <p>
                   {t('source')}: {hymn.source || t('notProvided')}

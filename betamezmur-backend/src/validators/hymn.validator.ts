@@ -32,16 +32,11 @@ export const getRevisionParamsSchema = z.object({
 });
 
 // ======================================================
-// LIST PUBLISHED HYMNS
-// ======================================================
-
-// ======================================================
 // LIST AND SEARCH PUBLISHED HYMNS
 // ======================================================
 
 export const listPublishedHymnsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
-
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
@@ -53,8 +48,40 @@ export const searchPublishedHymnsQuerySchema = z.object({
     .max(100, 'Search query cannot exceed 100 characters.'),
 
   page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+// ======================================================
+// ADMIN HYMN LISTING
+// ======================================================
+
+export const adminHymnStatusSchema = z.enum([
+  'DRAFT',
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+]);
+
+export const listAdminHymnsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
 
   limit: z.coerce.number().int().min(1).max(100).default(20),
+
+  q: z
+    .string()
+    .trim()
+    .min(1, 'Search query cannot be empty.')
+    .max(100, 'Search query cannot exceed 100 characters.')
+    .optional(),
+
+  status: adminHymnStatusSchema.optional(),
+
+  languageId: z
+    .string()
+    .regex(/^[1-9]\d*$/, {
+      message: 'Language ID must be a positive integer.',
+    })
+    .optional(),
 });
 
 // ======================================================
@@ -134,9 +161,13 @@ export type CreateTranslationRevisionBody = z.infer<
 export type ReviewRevisionBody = z.infer<typeof reviewRevisionSchema>;
 
 export type DeleteHymnBody = z.infer<typeof deleteHymnSchema>;
+
 export type ListPublishedHymnsQuery = z.infer<
   typeof listPublishedHymnsQuerySchema
 >;
+
 export type SearchPublishedHymnsQuery = z.infer<
   typeof searchPublishedHymnsQuerySchema
 >;
+
+export type ListAdminHymnsQuery = z.infer<typeof listAdminHymnsQuerySchema>;

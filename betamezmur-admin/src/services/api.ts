@@ -25,6 +25,45 @@ export type AuthData = {
   user: AuthUser;
 };
 
+export type AdminHymnStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export type AdminHymn = {
+  hymnId: string;
+  translationId: string;
+  languageId: string;
+  languageName: string;
+  revisionId: string;
+  revisionNumber: number;
+  title: string;
+  lyrics: string;
+  status: AdminHymnStatus;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  publishedRevisionId: string | null;
+  isPublished: boolean;
+};
+
+export type AdminHymnFilters = {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: AdminHymnStatus;
+  languageId?: string;
+};
+
+export type PaginatedResponse<T> = {
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+};
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {},
@@ -114,5 +153,53 @@ export const authApi = {
     );
 
     return response.data.user;
+  },
+};
+
+export const hymnsApi = {
+  async listAdminHymns(
+    accessToken: string,
+    filters: AdminHymnFilters = {},
+  ): Promise<PaginatedResponse<AdminHymn>> {
+    const params = new URLSearchParams();
+
+    if (filters.page !== undefined) {
+      params.set('page', String(filters.page));
+    }
+
+    if (filters.limit !== undefined) {
+      params.set('limit', String(filters.limit));
+    }
+
+    if (filters.q) {
+      params.set('q', filters.q);
+    }
+
+    if (filters.status) {
+      params.set('status', filters.status);
+    }
+
+    if (filters.languageId) {
+      params.set('languageId', filters.languageId);
+    }
+
+    const query = params.toString();
+    const endpoint = `/hymns/admin${query ? `?${query}` : ''}`;
+
+    const response = await request<
+      ApiResponse<AdminHymn[]> & {
+        pagination: PaginatedResponse<AdminHymn>['pagination'];
+      }
+    >(endpoint, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return {
+      data: response.data,
+      pagination: response.pagination,
+    };
   },
 };

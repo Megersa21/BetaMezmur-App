@@ -19,6 +19,7 @@ import {
   requireLanguageAccess,
   requireTranslationLanguageAccess,
 } from '../middleware/language-access.middleware.js';
+import { listAdminHymnsController } from '../controllers/hymn.controller.js';
 
 const router = Router();
 
@@ -43,7 +44,13 @@ router.post(
 );
 // Get one published hymn by ID and language (public endpoint).
 router.get('/:hymnId/languages/:languageId', getPublishedHymnByIdController);
-
+// Admin hymn listing
+router.get(
+  '/admin',
+  authenticate,
+  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+  listAdminHymnsController,
+);
 // Create a new draft revision for an existing translation.
 router.post(
   '/translations/:translationId/revisions',

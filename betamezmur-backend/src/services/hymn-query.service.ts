@@ -370,3 +370,177 @@ export async function getPublishedHymnsByCategoryAndLanguage(
     },
   };
 }
+
+export interface ListAdminHymnsQuery {
+  page: number;
+  limit: number;
+  q?: string;
+  status?: 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  languageId?: string;
+}
+
+export interface AdminHymn {
+  hymnId: string;
+  translationId: string;
+  languageId: string;
+  languageName: string;
+  revisionId: string;
+  revisionNumber: number;
+  title: string;
+  lyrics: string;
+  status: 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+  publishedRevisionId: string | null;
+  isPublished: boolean;
+}
+
+export interface PaginatedAdminHymns {
+  data: AdminHymn[];
+  pagination: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+}
+
+export async function getAdminHymns(
+  userId: string,
+  userRole: 'SUPER_ADMIN' | 'LANGUAGE_ADMIN' | 'MINOR_ADMIN',
+  query: ListAdminHymnsQuery,
+): Promise<PaginatedAdminHymns> {
+  const { page, limit, q, status, languageId } = query;
+  const offset = (page - 1) * limit;
+
+  const values: unknown[] = [userId, userRole];
+  const conditions: string[] = [
+    'hymn.deleted_at IS NULL',
+    'language.is_active = TRUE',
+    `(
+      $2 = 'SUPER_ADMIN'
+      OR EXISTS (
+        SELECT 1
+        FROM language_admins AS assignment
+        WHERE assignment.user_id = $1
+          AND assignment.language_id = translation.language_id
+      )
+    )`,
+  ];
+
+  if (languageId) {
+    values.push(languageId);
+    conditions.push(`translation.language_id = $${values.length}`);
+  }
+
+  if (status) {
+    values.push(status);
+    conditions.push(`revision.status = $${values.length}`);
+  }
+
+  if (q) {
+    values.push(`%${q}%`);
+    conditions.push(
+      `(revision.title ILIKE $${values.length}
+        OR revision.lyrics ILIKE $${values.length})`,
+    );
+  }
+
+  const whereClause = conditions.join('\n AND ');
+
+  const baseQuery = `
+    FROM hymns AS hymn
+    INNER JOIN hymn_translations AS translation
+      ON translation.hymn_id = hymn.id
+    INNER JOIN languages AS language
+      ON language.id = translation.language_id
+    INNER JOIN hymn_translation_revisions AS revision
+      ON revision.id = translation.current_revision_id
+      AND revision.translation_id = translation.id
+    WHERE ${whereClause}
+  `;
+
+  const dataValues = [...values, limit, offset];
+  const limitPosition = values.length + 1;
+  const offsetPosition = values.length + 2;
+
+  const [hymnsResult, countResult] = await Promise.all([
+    pool.query<{
+      hymn_id: string;
+      translation_id: string;
+      language_id: string;
+      language_name: string;
+      revision_id: string;
+      revision_number: number;
+      title: string;
+      lyrics: string;
+      status: AdminHymn['status'];
+      created_by: string;
+      created_at: Date;
+      updated_at: Date;
+      published_revision_id: string | null;
+      is_published: boolean;
+    }>(
+      `
+        SELECT
+          hymn.id AS hymn_id,
+          translation.id AS translation_id,
+          translation.language_id,
+          language.name AS language_name,
+          revision.id AS revision_id,
+          revision.revision_number,
+          revision.title,
+          revision.lyrics,
+          revision.status,
+          revision.created_by,
+          revision.created_at,
+          revision.updated_at,
+          translation.published_revision_id,
+          revision.is_published
+        ${baseQuery}
+        ORDER BY revision.updated_at DESC, hymn.id DESC
+        LIMIT $${limitPosition}
+        OFFSET $${offsetPosition}
+      `,
+      dataValues,
+    ),
+
+    pool.query<{ total: string }>(
+      `SELECT COUNT(*) AS total ${baseQuery}`,
+      values,
+    ),
+  ]);
+
+  const totalItems = Number(countResult.rows[0]?.total ?? 0);
+  const totalPages = Math.ceil(totalItems / limit);
+
+  return {
+    data: hymnsResult.rows.map((row) => ({
+      hymnId: row.hymn_id,
+      translationId: row.translation_id,
+      languageId: row.language_id,
+      languageName: row.language_name,
+      revisionId: row.revision_id,
+      revisionNumber: row.revision_number,
+      title: row.title,
+      lyrics: row.lyrics,
+      status: row.status,
+      createdBy: row.created_by,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      publishedRevisionId: row.published_revision_id,
+      isPublished: row.is_published,
+    })),
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1 && totalPages > 0,
+    },
+  };
+}

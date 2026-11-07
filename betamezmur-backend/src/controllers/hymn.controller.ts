@@ -18,11 +18,13 @@ import {
   createHymnSchema,
   createTranslationRevisionSchema,
   reviewRevisionSchema,
+  listAdminHymnsQuerySchema,
 } from '../validators/hymn.validator.js';
 import {
   getPublishedHymnsByLanguage,
   getPublishedHymnById,
   searchPublishedHymnsByLanguage,
+  getAdminHymns,
 } from '../services/hymn-query.service.js';
 import {
   listPublishedHymnsQuerySchema,
@@ -546,6 +548,67 @@ export async function getTranslationRevisionHistoryController(
     res.status(200).json({
       success: true,
       data: revisions,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+// ======================================================
+// LIST ADMIN HYMNS
+// ======================================================
+
+export async function listAdminHymnsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
+    const validation = listAdminHymnsQuerySchema.safeParse(req.query);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid hymn listing parameters.',
+        errors: validation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const allowedRoles = [
+      'SUPER_ADMIN',
+      'LANGUAGE_ADMIN',
+      'MINOR_ADMIN',
+    ] as const;
+
+    if (
+      !allowedRoles.includes(req.user.role as (typeof allowedRoles)[number])
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'You are not authorized to access this resource.',
+      });
+      return;
+    }
+
+    const result = await getAdminHymns(
+      req.user.id,
+      req.user.role as (typeof allowedRoles)[number],
+      validation.data,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Hymns retrieved successfully.',
+      data: result.data,
+      pagination: result.pagination,
     });
   } catch (error) {
     next(error);
