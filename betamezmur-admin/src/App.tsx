@@ -115,22 +115,25 @@ function App() {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
-
-  // Load hymns from the backend when the authenticated user is available.
+  // Load up to 100 hymns from the backend for admin pages.
   useEffect(() => {
     if (!user || !accessToken) {
       setHymnsLoading(false);
+      setHymns([]);
       return;
     }
 
     let cancelled = false;
+
+    const currentUser = user;
+    const token = accessToken;
 
     async function loadHymns() {
       setHymnsLoading(true);
       setHymnsError('');
 
       try {
-        const result = await hymnsApi.listAdminHymns(accessToken, {
+        const result = await hymnsApi.listAdminHymns(token, {
           page: 1,
           limit: 100,
         });
@@ -138,9 +141,9 @@ function App() {
         if (cancelled) return;
 
         const currentRole: Role =
-          user.role === 'SUPER_ADMIN'
+          currentUser.role === 'SUPER_ADMIN'
             ? 'Super Admin'
-            : user.role === 'LANGUAGE_ADMIN'
+            : currentUser.role === 'LANGUAGE_ADMIN'
               ? 'Language Admin'
               : 'Minor Admin';
 
@@ -161,7 +164,8 @@ function App() {
             source: '',
             permissionConfirmed: false,
             status: statusMap[item.status],
-            createdBy: item.createdBy === user.id ? currentRole : 'Unknown',
+            createdBy:
+              item.createdBy === currentUser.id ? currentRole : 'Unknown',
           };
         });
 
@@ -248,6 +252,7 @@ function App() {
 
   function navigate(page: Page) {
     setActivePage(page);
+
     setShowCategoryForm(false);
     setShowHymnForm(false);
     setEditingHymn(null);
@@ -683,6 +688,7 @@ function App() {
               role={role}
               language={language}
               hymns={hymns}
+              hymnsLoading={hymnsLoading}
               onAdd={() => {
                 setEditingHymn(null);
                 setShowHymnForm(true);
@@ -1374,6 +1380,7 @@ function ManageHymns({
   role,
   language,
   hymns,
+  hymnsLoading,
   onAdd,
   onEdit,
   canEditHymn,
@@ -1381,6 +1388,7 @@ function ManageHymns({
   role: Role;
   language: Language;
   hymns: Hymn[];
+  hymnsLoading: boolean;
   onAdd: () => void;
   onEdit: (hymn: Hymn) => void;
   canEditHymn: (hymn: Hymn) => boolean;
@@ -1430,43 +1438,48 @@ function ManageHymns({
               </tr>
             </thead>
             <tbody>
-              {visibleHymns.map((hymn) => (
-                <tr key={hymn.id}>
-                  <td>
-                    <strong>{hymn.title}</strong>
-                    {hymn.revisionOf !== undefined && (
-                      <small className="revision-label">
-                        {t('proposedUpdate')}
-                      </small>
-                    )}
-                  </td>
-                  <td>{hymn.category}</td>
-                  <td>{hymn.language}</td>
-                  <td>
-                    <span
-                      className={`status ${hymn.status
-                        .toLowerCase()
-                        .replace(' ', '-')}`}
-                    >
-                      {getStatusLabel(hymn.status, t)}
-                    </span>
-                  </td>
-                  <td>
-                    {canEditHymn(hymn) ? (
-                      <button
-                        type="button"
-                        className="secondary-button edit-hymn-button"
-                        onClick={() => onEdit(hymn)}
-                      >
-                        {t('edit')}
-                      </button>
-                    ) : (
-                      <span className="form-hint">{t('viewOnly')}</span>
-                    )}
-                  </td>
+              {hymnsLoading ? (
+                <tr>
+                  <td colSpan={5}>Loading hymns...</td>
                 </tr>
-              ))}
-              {visibleHymns.length === 0 && (
+              ) : visibleHymns.length > 0 ? (
+                visibleHymns.map((hymn) => (
+                  <tr key={hymn.id}>
+                    <td>
+                      <strong>{hymn.title}</strong>
+                      {hymn.revisionOf !== undefined && (
+                        <small className="revision-label">
+                          {t('proposedUpdate')}
+                        </small>
+                      )}
+                    </td>
+                    <td>{hymn.category}</td>
+                    <td>{hymn.language}</td>
+                    <td>
+                      <span
+                        className={`status ${hymn.status
+                          .toLowerCase()
+                          .replace(' ', '-')}`}
+                      >
+                        {getStatusLabel(hymn.status, t)}
+                      </span>
+                    </td>
+                    <td>
+                      {canEditHymn(hymn) ? (
+                        <button
+                          type="button"
+                          className="secondary-button edit-hymn-button"
+                          onClick={() => onEdit(hymn)}
+                        >
+                          {t('edit')}
+                        </button>
+                      ) : (
+                        <span className="form-hint">{t('viewOnly')}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              ) : (
                 <tr>
                   <td colSpan={5}>{t('noHymnsFound')}</td>
                 </tr>
