@@ -16,6 +16,8 @@ import hymnCategoryRoutes from './routes/hymn-category.routes.js';
 import { handleAuthError } from './controllers/auth.controller.js';
 import anonymousRoutes from './routes/anonymous.routes.js';
 import adminInvitationRoutes from './routes/admin-invitation.routes.js';
+import { pool } from './config/database.js';
+
 dotenv.config();
 const app = express();
 
@@ -38,13 +40,33 @@ app.use('/api/admin/invitations', adminInvitationRoutes);
 app.use(express.json());
 app.use(cookieParser());
 
-// Health check
-app.get('/api/health', (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'BetaMezmur API is running successfully!',
-    timestamp: new Date().toISOString(),
-  });
+// API and database health check
+app.get('/api/health', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+
+    res.status(200).json({
+      success: true,
+      message: 'BetaMezmur API and database are healthy.',
+      services: {
+        api: 'available',
+        database: 'connected',
+      },
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('Health check database error:', error);
+
+    res.status(503).json({
+      success: false,
+      message: 'Database connection is unavailable.',
+      services: {
+        api: 'available',
+        database: 'disconnected',
+      },
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 // Authentication routes
