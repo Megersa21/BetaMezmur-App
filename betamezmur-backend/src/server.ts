@@ -35,10 +35,12 @@ app.use(
     credentials: true,
   }),
 );
-app.use('/api/admin/invitations', adminInvitationRoutes);
+
 // Request parsing
 app.use(express.json());
 app.use(cookieParser());
+
+app.use('/api/admin/invitations', adminInvitationRoutes);
 
 // API and database health check
 app.get('/api/health', async (_req, res) => {
