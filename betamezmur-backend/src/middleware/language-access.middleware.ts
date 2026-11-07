@@ -1,6 +1,35 @@
 import type { Request, Response, NextFunction } from 'express';
 import { pool } from '../config/database.js';
 
+async function isLanguageAssigned(
+  userId: string,
+  role: string,
+  languageId: string,
+): Promise<boolean> {
+  const assignmentTable =
+    role === 'LANGUAGE_ADMIN'
+      ? 'language_admins'
+      : role === 'MINOR_ADMIN'
+        ? 'minor_admins'
+        : null;
+
+  if (!assignmentTable) {
+    return false;
+  }
+
+  const result = await pool.query(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM ${assignmentTable}
+       WHERE user_id = $1
+         AND language_id = $2
+     ) AS is_assigned`,
+    [userId, languageId],
+  );
+
+  return result.rows[0].is_assigned === true;
+}
+
 export function requireLanguageAccess(paramName = 'languageId') {
   return async (
     req: Request,
@@ -26,24 +55,15 @@ export function requireLanguageAccess(paramName = 'languageId') {
         return;
       }
 
-      const result = await pool.query(
-        `
-          SELECT
-            l.id,
-            EXISTS (
-              SELECT 1
-              FROM language_admins la
-              WHERE la.user_id = $2
-                AND la.language_id = l.id
-            ) AS is_assigned
-          FROM languages l
-          WHERE l.id = $1
-            AND l.is_active = TRUE;
-        `,
-        [languageId, req.user.id],
+      const languageResult = await pool.query(
+        `SELECT id
+         FROM languages
+         WHERE id = $1
+           AND is_active = TRUE`,
+        [languageId],
       );
 
-      if (result.rowCount !== 1) {
+      if (languageResult.rowCount !== 1) {
         res.status(404).json({
           success: false,
           message: 'Language not found or inactive.',
@@ -56,13 +76,13 @@ export function requireLanguageAccess(paramName = 'languageId') {
         return;
       }
 
-      const isAssigned = result.rows[0].is_assigned;
+      const isAssigned = await isLanguageAssigned(
+        req.user.id,
+        req.user.role,
+        languageId,
+      );
 
-      if (
-        (req.user.role === 'LANGUAGE_ADMIN' ||
-          req.user.role === 'MINOR_ADMIN') &&
-        isAssigned
-      ) {
+      if (isAssigned) {
         next();
         return;
       }
@@ -77,7 +97,6 @@ export function requireLanguageAccess(paramName = 'languageId') {
   };
 }
 
-// Checks access using the language belonging to an existing translation.
 export function requireTranslationLanguageAccess(paramName = 'translationId') {
   return async (
     req: Request,
@@ -107,23 +126,14 @@ export function requireTranslationLanguageAccess(paramName = 'translationId') {
       }
 
       const result = await pool.query(
-        `
-          SELECT
-            l.id,
-            EXISTS (
-              SELECT 1
-              FROM language_admins la
-              WHERE la.user_id = $2
-                AND la.language_id = l.id
-            ) AS is_assigned
-          FROM hymn_translations ht
-          INNER JOIN languages l ON l.id = ht.language_id
-          INNER JOIN hymns h ON h.id = ht.hymn_id
-          WHERE ht.id = $1
-            AND l.is_active = TRUE
-            AND h.deleted_at IS NULL;
-        `,
-        [translationId, req.user.id],
+        `SELECT l.id AS language_id
+         FROM hymn_translations ht
+         INNER JOIN languages l ON l.id = ht.language_id
+         INNER JOIN hymns h ON h.id = ht.hymn_id
+         WHERE ht.id = $1
+           AND l.is_active = TRUE
+           AND h.deleted_at IS NULL`,
+        [translationId],
       );
 
       if (result.rowCount !== 1) {
@@ -139,13 +149,13 @@ export function requireTranslationLanguageAccess(paramName = 'translationId') {
         return;
       }
 
-      const isAssigned = result.rows[0].is_assigned;
+      const isAssigned = await isLanguageAssigned(
+        req.user.id,
+        req.user.role,
+        String(result.rows[0].language_id),
+      );
 
-      if (
-        (req.user.role === 'LANGUAGE_ADMIN' ||
-          req.user.role === 'MINOR_ADMIN') &&
-        isAssigned
-      ) {
+      if (isAssigned) {
         next();
         return;
       }
