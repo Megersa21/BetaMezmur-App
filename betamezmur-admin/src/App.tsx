@@ -15,6 +15,8 @@ import './styles/dashboard.css';
 import './styles/categories.css';
 import './styles/category-form.css';
 import './styles/responsive.css';
+import { useAuth } from './auth/AuthContext';
+import LoginPage from './auth/LoginPage';
 
 type Role = 'Super Admin' | 'Language Admin' | 'Minor Admin';
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published';
@@ -124,9 +126,9 @@ const initialHymns: Hymn[] = [
 
 function App() {
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
+  const { user, isLoading } = useAuth();
 
-  const [role, setRole] = useState<Role>('Super Admin');
-  const [language, setLanguage] = useState<Language>('Afaan Oromoo');
+  const [language] = useState<Language>('Afaan Oromoo');
   const [activePage, setActivePage] = useState<Page>('Dashboard');
 
   const [categories, setCategories] = useState<Category[]>(initialCategories);
@@ -140,7 +142,26 @@ function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
-  // Notifications are accessed through the topbar bell, not the sidebar.
+  if (isLoading) {
+    return (
+      <div className="auth-loading">
+        <div className="auth-loading-spinner" />
+        <p>Restoring your admin session...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
+
+  const role: Role =
+    user.role === 'SUPER_ADMIN'
+      ? 'Super Admin'
+      : user.role === 'LANGUAGE_ADMIN'
+        ? 'Language Admin'
+        : 'Minor Admin';
+
   const menuItems: { name: Page; icon: string }[] = [
     { name: 'Dashboard', icon: '▦' },
 
@@ -312,23 +333,8 @@ function App() {
     });
   }
 
-  function changeRole(value: string) {
-    setRole(value as Role);
-    setShowCategoryForm(false);
-    setShowHymnForm(false);
-    setEditingHymn(null);
-    setActivePage('Dashboard');
-    setIsMobileMenuOpen(false);
-    setIsMoreMenuOpen(false);
-  }
-
   function changeInterfaceLanguage(value: string) {
     setInterfaceLanguage(value as 'en' | 'am' | 'om');
-    setIsMoreMenuOpen(false);
-  }
-
-  function changeAssignedLanguage(value: string) {
-    setLanguage(value as Language);
     setIsMoreMenuOpen(false);
   }
 
@@ -414,41 +420,8 @@ function App() {
           </div>
 
           <div className="topbar-right">
-            {/* Desktop controls */}
+            {/* Desktop interface-language selector */}
             <div className="desktop-topbar-controls">
-              <label className="role-switcher">
-                <span>{t('previewRole')}</span>
-
-                <select
-                  value={role}
-                  onChange={(event) => changeRole(event.target.value)}
-                >
-                  {(
-                    ['Super Admin', 'Language Admin', 'Minor Admin'] as Role[]
-                  ).map((item) => (
-                    <option key={item} value={item}>
-                      {t(roleKeys[item])}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              {role !== 'Super Admin' && (
-                <label className="role-switcher language-switcher">
-                  <span>{t('assignedLanguage')}</span>
-
-                  <select
-                    value={language}
-                    onChange={(event) =>
-                      changeAssignedLanguage(event.target.value)
-                    }
-                  >
-                    <option value="Afaan Oromoo">Afaan Oromoo</option>
-                    <option value="Amharic">Amharic</option>
-                  </select>
-                </label>
-              )}
-
               <label className="role-switcher interface-language-switcher">
                 <span>
                   {interfaceLanguage === 'am'
@@ -531,46 +504,11 @@ function App() {
                   <div className="mobile-more-dropdown">
                     <div className="mobile-more-heading">
                       {interfaceLanguage === 'am'
-                        ? 'სხვა პარამეტრები'
+                        ? 'ሌሎች አማራጮች'
                         : interfaceLanguage === 'om'
                           ? 'Filannoowwan biroo'
                           : 'More options'}
                     </div>
-
-                    <label className="mobile-option-field">
-                      <span>{t('previewRole')}</span>
-                      <select
-                        value={role}
-                        onChange={(event) => changeRole(event.target.value)}
-                      >
-                        {(
-                          [
-                            'Super Admin',
-                            'Language Admin',
-                            'Minor Admin',
-                          ] as Role[]
-                        ).map((item) => (
-                          <option key={item} value={item}>
-                            {t(roleKeys[item])}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    {role !== 'Super Admin' && (
-                      <label className="mobile-option-field">
-                        <span>{t('assignedLanguage')}</span>
-                        <select
-                          value={language}
-                          onChange={(event) =>
-                            changeAssignedLanguage(event.target.value)
-                          }
-                        >
-                          <option value="Afaan Oromoo">Afaan Oromoo</option>
-                          <option value="Amharic">Amharic</option>
-                        </select>
-                      </label>
-                    )}
 
                     <label className="mobile-option-field">
                       <span>
@@ -580,6 +518,7 @@ function App() {
                             ? 'Afaan Interfeeysii'
                             : 'Interface language'}
                       </span>
+
                       <select
                         value={interfaceLanguage}
                         onChange={(event) =>
@@ -706,8 +645,16 @@ function Dashboard({
 
   const stats = isSuperAdmin
     ? [
-        { title: t('totalCategories'), value: categoriesCount, icon: '▤' },
-        { title: t('totalHymns'), value: hymns.length, icon: '♫' },
+        {
+          title: t('totalCategories'),
+          value: categoriesCount,
+          icon: '▤',
+        },
+        {
+          title: t('totalHymns'),
+          value: hymns.length,
+          icon: '♫',
+        },
         {
           title: t('publishedHymns'),
           value: hymns.filter((hymn) => hymn.status === 'Published').length,
@@ -808,6 +755,7 @@ function Dashboard({
                 const count = hymns.filter(
                   (hymn) => hymn.language === lang,
                 ).length;
+
                 const percentage = hymns.length
                   ? `${(count / hymns.length) * 100}%`
                   : '0%';
@@ -941,7 +889,6 @@ function HymnTable({ hymns }: { hymns: Hymn[] }) {
     </div>
   );
 }
-// add categoiry form component
 
 function CategoryForm({
   initialCategory,
@@ -964,7 +911,6 @@ function CategoryForm({
   const [oromoName, setOromoName] = useState(initialCategory?.oromoName ?? '');
 
   const [categoryName, setCategoryName] = useState('');
-
   const [error, setError] = useState('');
 
   const isEditing = initialCategory !== null;
@@ -1147,6 +1093,7 @@ function HymnForm({
   );
 
   const [lyrics, setLyrics] = useState(initialHymn?.lyrics ?? '');
+
   const [source, setSource] = useState(initialHymn?.source ?? '');
 
   const [permissionConfirmed, setPermissionConfirmed] = useState(
