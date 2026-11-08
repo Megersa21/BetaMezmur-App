@@ -127,6 +127,20 @@ export const authApi = {
     return response.data;
   },
 
+  async forgotPassword(email: string): Promise<void> {
+    await request<ApiResponse<unknown>>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  async resetPassword(token: string, password: string): Promise<void> {
+    await request<ApiResponse<unknown>>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    });
+  },
+
   async refresh(): Promise<AuthData> {
     const response = await request<ApiResponse<AuthData>>('/auth/refresh', {
       method: 'POST',

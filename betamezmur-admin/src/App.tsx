@@ -18,6 +18,7 @@ import './styles/responsive.css';
 import { useAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import { hymnsApi, type AdminHymnStatus } from './services/api';
+import ForgotPasswordPage from './auth/ForgotPasswordPage';
 
 type Role = 'Super Admin' | 'Language Admin' | 'Minor Admin';
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published' | 'Rejected';
@@ -97,7 +98,7 @@ function getStatusLabel(
 function App() {
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
   const { user, accessToken, isLoading, logout } = useAuth();
-
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [language] = useState<Language>('Afaan Oromoo');
   const [activePage, setActivePage] = useState<Page>('Dashboard');
 
@@ -215,9 +216,12 @@ function App() {
   }
 
   if (!user) {
-    return <LoginPage />;
-  }
+    if (showForgotPassword) {
+      return <ForgotPasswordPage onBack={() => setShowForgotPassword(false)} />;
+    }
 
+    return <LoginPage onForgotPassword={() => setShowForgotPassword(true)} />;
+  }
   const role: Role =
     user.role === 'SUPER_ADMIN'
       ? 'Super Admin'

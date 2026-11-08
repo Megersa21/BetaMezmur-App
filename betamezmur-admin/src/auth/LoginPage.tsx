@@ -2,7 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from './AuthContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import '../styles/login.css';
-export default function LoginPage() {
+export default function LoginPage({
+  onForgotPassword,
+}: {
+  onForgotPassword: () => void;
+}) {
   const { login } = useAuth();
   const { interfaceLanguage, setInterfaceLanguage } = useLanguage();
 
@@ -26,6 +30,7 @@ export default function LoginPage() {
       signingIn: 'Signing in...',
       show: 'Show password',
       hide: 'Hide password',
+      forgotPassword: 'Forgot password?',
       footer: 'BetaMezmur Admin Portal',
     },
     am: {
@@ -41,6 +46,7 @@ export default function LoginPage() {
       signingIn: 'በመግባት ላይ...',
       show: 'የይለፍ ቃል አሳይ',
       hide: 'የይለፍ ቃል ደብቅ',
+      forgotPassword: 'የይለፍ ቃል ረሱ?',
       footer: 'ቤተ መዝሙር የአስተዳዳሪ መግቢያ',
     },
     om: {
@@ -56,6 +62,7 @@ export default function LoginPage() {
       signingIn: 'Seenaa jira...',
       show: 'Jecha icciitii agarsiisi',
       hide: 'Jecha icciitii dhoksi',
+      forgotPassword: 'Jecha icciitii dagattanii?',
       footer: 'Balbala Bulchiinsaa BetaMezmur',
     },
   };
@@ -158,6 +165,13 @@ export default function LoginPage() {
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
+              <button
+                type="button"
+                className="login-password-toggle"
+                onClick={onForgotPassword}
+              >
+                {labels.forgotPassword}
+              </button>
             </div>
 
             {error && (
