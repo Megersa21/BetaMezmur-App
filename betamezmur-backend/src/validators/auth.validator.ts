@@ -16,7 +16,7 @@ export const registerSchema = z.object({
   password: z
     .string()
     .min(8, 'Password must contain at least 8 characters.')
-    .max(128, 'Password cannot exceed 128 characters.'),
+    .max(72, 'Password cannot exceed 128 characters.'),
 });
 
 export const loginSchema = z.object({
@@ -36,3 +36,22 @@ export const refreshSchema = z.object({
 });
 
 export const logoutSchema = refreshSchema;
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email('Please provide a valid email address.')
+    .max(255, 'Email cannot exceed 255 characters.'),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z
+    .string()
+    .length(64, 'Invalid or expired password-reset token.')
+    .regex(/^[a-f0-9]{64}$/, 'Invalid or expired password-reset token.'),
+
+  password: z
+    .string()
+    .min(8, 'Password must contain at least 8 characters.')
+    .max(128, 'Password cannot exceed 128 characters.'),
+});
