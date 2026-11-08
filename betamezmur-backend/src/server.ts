@@ -17,6 +17,7 @@ import { handleAuthError } from './controllers/auth.controller.js';
 import anonymousRoutes from './routes/anonymous.routes.js';
 import adminInvitationRoutes from './routes/admin-invitation.routes.js';
 import { pool } from './config/database.js';
+import userManagementRoutes from './routes/user-management.routes.js';
 
 dotenv.config();
 const app = express();
@@ -41,6 +42,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use('/api/admin/invitations', adminInvitationRoutes);
+app.use('/api/admin/users', userManagementRoutes);
 
 // API and database health check
 app.get('/api/health', async (_req, res) => {
