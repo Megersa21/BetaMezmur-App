@@ -19,6 +19,7 @@ import { useAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import { hymnsApi, type AdminHymnStatus } from './services/api';
 import ForgotPasswordPage from './auth/ForgotPasswordPage';
+import ResetPasswordPage from './auth/ResetPasswordPage';
 
 type Role = 'Super Admin' | 'Language Admin' | 'Minor Admin';
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published' | 'Rejected';
@@ -99,6 +100,10 @@ function App() {
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
   const { user, accessToken, isLoading, logout } = useAuth();
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [resetToken, setResetToken] = useState(
+    () => new URLSearchParams(window.location.search).get('token') ?? '',
+  );
+
   const [language] = useState<Language>('Afaan Oromoo');
   const [activePage, setActivePage] = useState<Page>('Dashboard');
 
@@ -216,6 +221,23 @@ function App() {
   }
 
   if (!user) {
+    if (resetToken) {
+      return (
+        <ResetPasswordPage
+          token={resetToken}
+          onBackToLogin={() => {
+            setResetToken('');
+            window.history.replaceState(
+              {},
+              document.title,
+              window.location.pathname,
+            );
+            setShowForgotPassword(false);
+          }}
+        />
+      );
+    }
+
     if (showForgotPassword) {
       return <ForgotPasswordPage onBack={() => setShowForgotPassword(false)} />;
     }
