@@ -48,48 +48,59 @@ function getPasswordResetUrl(token: string): URL {
   }
 
   resetUrl.searchParams.set('token', token);
-
   return resetUrl;
 }
 
-/**
- * Requests a password-reset email.
- * The response must not reveal whether an account exists.
- */
 export async function requestPasswordReset(email: string): Promise<void> {
   const normalizedEmail = email.trim().toLowerCase();
 
-  const userResult = await pool.query(
-    `SELECT id, full_name, email
-     FROM users
-     WHERE email = $1
-       AND status = 'ACTIVE'`,
-    [normalizedEmail],
-  );
-
-  if (userResult.rowCount !== 1) {
-    return;
-  }
-
-  const user = userResult.rows[0];
+  // Validate configuration before creating a reset token.
   const rawToken = generateResetToken();
   const tokenHash = hashResetToken(rawToken);
-
-  // Validate configuration before creating a usable token.
   const resetUrl = getPasswordResetUrl(rawToken);
 
   const client = await pool.connect();
 
+  let user:
+    | {
+        id: number;
+        full_name: string;
+        email: string;
+      }
+    | undefined;
+
   try {
     await client.query('BEGIN');
 
-    // Invalidate earlier unused reset tokens.
+    const userResult = await client.query(
+      `SELECT id, full_name, email
+       FROM users
+       WHERE email = $1
+         AND status = 'ACTIVE'
+       FOR UPDATE`,
+      [normalizedEmail],
+    );
+
+    if (userResult.rowCount !== 1) {
+      await client.query('COMMIT');
+      return;
+    }
+
+    const foundUser = userResult.rows[0];
+
+    if (!foundUser) {
+      await client.query('COMMIT');
+      return;
+    }
+
+    user = foundUser;
+
     await client.query(
       `UPDATE password_reset_tokens
        SET used_at = NOW()
        WHERE user_id = $1
          AND used_at IS NULL`,
-      [user.id],
+      [foundUser.id],
     );
 
     await client.query(
@@ -103,7 +114,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
          $2,
          NOW() + ($3 * INTERVAL '1 minute')
        )`,
-      [user.id, tokenHash, RESET_TOKEN_EXPIRY_MINUTES],
+      [foundUser.id, tokenHash, RESET_TOKEN_EXPIRY_MINUTES],
     );
 
     await client.query('COMMIT');
@@ -112,6 +123,10 @@ export async function requestPasswordReset(email: string): Promise<void> {
     throw error;
   } finally {
     client.release();
+  }
+
+  if (!user) {
+    return;
   }
 
   const safeName = escapeHtml(user.full_name);
@@ -133,22 +148,26 @@ export async function requestPasswordReset(email: string): Promise<void> {
     });
   } catch (error) {
     // Invalidate the token if email delivery fails.
-    await pool.query(
-      `UPDATE password_reset_tokens
-       SET used_at = NOW()
-       WHERE token_hash = $1
-         AND used_at IS NULL`,
-      [tokenHash],
-    );
+    try {
+      await pool.query(
+        `UPDATE password_reset_tokens
+         SET used_at = NOW()
+         WHERE token_hash = $1
+           AND used_at IS NULL`,
+        [tokenHash],
+      );
+    } catch (cleanupError) {
+      console.error(
+        'Failed to invalidate password-reset token after email delivery failure.',
+        cleanupError,
+      );
+    }
 
-    throw error;
+    // Log the delivery failure without exposing account information to the API caller.
+    console.error('Password-reset email delivery failed.', error);
   }
 }
 
-/**
- * Resets a user's password using a valid, single-use token.
- * All active refresh sessions are revoked in the same transaction.
- */
 export async function resetUserPassword(
   token: string,
   newPassword: string,
@@ -157,16 +176,15 @@ export async function resetUserPassword(
     throw new AuthError('Invalid or expired password-reset token.', 400);
   }
 
-  if (newPassword.length < 8 || newPassword.length > 72) {
+  if (newPassword.length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
     throw new AuthError(
-      'Password must contain between 8 and 72 characters.',
+      'Password must contain at least 8 characters and cannot exceed 72 bytes.',
       400,
     );
   }
 
   const tokenHash = hashResetToken(token);
   const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
-
   const client = await pool.connect();
 
   try {
@@ -197,6 +215,7 @@ export async function resetUserPassword(
       `SELECT id
        FROM users
        WHERE id = $1
+         AND status = 'ACTIVE'
        FOR UPDATE`,
       [resetToken.user_id],
     );
@@ -212,15 +231,6 @@ export async function resetUserPassword(
       [passwordHash, resetToken.user_id],
     );
 
-    // Consume this token.
-    await client.query(
-      `UPDATE password_reset_tokens
-       SET used_at = NOW()
-       WHERE id = $1`,
-      [resetToken.id],
-    );
-
-    // Invalidate all other outstanding reset tokens.
     await client.query(
       `UPDATE password_reset_tokens
        SET used_at = NOW()
@@ -229,7 +239,6 @@ export async function resetUserPassword(
       [resetToken.user_id],
     );
 
-    // Revoke every active refresh session for this account.
     await client.query(
       `UPDATE refresh_token_sessions
        SET revoked_at = NOW(),
