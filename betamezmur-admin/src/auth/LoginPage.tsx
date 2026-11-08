@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from './AuthContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import '../styles/login.css';
+
 export default function LoginPage({
   onForgotPassword,
 }: {
@@ -123,6 +124,7 @@ export default function LoginPage({
           <form className="login-form" onSubmit={handleSubmit}>
             <div className="login-field">
               <label htmlFor="admin-email">{labels.email}</label>
+
               <input
                 id="admin-email"
                 type="email"
@@ -165,9 +167,10 @@ export default function LoginPage({
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
+
               <button
                 type="button"
-                className="login-password-toggle"
+                className="login-forgot-password"
                 onClick={onForgotPassword}
               >
                 {labels.forgotPassword}

@@ -265,3 +265,77 @@
     padding: 35px 16px;
   }
 }
+
+/* Password recovery navigation buttons */
+.login-form > .login-password-toggle {
+  position: static;
+  transform: none;
+  align-self: flex-end;
+  padding: 0;
+  margin-top: -8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #80659f;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: right;
+}
+
+.login-form > .login-password-toggle:hover {
+  color: #60447f;
+  text-decoration: underline;
+}
+
+/* Recovery page form messages */
+.login-form > .login-security-note[role='status'] {
+  padding: 12px 14px;
+  border: 1px solid #d7eadb;
+  border-radius: 9px;
+  background: #f1faf3;
+  color: #27643a;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Keep all recovery form elements inside the card */
+.login-card,
+.login-form,
+.login-field {
+  min-width: 0;
+}
+
+.login-field input {
+  width: 100%;
+  max-width: 100%;
+}
+
+.login-form button {
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    width: 100%;
+  }
+}
+.login-forgot-password {
+  position: static;
+  display: block;
+  align-self: flex-end;
+  width: fit-content;
+  margin-top: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #80659f;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: right;
+  cursor: pointer;
+}
+
+.login-forgot-password:hover {
+  color: #60447f;
+  text-decoration: underline;
+}

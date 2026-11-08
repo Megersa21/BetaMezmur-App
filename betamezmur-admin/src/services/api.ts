@@ -217,3 +217,81 @@ export const hymnsApi = {
     };
   },
 };
+
+export type ManagedUserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+
+export type ManagedUserRole =
+  | 'SUPER_ADMIN'
+  | 'LANGUAGE_ADMIN'
+  | 'MINOR_ADMIN'
+  | 'ORDINARY_USER';
+
+export type ManagedUser = {
+  id: string;
+  fullName: string;
+  email: string;
+  role: ManagedUserRole;
+  status: ManagedUserStatus;
+  createdAt: string;
+  updatedAt: string;
+  languages: {
+    id: string;
+    name: string;
+    code: string;
+  }[];
+};
+
+export type UserFilters = {
+  page?: number;
+  limit?: number;
+  q?: string;
+  role?: ManagedUserRole;
+  status?: ManagedUserStatus;
+};
+
+export const usersApi = {
+  async listUsers(
+    accessToken: string,
+    filters: UserFilters = {},
+  ): Promise<PaginatedResponse<ManagedUser>> {
+    const params = new URLSearchParams();
+
+    if (filters.page !== undefined) {
+      params.set('page', String(filters.page));
+    }
+
+    if (filters.limit !== undefined) {
+      params.set('limit', String(filters.limit));
+    }
+
+    if (filters.q) {
+      params.set('q', filters.q);
+    }
+
+    if (filters.role) {
+      params.set('role', filters.role);
+    }
+
+    if (filters.status) {
+      params.set('status', filters.status);
+    }
+
+    const query = params.toString();
+
+    const response = await request<
+      ApiResponse<ManagedUser[]> & {
+        pagination: PaginatedResponse<ManagedUser>['pagination'];
+      }
+    >(`/admin/users${query ? `?${query}` : ''}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return {
+      data: response.data,
+      pagination: response.pagination,
+    };
+  },
+};
