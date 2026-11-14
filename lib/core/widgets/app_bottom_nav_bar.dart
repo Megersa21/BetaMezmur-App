@@ -9,10 +9,7 @@ import '../theme/app_colors.dart';
 class AppBottomNavBar extends ConsumerWidget {
   final int currentIndex;
 
-  const AppBottomNavBar({
-    super.key,
-    required this.currentIndex,
-  });
+  const AppBottomNavBar({super.key, required this.currentIndex});
 
   void _onTap(BuildContext context, int index) {
     if (index == currentIndex) return;
@@ -25,10 +22,10 @@ class AppBottomNavBar extends ConsumerWidget {
         context.go('/categories');
         break;
       case 2:
-        context.go('/downloads');
+        context.go('/favorites');
         break;
       case 3:
-        context.go('/register');
+        context.go('/profile');
         break;
     }
   }
@@ -61,24 +58,45 @@ class AppBottomNavBar extends ConsumerWidget {
         height: 64,
         destinations: [
           NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded, color: AppColors.primary),
+            icon: const Icon(Icons.home_outlined, color: AppColors.lightText),
+            selectedIcon: const Icon(
+              Icons.home_rounded,
+              color: AppColors.primary,
+            ),
             label: isOromo ? 'Mana' : 'ዋና ገጽ',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.grid_view_outlined),
-            selectedIcon: const Icon(Icons.grid_view_rounded, color: AppColors.primary),
+            icon: const Icon(
+              Icons.grid_view_outlined,
+              color: AppColors.lightText,
+            ),
+            selectedIcon: const Icon(
+              Icons.grid_view_rounded,
+              color: AppColors.primary,
+            ),
             label: isOromo ? 'Ramaddii' : 'ምድቦች',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.download_for_offline_outlined),
-            selectedIcon: const Icon(Icons.download_for_offline_rounded, color: AppColors.primary),
-            label: isOromo ? 'Buufaman' : 'የወረዱ',
+            icon: const Icon(
+              Icons.favorite_border_rounded,
+              color: AppColors.lightText,
+            ),
+            selectedIcon: const Icon(
+              Icons.favorite_rounded,
+              color: AppColors.primary,
+            ),
+            label: isOromo ? 'Jaallataman' : 'የተወደዱ',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded, color: AppColors.primary),
-            label: isOromo ? 'Galmee' : 'ምዝገባ',
+            icon: const Icon(
+              Icons.person_outline_rounded,
+              color: AppColors.lightText,
+            ),
+            selectedIcon: const Icon(
+              Icons.person_rounded,
+              color: AppColors.primary,
+            ),
+            label: isOromo ? 'Piroofaayilii' : 'መገለጫ',
           ),
         ],
       ),

@@ -11,6 +11,8 @@ import '../../features/onboarding/data/auth_demo_provider.dart';
 import '../../features/onboarding/presentation/language_selection_screen.dart';
 import '../../features/onboarding/presentation/registration_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
+import '../../features/favorites/presentation/favorites_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
 
 GoRouter createAppRouter(
   WidgetRef ref, {
@@ -105,6 +107,18 @@ GoRouter createAppRouter(
 
           return HymnReaderScreen(hymnId: hymnId);
         },
+      ),
+
+      GoRoute(
+        path: '/favorites',
+        name: 'favorites',
+        builder: (context, state) => const FavoritesScreen(),
+      ),
+
+      GoRoute(
+        path: '/profile',
+        name: 'profile',
+        builder: (context, state) => const ProfileScreen(),
       ),
 
       GoRoute(

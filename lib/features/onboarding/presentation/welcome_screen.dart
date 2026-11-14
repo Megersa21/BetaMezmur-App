@@ -28,18 +28,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
       duration: const Duration(milliseconds: 900),
     );
 
-    _fadeIn = CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeOut,
-    );
+    _fadeIn = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
 
-    _slideIn = Tween<Offset>(
-      begin: const Offset(0, 0.12),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeOutCubic,
-    ));
+    _slideIn = Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero)
+        .animate(
+          CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
+        );
 
     _animController.forward();
   }
@@ -53,7 +47,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
   void _onContinue() async {
     await ref.read(authDemoProvider.notifier).markWelcomeSeen();
     if (mounted) {
-      context.go('/language');
+      context.go('/home');
     }
   }
 
@@ -137,11 +131,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                       Text(
                         userName.isNotEmpty
                             ? (isOromo
-                                ? 'Baga nagaan dhufte, $userName!'
-                                : 'እንኳን ደህና መጡ፣ $userName!')
+                                  ? 'Baga nagaan dhufte, $userName!'
+                                  : 'እንኳን ደህና መጡ፣ $userName!')
                             : (isOromo
-                                ? 'Baga Nagaan Dhufte!'
-                                : 'እንኳን ወደ ቤተመዝሙር ደህና መጡ!'),
+                                  ? 'Baga Nagaan Dhufte!'
+                                  : 'እንኳን ወደ ቤተመዝሙር ደህና መጡ!'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 20,
@@ -230,7 +224,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                               ),
                             ),
                             const SizedBox(width: 8),
-                            const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              color: Colors.white,
+                            ),
                           ],
                         ),
                       ),

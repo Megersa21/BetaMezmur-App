@@ -6,18 +6,18 @@ import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
-import '../../mezmur/domain/mock_hymns_data.dart';
 import '../../onboarding/data/auth_demo_provider.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  void _selectLanguageAndGoToCategories(
+  Future<void> _selectLanguageAndGoToCategories(
     BuildContext context,
     WidgetRef ref,
     AppLanguage language,
   ) async {
     await ref.read(languageProvider.notifier).changeLanguage(language);
+
     if (context.mounted) {
       context.push('/categories');
     }
@@ -27,25 +27,26 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
+
     final user = ref.watch(authDemoProvider);
-    final isRegistered = user.isRegistered;
-    final userName = user.fullName ?? '';
+    final userName = user.fullName?.trim() ?? '';
 
     return Scaffold(
       backgroundColor: AppColors.lightBackground,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 38,
+              height: 38,
               decoration: const BoxDecoration(
                 color: AppColors.primaryLight,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.auto_stories_rounded,
-                size: 20,
+                size: 21,
                 color: AppColors.primary,
               ),
             ),
@@ -60,343 +61,169 @@ class HomeScreen extends ConsumerWidget {
             ),
           ],
         ),
-        actions: [
-          // Registration / Profile action in AppBar
-          IconButton(
-            tooltip: isRegistered
-                ? (isOromo ? 'Eenyummaa' : 'መለያ')
-                : (isOromo ? 'Galmaa\'i' : 'ይመዝገቡ'),
-            onPressed: () => context.push('/register'),
-            icon: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: isRegistered ? AppColors.primaryLight : Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isRegistered ? AppColors.primary : AppColors.lightBorder,
-                ),
-              ),
-              child: Icon(
-                isRegistered ? Icons.person_rounded : Icons.person_add_outlined,
-                size: 20,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 0),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. One-Time Registration Card / Status Card
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isRegistered ? AppColors.primary : AppColors.lightBorder,
-                    width: isRegistered ? 1.5 : 1,
+              const SizedBox(height: 12),
+
+              // Welcome message
+              Center(
+                child: Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        blurRadius: 20,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: isRegistered
-                          ? AppColors.primary.withValues(alpha: 0.08)
-                          : Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: isRegistered
-                            ? AppColors.primaryLight
-                            : const Color(0xFFF0EBF8),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        isRegistered
-                            ? Icons.verified_user_rounded
-                            : Icons.app_registration_rounded,
-                        color: AppColors.primary,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isRegistered
-                                ? (isOromo
-                                    ? 'Meeshaa Galmaa\'e: $userName'
-                                    : 'የተመዘገበ መሣሪያ፡ $userName')
-                                : (isOromo
-                                    ? 'Galmee Meeshaa (Al Tokko)'
-                                    : 'የመሣሪያ ምዝገባ (አንድ ጊዜ)'),
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.lightText,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            isRegistered
-                                ? (isOromo
-                                    ? 'Meeshaan kee milkaa\'inaan galmaa\'eera'
-                                    : 'ይህ መሣሪያ በተሳካ ሁኔታ ተመዝግቧል')
-                                : (isOromo
-                                    ? 'Faarfannaa guutuu argachuuf al tokko galmaa\'aa'
-                                    : 'መዝሙራትን በተሟላ ሁኔታ ለማግኘት ይመዝገቡ'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.lightSecondaryText,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: () => context.push('/register'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: isRegistered
-                            ? AppColors.primaryLight
-                            : AppColors.primary,
-                        foregroundColor: isRegistered
-                            ? AppColors.primaryDark
-                            : Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        minimumSize: Size.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(
-                        isRegistered
-                            ? (isOromo ? 'Ilaali' : 'ይመልከቱ')
-                            : (isOromo ? 'Galmaa\'i' : 'ይመዝገቡ'),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
+                  child: const Icon(
+                    Icons.menu_book_rounded,
+                    size: 48,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
 
               const SizedBox(height: 24),
 
-              // 2. Language Selector Header & Instruction
+              Center(
+                child: Text(
+                  userName.isNotEmpty
+                      ? (isOromo
+                            ? 'Baga nagaan dhuftan, $userName!'
+                            : 'እንኳን ደህና መጡ፣ $userName!')
+                      : (isOromo ? 'Baga nagaan dhuftan!' : 'እንኳን ደህና መጡ!'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.lightText,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              Center(
+                child: Text(
+                  isOromo
+                      ? 'Faarfannaa Ortodoksii Tawaahidoo'
+                      : 'የኢትዮጵያ ኦርቶዶክስ መዝሙራት',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.lightSecondaryText,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 38),
+
+              // Language selection heading
               Row(
                 children: [
                   const Icon(
                     Icons.translate_rounded,
                     color: AppColors.primary,
-                    size: 20,
+                    size: 23,
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    isOromo
-                        ? 'Afaan Filachuun Ramaddiiwwan Seenaa'
-                        : 'ቋንቋ ይምረጡና ወደ ምድቦች ይግቡ',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.lightText,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Language Selector Buttons (Amharic & Afaan Oromoo)
-              Row(
-                children: [
-                  // Button 1: አማርኛ (Amharic)
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: _buildLanguageCardButton(
-                      context: context,
-                      title: 'አማርኛ',
-                      subtitle: 'Amharic Categories',
-                      description: 'የአማርኛ መዝሙር ምድቦች',
-                      icon: Icons.auto_stories_rounded,
-                      isActive: language == AppLanguage.amharic,
-                      onTap: () => _selectLanguageAndGoToCategories(
-                        context,
-                        ref,
-                        AppLanguage.amharic,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  // Button 2: Afaan Oromoo
-                  Expanded(
-                    child: _buildLanguageCardButton(
-                      context: context,
-                      title: 'Afaan Oromoo',
-                      subtitle: 'Oromo Categories',
-                      description: 'Ramaddii Faarfannaa',
-                      icon: Icons.menu_book_rounded,
-                      isActive: language == AppLanguage.oromo,
-                      onTap: () => _selectLanguageAndGoToCategories(
-                        context,
-                        ref,
-                        AppLanguage.oromo,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 28),
-
-              // 3. Categories Quick Overview Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    isOromo ? 'Ramaddiiwwan Hundaa' : 'ሁሉም የመዝሙር ምድቦች',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.lightText,
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => context.push('/categories'),
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                    label: Text(
-                      isOromo ? 'Hundaa Ilaali' : 'ሁሉንም እይ',
+                    child: Text(
+                      isOromo ? 'Afaan kee filadhu' : 'የመዝሙር ቋንቋ ይምረጡ',
                       style: const TextStyle(
+                        fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.primaryDark,
+                        color: AppColors.lightText,
                       ),
                     ),
                   ),
                 ],
               ),
+
               const SizedBox(height: 8),
 
-              // Categories List Cards
-              ListView.separated(
-                physics: const NeverScrollableScrollPhysics(),
-                shrinkWrap: true,
-                itemCount: MockHymnsData.categories.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final cat = MockHymnsData.categories[index];
-                  final name = isOromo ? cat.oromoName : cat.amharicName;
-                  final desc = isOromo ? cat.oromoDescription : cat.amharicDescription;
-                  final hymnsInCategory = MockHymnsData.getHymnsForCategory(cat.id);
+              Text(
+                isOromo
+                    ? 'Ramaddiiwwan faarfannaa argachuuf afaan filadhu.'
+                    : 'የመዝሙር ምድቦችን ለማየት ቋንቋ ይምረጡ።',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.lightSecondaryText,
+                  height: 1.5,
+                ),
+              ),
 
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: () {
-                          context.push('/categories/${cat.id}');
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: cat.accentColor.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Center(
-                                  child: Icon(
-                                    cat.icon,
-                                    color: cat.accentColor,
-                                    size: 28,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      name,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.lightText,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      desc,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.lightSecondaryText,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      isOromo
-                                          ? '${hymnsInCategory.length} Faarfannaa'
-                                          : '${hymnsInCategory.length} መዝሙራት',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                color: AppColors.primary,
-                                size: 24,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
+              const SizedBox(height: 20),
+
+              // Amharic language card
+              _buildLanguageCard(
+                title: 'አማርኛ',
+                subtitle: 'የአማርኛ መዝሙራት',
+                icon: Icons.auto_stories_rounded,
+                isActive: language == AppLanguage.amharic,
+                onTap: () => _selectLanguageAndGoToCategories(
+                  context,
+                  ref,
+                  AppLanguage.amharic,
+                ),
               ),
 
               const SizedBox(height: 16),
+
+              // Afaan Oromoo language card
+              _buildLanguageCard(
+                title: 'Afaan Oromoo',
+                subtitle: 'Faarfannaa Afaan Oromoo',
+                icon: Icons.menu_book_rounded,
+                isActive: language == AppLanguage.oromo,
+                onTap: () => _selectLanguageAndGoToCategories(
+                  context,
+                  ref,
+                  AppLanguage.oromo,
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              // Selected language information
+              Center(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: AppColors.primary,
+                      size: 17,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isOromo
+                          ? 'Afaan filatame: Afaan Oromoo'
+                          : 'የተመረጠው ቋንቋ፡ አማርኛ',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.lightSecondaryText,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -404,19 +231,18 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildLanguageCardButton({
-    required BuildContext context,
+  Widget _buildLanguageCard({
     required String title,
     required String subtitle,
-    required String description,
     required IconData icon,
     required bool isActive,
     required VoidCallback onTap,
   }) {
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
         color: isActive ? AppColors.primaryLight : Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isActive ? AppColors.primary : AppColors.lightBorder,
           width: isActive ? 2 : 1,
@@ -424,9 +250,9 @@ class HomeScreen extends ConsumerWidget {
         boxShadow: [
           BoxShadow(
             color: isActive
-                ? AppColors.primary.withValues(alpha: 0.15)
+                ? AppColors.primary.withValues(alpha: 0.12)
                 : Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
@@ -434,52 +260,54 @@ class HomeScreen extends ConsumerWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.all(18),
+            child: Row(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: isActive ? Colors.white : AppColors.primaryLight,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        icon,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                    ),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                  ],
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: isActive ? Colors.white : AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(icon, color: AppColors.primary, size: 29),
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.lightText,
+
+                const SizedBox(width: 16),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.lightText,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.lightSecondaryText,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  description,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.lightSecondaryText,
-                  ),
+
+                Icon(
+                  isActive
+                      ? Icons.check_circle_rounded
+                      : Icons.arrow_forward_ios_rounded,
+                  color: AppColors.primary,
+                  size: 22,
                 ),
               ],
             ),
