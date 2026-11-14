@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../mezmur/domain/mock_hymns_data.dart';
 
 class CategoriesScreen extends ConsumerWidget {
@@ -22,6 +23,7 @@ class CategoriesScreen extends ConsumerWidget {
           isOromo ? 'Ramaddiiwwan' : 'ምድቦች',
         ),
       ),
+      bottomNavigationBar: const AppBottomNavBar(currentIndex: 1),
       body: SafeArea(
         child: ListView.separated(
           padding: const EdgeInsets.all(20),
