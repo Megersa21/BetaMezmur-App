@@ -1,60 +1,129 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/categories/presentation/catagories_screen.dart';
+import '../../features/downloads/presentation/downloads_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/mezmur/presentation/category_hymns_screen.dart';
 import '../../features/mezmur/presentation/hymn_reader_screen.dart';
+import '../../features/onboarding/data/auth_demo_provider.dart';
 import '../../features/onboarding/presentation/language_selection_screen.dart';
 import '../../features/onboarding/presentation/registration_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
 
-final appRouter = GoRouter(
-  initialLocation: '/register',
-  routes: [
-    GoRoute(
-      path: '/register',
-      name: 'register',
-      builder: (context, state) => const RegistrationScreen(),
-    ),
-    GoRoute(
-      path: '/welcome',
-      name: 'welcome',
-      builder: (context, state) => const WelcomeScreen(),
-    ),
-    GoRoute(
-      path: '/language',
-      name: 'language',
-      builder: (context, state) => const LanguageSelectionScreen(),
-    ),
-    GoRoute(
-      path: '/home',
-      name: 'home',
-      builder: (context, state) => const HomeScreen(),
-    ),
-    GoRoute(
-      path: '/',
-      redirect: (context, state) => '/home',
-    ),
-    GoRoute(
-      path: '/categories',
-      name: 'categories',
-      builder: (context, state) => const CategoriesScreen(),
-    ),
-    GoRoute(
-      path: '/categories/:categoryId',
-      name: 'category-hymns',
-      builder: (context, state) {
-        final categoryId = state.pathParameters['categoryId'] ?? 'st-mary';
-        return CategoryHymnsScreen(categoryId: categoryId);
-      },
-    ),
-    GoRoute(
-      path: '/hymn/:hymnId',
-      name: 'hymn-reader',
-      builder: (context, state) {
-        final hymnId = state.pathParameters['hymnId'] ?? 'mary-1';
-        return HymnReaderScreen(hymnId: hymnId);
-      },
-    ),
-  ],
-);
+GoRouter createAppRouter(
+  WidgetRef ref, {
+  required Listenable refreshListenable,
+}) {
+  return GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: refreshListenable,
+
+    redirect: (context, state) {
+      final auth = ref.read(authDemoProvider);
+      final currentPath = state.matchedLocation;
+
+      // Wait until saved registration information is loaded.
+      if (!auth.isInitialized) {
+        if (currentPath == '/splash') return null;
+        return '/splash';
+      }
+
+      // First-time user.
+      if (!auth.isRegistered) {
+        if (currentPath != '/register') {
+          return '/register';
+        }
+        return null;
+      }
+
+      // Decide where registered users should go.
+      if (currentPath == '/splash' || currentPath == '/register') {
+        if (!auth.hasSeenWelcome) {
+          return '/welcome';
+        }
+        return '/home';
+      }
+
+      return null;
+    },
+
+    routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const _SplashRedirect(),
+      ),
+
+      GoRoute(path: '/', redirect: (context, state) => '/home'),
+
+      GoRoute(
+        path: '/register',
+        name: 'register',
+        builder: (context, state) => const RegistrationScreen(),
+      ),
+
+      GoRoute(
+        path: '/welcome',
+        name: 'welcome',
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+
+      GoRoute(
+        path: '/language',
+        name: 'language',
+        builder: (context, state) => const LanguageSelectionScreen(),
+      ),
+
+      GoRoute(
+        path: '/home',
+        name: 'home',
+        builder: (context, state) => const HomeScreen(),
+      ),
+
+      GoRoute(
+        path: '/categories',
+        name: 'categories',
+        builder: (context, state) => const CategoriesScreen(),
+      ),
+
+      GoRoute(
+        path: '/categories/:categoryId',
+        name: 'category-hymns',
+        builder: (context, state) {
+          final categoryId = state.pathParameters['categoryId'] ?? 'st-mary';
+
+          return CategoryHymnsScreen(categoryId: categoryId);
+        },
+      ),
+
+      GoRoute(
+        path: '/hymn/:hymnId',
+        name: 'hymn-reader',
+        builder: (context, state) {
+          final hymnId = state.pathParameters['hymnId'] ?? 'mary-1';
+
+          return HymnReaderScreen(hymnId: hymnId);
+        },
+      ),
+
+      GoRoute(
+        path: '/downloads',
+        name: 'downloads',
+        builder: (context, state) => const DownloadsScreen(),
+      ),
+    ],
+  );
+}
+
+class _SplashRedirect extends StatelessWidget {
+  const _SplashRedirect();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Color(0xFFF1EFF4),
+      body: Center(child: CircularProgressIndicator(color: Color(0xFF9781B4))),
+    );
+  }
+}
