@@ -92,6 +92,7 @@ flutter:
   #     fonts:
   #       - asset: fonts/Schyler-Regular.ttf
   #       - asset: fonts/Schyler-Italic.ttf
+  #       - assets/images/categories/
   #         style: italic
   #   - family: Trajan Pro
   #     fonts:

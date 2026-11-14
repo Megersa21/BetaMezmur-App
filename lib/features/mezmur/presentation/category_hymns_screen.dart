@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
-import '../../categories/presentation/catagories_screen.dart';
+import '../../../core/theme/app_colors.dart';
+import '../domain/mock_hymns_data.dart';
 
 class CategoryHymnsScreen extends ConsumerStatefulWidget {
   final String categoryId;
@@ -17,12 +19,6 @@ class CategoryHymnsScreen extends ConsumerStatefulWidget {
 
 class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
   final TextEditingController _searchController = TextEditingController();
-
-  final List<String> _demoHymns = List.generate(
-    20,
-    (index) => 'Mezmur ${index + 1}',
-  );
-
   String _searchQuery = '';
 
   @override
@@ -36,37 +32,34 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
-    final category = CategoriesScreen.categories.firstWhere(
-      (item) => item.id == widget.categoryId,
-      orElse: () => CategoriesScreen.categories.first,
-    );
+    final category = MockHymnsData.getCategory(widget.categoryId);
+    final categoryName = category != null
+        ? (isOromo ? category.oromoName : category.amharicName)
+        : (isOromo ? 'Faarfannaa' : 'መዝሙራት');
 
-    final categoryName = isOromo ? category.oromoName : category.amharicName;
+    final allHymns = MockHymnsData.getHymnsForCategory(widget.categoryId);
 
-    final filteredHymns = _demoHymns
-        .where(
-          (title) => title.toLowerCase().contains(_searchQuery.toLowerCase()),
-        )
-        .toList();
+    final filteredHymns = allHymns.where((hymn) {
+      if (_searchQuery.isEmpty) return true;
+      final q = _searchQuery.toLowerCase();
+      final title = (isOromo ? hymn.oromoTitle : hymn.amharicTitle).toLowerCase();
+      final lyrics = (isOromo ? hymn.oromoLyrics : hymn.amharicLyrics).toLowerCase();
+      return title.contains(q) || lyrics.contains(q);
+    }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1EFF4),
+      backgroundColor: AppColors.lightBackground,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF1EFF4),
-        elevation: 0,
         title: Text(
           categoryName,
-          style: const TextStyle(
-            color: Color(0xFF30283A),
-            fontWeight: FontWeight.bold,
-          ),
         ),
       ),
       body: SafeArea(
         child: Column(
           children: [
+            // Search Bar
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
               child: TextField(
                 controller: _searchController,
                 onChanged: (value) {
@@ -74,47 +67,63 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                 },
                 decoration: InputDecoration(
                   hintText: isOromo
-                      ? 'Maqaa Mezmuraa barbaadi...'
-                      : 'የመዝሙር ርዕስ ይፈልጉ...',
+                      ? 'Maqaa Mezmuraa ykn jechoota barbaadi...'
+                      : 'የመዝሙር ርዕስ ወይም ቃላት ይፈልጉ...',
                   prefixIcon: const Icon(
-                    Icons.search,
-                    color: Color(0xFF9781B4),
+                    Icons.search_rounded,
+                    color: AppColors.primary,
                   ),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 20),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _searchQuery = '');
                           },
-                          icon: const Icon(Icons.close),
                         )
                       : null,
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
                 ),
               ),
             ),
+
+            // Hymns Count / Status indicator
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
+              child: Row(
+                children: [
+                  Text(
+                    isOromo
+                        ? '${filteredHymns.length} Faarfannaawwan argaman'
+                        : '${filteredHymns.length} መዝሙራት ተገኝተዋል',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.lightSecondaryText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+
+            // Hymn List or Empty State
             Expanded(
               child: filteredHymns.isEmpty
-                  ? Center(
-                      child: Text(
-                        isOromo ? 'Mezmurri hin argamne' : 'መዝሙር አልተገኘም',
-                        style: const TextStyle(
-                          color: Color(0xFF746B7D),
-                          fontSize: 16,
-                        ),
-                      ),
-                    )
+                  ? _buildEmptyState(isOromo)
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                       itemCount: filteredHymns.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
-                        return _buildHymnCard(title: filteredHymns[index]);
+                        final hymn = filteredHymns[index];
+                        final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
+
+                        return _buildHymnCard(
+                          context: context,
+                          hymn: hymn,
+                          title: title,
+                          isOromo: isOromo,
+                        );
                       },
                     ),
             ),
@@ -124,34 +133,140 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     );
   }
 
-  Widget _buildHymnCard({required String title}) {
-    return Container(
-      height: 68,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.menu_book_rounded,
-            color: Color(0xFF9781B4),
-            size: 24,
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: Color(0xFF30283A),
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+  Widget _buildEmptyState(bool isOromo) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.search_off_rounded,
+                size: 40,
+                color: AppColors.primary,
               ),
             ),
+            const SizedBox(height: 18),
+            Text(
+              isOromo ? 'Mezmurri hin argamne' : 'ምንም መዝሙር አልተገኘም',
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: AppColors.lightText,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isOromo
+                  ? 'Jecha biraatiin barbaaduuf yaalaa'
+                  : 'እባክዎ በሌላ ቃል ወይም ፊደል ይፈልጉ',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.lightSecondaryText,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHymnCard({
+    required BuildContext context,
+    required HymnItem hymn,
+    required String title,
+    required bool isOromo,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
-          const Icon(Icons.chevron_right_rounded, color: Color(0xFF9781B4)),
         ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            context.push('/hymn/${hymn.id}');
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                // Hymn number indicator
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      '${hymn.hymnNumber}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+
+                // Title
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.lightText,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        hymn.authorOrTradition,
+                        style: const TextStyle(
+                          color: AppColors.lightSecondaryText,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 15,
+                  color: AppColors.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
