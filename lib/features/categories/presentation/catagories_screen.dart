@@ -18,22 +18,24 @@ class CategoriesScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.lightBackground,
-      appBar: AppBar(
-        title: Text(
-          isOromo ? 'Ramaddiiwwan' : 'ምድቦች',
-        ),
-      ),
+      appBar: AppBar(title: Text(isOromo ? 'Ramaddiiwwan' : 'ምድቦች')),
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 1),
       body: SafeArea(
         child: ListView.separated(
-          padding: const EdgeInsets.all(20),
+          shrinkWrap: false,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           itemCount: MockHymnsData.categories.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 14),
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             final category = MockHymnsData.categories[index];
             final name = isOromo ? category.oromoName : category.amharicName;
-            final desc = isOromo ? category.oromoDescription : category.amharicDescription;
-            final hymnsInCategory = MockHymnsData.getHymnsForCategory(category.id);
+            final desc = isOromo
+                ? category.oromoDescription
+                : category.amharicDescription;
+            final hymnsInCategory = MockHymnsData.getHymnsForCategory(
+              category.id,
+            );
 
             return Material(
               color: Colors.white,
@@ -42,8 +44,8 @@ class CategoriesScreen extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(18),
                 onTap: () => context.push('/categories/${category.id}'),
                 child: Container(
-                  height: 96,
-                  padding: const EdgeInsets.all(12),
+                  constraints: const BoxConstraints(minHeight: 88),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
@@ -57,8 +59,8 @@ class CategoriesScreen extends ConsumerWidget {
                   child: Row(
                     children: [
                       Container(
-                        width: 72,
-                        height: 72,
+                        width: 64,
+                        height: 64,
                         decoration: BoxDecoration(
                           color: category.accentColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(14),
@@ -66,34 +68,36 @@ class CategoriesScreen extends ConsumerWidget {
                         child: Icon(
                           category.icon,
                           color: category.accentColor,
-                          size: 34,
+                          size: 32,
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
                               name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 15,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.lightText,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 3),
                             Text(
                               desc,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 11,
                                 color: AppColors.lightSecondaryText,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 3),
                             Text(
                               isOromo
                                   ? '${hymnsInCategory.length} Faarfannaa'
@@ -110,7 +114,7 @@ class CategoriesScreen extends ConsumerWidget {
                       const Icon(
                         Icons.chevron_right_rounded,
                         color: AppColors.primary,
-                        size: 28,
+                        size: 26,
                       ),
                     ],
                   ),

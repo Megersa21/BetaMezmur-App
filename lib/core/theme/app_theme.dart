@@ -34,9 +34,7 @@ class AppTheme {
           fontWeight: FontWeight.bold,
           letterSpacing: -0.2,
         ),
-        iconTheme: IconThemeData(
-          color: AppColors.lightText,
-        ),
+        iconTheme: IconThemeData(color: AppColors.lightText),
       ),
       cardTheme: CardThemeData(
         color: AppColors.lightCardBackground,
@@ -71,18 +69,31 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.lightInputFill,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        labelStyle: const TextStyle(color: AppColors.lightSecondaryText, fontSize: 14),
-        hintStyle: const TextStyle(color: AppColors.lightSecondaryText, fontSize: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
+        labelStyle: const TextStyle(
+          color: AppColors.lightSecondaryText,
+          fontSize: 14,
+        ),
+        floatingLabelStyle: const TextStyle(
+          color: AppColors.primaryDark,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+        hintStyle: const TextStyle(
+          color: AppColors.lightSecondaryText,
+          fontSize: 14,
+        ),
+        prefixIconColor: AppColors.lightSecondaryText,
+        suffixIconColor: AppColors.lightSecondaryText,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: AppColors.lightBorder, width: 1),

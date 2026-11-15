@@ -35,6 +35,25 @@ class AppBottomNavBar extends ConsumerWidget {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
+    final destinations = [
+      (Icons.home_outlined, Icons.home_rounded, isOromo ? 'Mana' : 'ዋና ገጽ'),
+      (
+        Icons.grid_view_outlined,
+        Icons.grid_view_rounded,
+        isOromo ? 'Ramaddii' : 'ምድቦች',
+      ),
+      (
+        Icons.favorite_border_rounded,
+        Icons.favorite_rounded,
+        isOromo ? 'Jaallataman' : 'የተወደዱ',
+      ),
+      (
+        Icons.person_outline_rounded,
+        Icons.person_rounded,
+        isOromo ? 'Piroofaayilii' : 'መገለጫ',
+      ),
+    ];
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -43,62 +62,55 @@ class AppBottomNavBar extends ConsumerWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
           ),
         ],
       ),
-      child: NavigationBar(
-        selectedIndex: currentIndex,
-        onDestinationSelected: (index) => _onTap(context, index),
-        backgroundColor: Colors.white,
-        indicatorColor: AppColors.primaryLight,
-        elevation: 0,
-        height: 64,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined, color: AppColors.lightText),
-            selectedIcon: const Icon(
-              Icons.home_rounded,
-              color: AppColors.primary,
-            ),
-            label: isOromo ? 'Mana' : 'ዋና ገጽ',
+      child: SafeArea(
+        top: false,
+        child: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            height: 72,
+            backgroundColor: Colors.white,
+            indicatorColor: AppColors.primary.withValues(alpha: 0.12),
+            elevation: 0,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
+              if (states.contains(WidgetState.selected)) {
+                return const IconThemeData(color: AppColors.primary, size: 23);
+              }
+
+              return const IconThemeData(color: AppColors.lightText, size: 22);
+            }),
+            labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((
+              states,
+            ) {
+              final selected = states.contains(WidgetState.selected);
+
+              return TextStyle(
+                color: selected ? AppColors.primary : AppColors.lightText,
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                height: 1.2,
+              );
+            }),
           ),
-          NavigationDestination(
-            icon: const Icon(
-              Icons.grid_view_outlined,
-              color: AppColors.lightText,
-            ),
-            selectedIcon: const Icon(
-              Icons.grid_view_rounded,
-              color: AppColors.primary,
-            ),
-            label: isOromo ? 'Ramaddii' : 'ምድቦች',
+          child: NavigationBar(
+            selectedIndex: currentIndex.clamp(0, 3),
+            onDestinationSelected: (index) => _onTap(context, index),
+            destinations: [
+              for (final destination in destinations)
+                NavigationDestination(
+                  icon: Icon(destination.$1),
+                  selectedIcon: Icon(destination.$2),
+                  label: destination.$3,
+                  tooltip: destination.$3,
+                ),
+            ],
           ),
-          NavigationDestination(
-            icon: const Icon(
-              Icons.favorite_border_rounded,
-              color: AppColors.lightText,
-            ),
-            selectedIcon: const Icon(
-              Icons.favorite_rounded,
-              color: AppColors.primary,
-            ),
-            label: isOromo ? 'Jaallataman' : 'የተወደዱ',
-          ),
-          NavigationDestination(
-            icon: const Icon(
-              Icons.person_outline_rounded,
-              color: AppColors.lightText,
-            ),
-            selectedIcon: const Icon(
-              Icons.person_rounded,
-              color: AppColors.primary,
-            ),
-            label: isOromo ? 'Piroofaayilii' : 'መገለጫ',
-          ),
-        ],
+        ),
       ),
     );
   }
