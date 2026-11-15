@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
@@ -9,6 +10,42 @@ import '../../onboarding/data/auth_demo_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _resetRegistration(
+    BuildContext context,
+    WidgetRef ref,
+    bool isOromo,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isOromo ? 'Galmee haaromsuu?' : 'ምዝገባን ዳግም ማስጀመር?'),
+        content: Text(
+          isOromo
+              ? 'Odeeffannoon galmee yeroo ammaa ni haqama. Itti fuufuu barbaaddaa?'
+              : 'የአሁኑ የምዝገባ መረጃ ይጠፋል። መቀጠል ይፈልጋሉ?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(isOromo ? 'Dhiisi' : 'ተወው'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(isOromo ? 'Eeyyee' : 'አዎ፣ ቀጥል'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    await ref.read(authDemoProvider.notifier).resetToFirstTimeUser();
+
+    if (!context.mounted) return;
+
+    context.go('/register');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,6 +114,23 @@ class ProfileScreen extends ConsumerWidget {
                 value: user.phone!,
               ),
             ],
+            const SizedBox(height: 36),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _resetRegistration(context, ref, isOromo),
+                icon: const Icon(Icons.restart_alt_rounded),
+                label: Text(
+                  isOromo
+                      ? 'Galmee haaromsuu (Qormaata)'
+                      : 'የምዝገባ ሙከራ ዳግም ማስጀመር',
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.error,
+                  side: const BorderSide(color: AppColors.error),
+                ),
+              ),
+            ),
           ],
         ),
       ),

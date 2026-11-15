@@ -59,7 +59,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       final email = _emailController.text.trim();
       final phone = _phoneController.text.trim();
 
-      await ref.read(authDemoProvider.notifier).registerUser(
+      await ref
+          .read(authDemoProvider.notifier)
+          .registerUser(
             fullName: name,
             email: email.isNotEmpty ? email : null,
             phone: phone.isNotEmpty ? phone : null,
@@ -69,7 +71,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         setState(() => _isEditing = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('መሣሪያዎ በተሳካ ሁኔታ ተመዝግቧል! / Meeshaan keessan galmaa\'eera!'),
+            content: Text('በተሳካ ሁኔታ ተመዝግቧል! / Halaa gariin galmaa\'eera!'),
             backgroundColor: AppColors.primaryDark,
           ),
         );
@@ -91,7 +93,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         title: Text(
           isRegistered
               ? (isOromo ? 'Eenyummaa Meeshaa' : 'የመሣሪያ መለያ')
-              : (isOromo ? 'Galmee Meeshaa' : 'የመሣሪያ ምዝገባ'),
+              : (isOromo ? 'Galmee ' : ' ምዝገባ'),
         ),
         actions: [
           TextButton.icon(
@@ -99,7 +101,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               final newLang = isOromo ? AppLanguage.amharic : AppLanguage.oromo;
               ref.read(languageProvider.notifier).changeLanguage(newLang);
             },
-            icon: const Icon(Icons.language_rounded, size: 18, color: AppColors.primary),
+            icon: const Icon(
+              Icons.language_rounded,
+              size: 18,
+              color: AppColors.primary,
+            ),
             label: Text(
               isOromo ? 'አማርኛ' : 'Afaan Oromoo',
               style: const TextStyle(
@@ -117,7 +123,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
+              constraints: const BoxConstraints(maxWidth: 400),
               child: isRegistered
                   ? _buildRegisteredDeviceCard(context, user, isOromo)
                   : _buildRegistrationForm(context, isOromo),
@@ -157,7 +163,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         ),
         const SizedBox(height: 18),
         Text(
-          isOromo ? 'Meeshaan Kun Galmaa\'eera' : 'ይህ መሣሪያ ተመዝግቧል',
+          isOromo ? ' Galmaa\'eera' : ' ተመዝግቧል',
           style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
@@ -167,8 +173,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const SizedBox(height: 6),
         Text(
           isOromo
-              ? 'Meeshaa tokko irratti al tokko qofa galmaa\'uun gahaadha.'
-              : 'በአንድ መሣሪያ ላይ አንድ ጊዜ ብቻ መመዝገብ በቂ ነው።',
+              ? 'Al tokko qofa galmaa\'uun gahaadha.'
+              : ' አንድ ጊዜ ብቻ መመዝገብ በቂ ነው።',
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 14,
@@ -293,7 +299,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             isOromo ? 'Galmee Meeshaa (Al Tokko)' : 'የመሣሪያ ምዝገባ (አንድ ጊዜ)',
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 20,
+              fontSize: 17,
               fontWeight: FontWeight.bold,
               color: AppColors.lightText,
             ),
@@ -309,13 +315,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               color: AppColors.lightSecondaryText,
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
 
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AppColors.lightBorder),
             ),
             child: Column(
@@ -332,21 +338,34 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 ),
                 const SizedBox(height: 6),
                 TextFormField(
+                  style: const TextStyle(
+                    color: AppColors.lightText,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  cursorColor: AppColors.primary,
                   controller: _nameController,
                   keyboardType: TextInputType.name,
                   textCapitalization: TextCapitalization.words,
                   decoration: InputDecoration(
-                    hintText: isOromo ? 'Fkn: Yoonaas Dassaalany' : 'ምሳሌ፡ ዮናስ ደሳለኝ',
-                    prefixIcon: const Icon(Icons.person_outline_rounded, color: AppColors.primary),
+                    hintText: isOromo
+                        ? 'Fkn: Yoonaas Dassaalany'
+                        : 'ምሳሌ፡ ዮናስ ደሳለኝ',
+                    prefixIcon: const Icon(
+                      Icons.person_outline_rounded,
+                      color: AppColors.primary,
+                    ),
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return isOromo ? 'Maqaan barbaachisaadha' : 'እባክዎ ሙሉ ስምዎን ያስገቡ';
+                      return isOromo
+                          ? 'Maqaan barbaachisaadha'
+                          : 'እባክዎ ሙሉ ስምዎን ያስገቡ';
                     }
                     return null;
                   },
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 11),
 
                 // Email
                 Text(
@@ -359,11 +378,20 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 ),
                 const SizedBox(height: 6),
                 TextFormField(
+                  style: const TextStyle(
+                    color: AppColors.lightText,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  cursorColor: AppColors.primary,
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
-                    hintText: 'example@email.com',
-                    prefixIcon: Icon(Icons.mail_outline_rounded, color: AppColors.primary),
+                    hintText: 'betamezmur@email.com',
+                    prefixIcon: Icon(
+                      Icons.mail_outline_rounded,
+                      color: AppColors.primary,
+                    ),
                   ),
                   validator: (value) {
                     final email = value?.trim() ?? '';
@@ -389,11 +417,20 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 ),
                 const SizedBox(height: 6),
                 TextFormField(
+                  style: const TextStyle(
+                    color: AppColors.lightText,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  cursorColor: AppColors.primary,
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                    hintText: '+251 91 234 5678',
-                    prefixIcon: Icon(Icons.phone_outlined, color: AppColors.primary),
+                    hintText: '+251 91 2*4 **78',
+                    prefixIcon: Icon(
+                      Icons.phone_outlined,
+                      color: AppColors.primary,
+                    ),
                   ),
                   validator: (value) {
                     final phone = value?.trim() ?? '';
@@ -419,11 +456,20 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 ),
                 const SizedBox(height: 6),
                 TextFormField(
+                  style: const TextStyle(
+                    color: AppColors.lightText,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  cursorColor: AppColors.primary,
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
                     hintText: '••••••••',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
+                    prefixIcon: const Icon(
+                      Icons.lock_outline_rounded,
+                      color: AppColors.primary,
+                    ),
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscurePassword
@@ -438,7 +484,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return isOromo ? 'Jecha icceetii galchaa' : 'እባክዎ የይለፍ ቃል ያስገቡ';
+                      return isOromo
+                          ? 'Jecha icceetii galchaa'
+                          : 'እባክዎ የይለፍ ቃል ያስገቡ';
                     }
                     if (value.length < 6) {
                       return isOromo
@@ -457,7 +505,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           FilledButton(
             onPressed: _onRegisterPressed,
             child: Text(
-              isOromo ? 'Mirkaneessi & Galmaa\'i' : 'መሣሪያውን ይመዝገቡ',
+              isOromo ? ' Galmaa\'a' : ' ይመዝገቡ',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ),
