@@ -35,6 +35,14 @@ class HomeScreen extends ConsumerWidget {
       backgroundColor: AppColors.lightBackground,
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.lightText,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        centerTitle: false,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
         title: Row(
           children: [
             Container(

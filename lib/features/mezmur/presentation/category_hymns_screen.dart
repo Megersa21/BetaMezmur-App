@@ -19,6 +19,7 @@ class CategoryHymnsScreen extends ConsumerStatefulWidget {
 
 class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
   final TextEditingController _searchController = TextEditingController();
+
   String _searchQuery = '';
 
   @override
@@ -33,6 +34,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     final isOromo = language == AppLanguage.oromo;
 
     final category = MockHymnsData.getCategory(widget.categoryId);
+
     final categoryName = category != null
         ? (isOromo ? category.oromoName : category.amharicName)
         : (isOromo ? 'Faarfannaa' : 'መዝሙራት');
@@ -41,19 +43,23 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
 
     final filteredHymns = allHymns.where((hymn) {
       if (_searchQuery.isEmpty) return true;
+
       final q = _searchQuery.toLowerCase();
-      final title = (isOromo ? hymn.oromoTitle : hymn.amharicTitle).toLowerCase();
-      final lyrics = (isOromo ? hymn.oromoLyrics : hymn.amharicLyrics).toLowerCase();
+
+      final title = (isOromo ? hymn.oromoTitle : hymn.amharicTitle)
+          .toLowerCase();
+
+      final lyrics = (isOromo ? hymn.oromoLyrics : hymn.amharicLyrics)
+          .toLowerCase();
+
       return title.contains(q) || lyrics.contains(q);
     }).toList();
 
     return Scaffold(
       backgroundColor: AppColors.lightBackground,
-      appBar: AppBar(
-        title: Text(
-          categoryName,
-        ),
-      ),
+
+      appBar: AppBar(title: Text(categoryName)),
+
       body: SafeArea(
         child: Column(
           children: [
@@ -62,23 +68,49 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
               child: TextField(
                 controller: _searchController,
+
                 onChanged: (value) {
-                  setState(() => _searchQuery = value.trim());
+                  setState(() {
+                    _searchQuery = value.trim();
+                  });
                 },
+
+                // Fix: Make typed search text visible.
+                style: const TextStyle(
+                  color: AppColors.lightText,
+                  fontSize: 15,
+                ),
+
+                cursorColor: AppColors.primary,
+
                 decoration: InputDecoration(
                   hintText: isOromo
                       ? 'Maqaa Mezmuraa ykn jechoota barbaadi...'
                       : 'የመዝሙር ርዕስ ወይም ቃላት ይፈልጉ...',
+
+                  hintStyle: const TextStyle(
+                    color: AppColors.lightSecondaryText,
+                    fontSize: 14,
+                  ),
+
                   prefixIcon: const Icon(
                     Icons.search_rounded,
                     color: AppColors.primary,
                   ),
+
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 20),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 20,
+                            color: AppColors.lightSecondaryText,
+                          ),
                           onPressed: () {
                             _searchController.clear();
-                            setState(() => _searchQuery = '');
+
+                            setState(() {
+                              _searchQuery = '';
+                            });
                           },
                         )
                       : null,
@@ -86,7 +118,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
               ),
             ),
 
-            // Hymns Count / Status indicator
+            // Hymns Count / Status Indicator
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
               child: Row(
@@ -104,6 +136,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                 ],
               ),
             ),
+
             const SizedBox(height: 6),
 
             // Hymn List or Empty State
@@ -116,7 +149,10 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final hymn = filteredHymns[index];
-                        final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
+
+                        final title = isOromo
+                            ? hymn.oromoTitle
+                            : hymn.amharicTitle;
 
                         return _buildHymnCard(
                           context: context,
@@ -133,6 +169,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     );
   }
 
+  // Empty Search Result
   Widget _buildEmptyState(bool isOromo) {
     return Center(
       child: Padding(
@@ -143,7 +180,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
             Container(
               width: 80,
               height: 80,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: AppColors.primaryLight,
                 shape: BoxShape.circle,
               ),
@@ -153,7 +190,9 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                 color: AppColors.primary,
               ),
             ),
+
             const SizedBox(height: 18),
+
             Text(
               isOromo ? 'Mezmurri hin argamne' : 'ምንም መዝሙር አልተገኘም',
               style: const TextStyle(
@@ -162,7 +201,9 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                 color: AppColors.lightText,
               ),
             ),
+
             const SizedBox(height: 8),
+
             Text(
               isOromo
                   ? 'Jecha biraatiin barbaaduuf yaalaa'
@@ -179,6 +220,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     );
   }
 
+  // Hymn Card
   Widget _buildHymnCard({
     required BuildContext context,
     required HymnItem hymn,
@@ -197,25 +239,30 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
           ),
         ],
       ),
+
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
+
           onTap: () {
             context.push('/hymn/${hymn.id}');
           },
+
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+
             child: Row(
               children: [
-                // Hymn number indicator
+                // Hymn Number Indicator
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: AppColors.primaryLight,
                     shape: BoxShape.circle,
                   ),
+
                   child: Center(
                     child: Text(
                       '${hymn.hymnNumber}',
@@ -227,9 +274,10 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                     ),
                   ),
                 ),
+
                 const SizedBox(width: 14),
 
-                // Title
+                // Hymn Title and Author
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,7 +293,9 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                           height: 1.35,
                         ),
                       ),
+
                       const SizedBox(height: 4),
+
                       Text(
                         hymn.authorOrTradition,
                         style: const TextStyle(
@@ -258,6 +308,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                 ),
 
                 const SizedBox(width: 8),
+
                 const Icon(
                   Icons.arrow_forward_ios_rounded,
                   size: 15,

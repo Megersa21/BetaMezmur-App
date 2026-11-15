@@ -30,6 +30,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
   late String _activeHymnId;
 
   final GlobalKey _hymnCardKey = GlobalKey();
+  final ScrollController _readerScrollController = ScrollController();
 
   double _fontSize = 17.0;
   bool _isExporting = false;
@@ -42,6 +43,14 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     super.initState();
     _activeHymnId = widget.hymnId;
   }
+
+  @override
+  void dispose() {
+    _readerScrollController.dispose();
+    super.dispose();
+  }
+
+  // FONT SIZE CONTROLS
 
   void _increaseFontSize() {
     if (_fontSize < _maxFontSize) {
@@ -59,6 +68,101 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     }
   }
 
+  // PREVIOUS / NEXT HYMN NAVIGATION
+
+  void _goToHymn(HymnItem hymn) {
+    if (_isExporting) return;
+
+    setState(() {
+      _activeHymnId = hymn.id;
+    });
+
+    if (_readerScrollController.hasClients) {
+      _readerScrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  Widget _buildHymnNavigation({
+    required List<HymnItem> hymns,
+    required int currentIndex,
+    required bool isOromo,
+  }) {
+    final hasPrevious = currentIndex > 0;
+    final hasNext = currentIndex < hymns.length - 1;
+
+    final previousHymn = hasPrevious ? hymns[currentIndex - 1] : null;
+
+    final nextHymn = hasNext ? hymns[currentIndex + 1] : null;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Row(
+        children: [
+          // PREVIOUS BUTTON
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: hasPrevious ? () => _goToHymn(previousHymn!) : null,
+              icon: const Icon(Icons.chevron_left_rounded, size: 22),
+              label: Text(
+                isOromo ? 'Previous' : 'ቀዳሚ',
+                overflow: TextOverflow.ellipsis,
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primaryDark,
+                disabledForegroundColor: AppColors.lightSecondaryText
+                    .withValues(alpha: 0.4),
+                side: const BorderSide(color: AppColors.primary),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 13,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          // NEXT BUTTON
+          Expanded(
+            child: ElevatedButton.icon(
+              onPressed: hasNext ? () => _goToHymn(nextHymn!) : null,
+              icon: const Icon(Icons.chevron_right_rounded, size: 22),
+              label: Text(
+                isOromo ? 'Next' : 'ቀጣይ',
+                overflow: TextOverflow.ellipsis,
+              ),
+              iconAlignment: IconAlignment.end,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: AppColors.lightBorder,
+                disabledForegroundColor: AppColors.lightSecondaryText
+                    .withValues(alpha: 0.5),
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 13,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // COPY LYRICS
+
   void _copyLyrics(String title, String lyrics, bool isOromo) {
     Clipboard.setData(ClipboardData(text: '$title\n\n$lyrics'));
 
@@ -74,14 +178,73 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     );
   }
 
-  void _shareLyrics(String title, String lyrics) {
-    SharePlus.instance.share(
-      ShareParams(
-        text: '$title\n\n$lyrics\n\n— BetaMezmur App',
-        subject: title,
-      ),
-    );
+  // SHARE HYMN AS IMAGE ONLY
+
+  Future<void> _shareHymnAsImage({
+    required HymnItem hymn,
+    required bool isOromo,
+  }) async {
+    if (_isExporting) return;
+
+    setState(() => _isExporting = true);
+
+    try {
+      final renderObject = _hymnCardKey.currentContext?.findRenderObject();
+
+      if (renderObject is! RenderRepaintBoundary) {
+        throw Exception('Could not capture the hymn card.');
+      }
+
+      final ui.Image capturedImage = await renderObject.toImage(pixelRatio: 3);
+
+      ByteData? byteData;
+
+      try {
+        byteData = await capturedImage.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+      } finally {
+        capturedImage.dispose();
+      }
+
+      if (byteData == null) {
+        throw Exception('Could not create the hymn image.');
+      }
+
+      final pngBytes = byteData.buffer.asUint8List();
+
+      final fileName = 'BetaMezmur_${hymn.hymnNumber}.png';
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(pngBytes, mimeType: 'image/png', name: fileName),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isOromo
+                ? 'Suuraa qooduun hin danda\'amne. Irra deebi\'ii yaali.'
+                : 'ምስሉን ማጋራት አልተቻለም። እንደገና ይሞክሩ።',
+          ),
+          duration: const Duration(seconds: 3),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
   }
+
+  // FAVORITE
 
   Future<void> _toggleFavorite(HymnItem hymn) async {
     final wasAdded = await ref
@@ -106,132 +269,89 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     );
   }
 
-  Future<void> _showExportOptions({
-    required HymnItem hymn,
-    required bool isOromo,
-  }) async {
-    if (_isExporting) return;
+  // DOWNLOAD DROPDOWN
 
-    final selectedFormat = await showModalBottomSheet<HymnExportFormat>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+  Widget _downloadAction({required HymnItem hymn, required bool isOromo}) {
+    return PopupMenuButton<HymnExportFormat>(
+      enabled: !_isExporting,
+      tooltip: isOromo ? 'Kuusi' : 'አስቀምጥ',
+      icon: Icon(
+        _isExporting
+            ? Icons.hourglass_top_rounded
+            : Icons.file_download_outlined,
+        size: 19,
+        color: AppColors.primary,
       ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.lightBorder,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  isOromo ? 'Akkaataa kuusuu filadhu' : 'የማስቀመጫ ቅርጸት ይምረጡ',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.lightText,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  isOromo
-                      ? 'Faarfannaa kana bilisaan kuusi'
-                      : 'ይህን መዝሙር በመረጡት ቅርጸት ያስቀምጡ',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.lightSecondaryText,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _exportOption(
-                  context: sheetContext,
-                  format: HymnExportFormat.png,
-                  icon: Icons.image_outlined,
-                  title: 'PNG',
-                  subtitle: isOromo
-                      ? 'Suuraa qulqullina olaanaa'
-                      : 'ከፍተኛ ጥራት ያለው ምስል',
-                ),
-                _exportOption(
-                  context: sheetContext,
-                  format: HymnExportFormat.jpg,
-                  icon: Icons.photo_outlined,
-                  title: 'JPG',
-                  subtitle: isOromo ? 'Suuraa salphaa' : 'የምስል ፋይል',
-                ),
-                _exportOption(
-                  context: sheetContext,
-                  format: HymnExportFormat.pdf,
-                  icon: Icons.picture_as_pdf_outlined,
-                  title: 'PDF',
-                  subtitle: isOromo ? 'Galmee PDF' : 'የPDF ሰነድ',
-                ),
-              ],
-            ),
-          ),
-        );
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+      color: Colors.white,
+      elevation: 8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      position: PopupMenuPosition.over,
+      onSelected: (format) {
+        _exportHymn(hymn: hymn, format: format, isOromo: isOromo);
       },
+      itemBuilder: (context) => [
+        const PopupMenuItem(
+          value: HymnExportFormat.png,
+          child: Row(
+            children: [
+              Icon(Icons.image_outlined, color: AppColors.primary, size: 20),
+              SizedBox(width: 12),
+              Text(
+                'PNG',
+                style: TextStyle(
+                  color: AppColors.lightText,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: HymnExportFormat.jpg,
+          child: Row(
+            children: [
+              Icon(Icons.photo_outlined, color: AppColors.primary, size: 20),
+              SizedBox(width: 12),
+              Text(
+                'JPG',
+                style: TextStyle(
+                  color: AppColors.lightText,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: HymnExportFormat.pdf,
+          child: Row(
+            children: [
+              Icon(
+                Icons.picture_as_pdf_outlined,
+                color: AppColors.primary,
+                size: 20,
+              ),
+              SizedBox(width: 12),
+              Text(
+                'PDF',
+                style: TextStyle(
+                  color: AppColors.lightText,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
-
-    if (selectedFormat == null || !mounted) return;
-
-    await _exportHymn(hymn: hymn, format: selectedFormat, isOromo: isOromo);
   }
 
-  Widget _exportOption({
-    required BuildContext context,
-    required HymnExportFormat format,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-      leading: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppColors.primaryLight,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: AppColors.primary, size: 23),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontWeight: FontWeight.bold,
-          color: AppColors.lightText,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(
-          fontSize: 12,
-          color: AppColors.lightSecondaryText,
-        ),
-      ),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.lightSecondaryText,
-      ),
-      onTap: () => Navigator.pop(context, format),
-    );
-  }
+  // EXPORT HYMN
 
   Future<void> _exportHymn({
     required HymnItem hymn,
@@ -243,8 +363,6 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     setState(() => _isExporting = true);
 
     try {
-      // Capture the rendered hymn content so Ethiopian fonts and
-      // the current font size are preserved in the exported file.
       final renderObject = _hymnCardKey.currentContext?.findRenderObject();
 
       if (renderObject is! RenderRepaintBoundary) {
@@ -266,6 +384,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
       final pngBytes = byteData.buffer.asUint8List();
 
       final safeFileName = 'BetaMezmur_${hymn.hymnNumber}';
+
       late Uint8List exportBytes;
 
       switch (format) {
@@ -295,8 +414,6 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
           final pdfDocument = pw.Document();
           final pdfImage = pw.MemoryImage(pngBytes);
 
-          // Use a custom page size based on the captured card.
-          // This keeps the complete hymn readable without cropping it.
           const double pixelToPoint = 0.75 / 3;
 
           final pageWidth = decodedImage.width * pixelToPoint;
@@ -366,6 +483,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     }
   }
 
+  // MAIN SCREEN
+
   @override
   Widget build(BuildContext context) {
     final language = ref.watch(languageProvider);
@@ -399,6 +518,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     final isFavorite = favoriteSet.contains(hymn.id);
 
     final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
+
     final lyrics = isOromo ? hymn.oromoLyrics : hymn.amharicLyrics;
 
     final category = MockHymnsData.getCategory(hymn.categoryId);
@@ -408,6 +528,11 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
         : '';
 
     final allCategoryHymns = MockHymnsData.getHymnsForCategory(hymn.categoryId);
+
+    // Find the current hymn's position in its category.
+    final currentIndex = allCategoryHymns.indexWhere(
+      (item) => item.id == hymn.id,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.lightBackground,
@@ -536,7 +661,9 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                   separatorBuilder: (_, _) => const SizedBox(height: 6),
                   itemBuilder: (context, index) {
                     final h = allCategoryHymns[index];
+
                     final hTitle = isOromo ? h.oromoTitle : h.amharicTitle;
+
                     final isCurrent = h.id == _activeHymnId;
 
                     return Container(
@@ -601,7 +728,12 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                           setState(() {
                             _activeHymnId = h.id;
                           });
+
                           Navigator.pop(context);
+
+                          if (_readerScrollController.hasClients) {
+                            _readerScrollController.jumpTo(0);
+                          }
                         },
                       ),
                     );
@@ -718,9 +850,10 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
               ),
             ),
 
-            // HYMN CARD
+            // HYMN CARD AND NAVIGATION
             Expanded(
               child: SingleChildScrollView(
+                controller: _readerScrollController,
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 child: Container(
@@ -758,6 +891,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                               ),
                             ),
                           ),
+
                           _cardAction(
                             icon: isFavorite
                                 ? Icons.favorite_rounded
@@ -772,30 +906,26 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                       : 'ወደ ተወዳጆች ጨምር'),
                             onPressed: () => _toggleFavorite(hymn),
                           ),
+
                           _cardAction(
                             icon: Icons.copy_rounded,
                             tooltip: isOromo ? 'Garagalchi' : 'ገልብጥ',
                             onPressed: () =>
                                 _copyLyrics(title, lyrics, isOromo),
                           ),
+
                           _cardAction(
                             icon: Icons.share_outlined,
                             tooltip: isOromo ? 'Qoodi' : 'አጋራ',
-                            onPressed: () => _shareLyrics(title, lyrics),
-                          ),
-                          _cardAction(
-                            icon: _isExporting
-                                ? Icons.hourglass_top_rounded
-                                : Icons.file_download_outlined,
-                            color: AppColors.primary,
-                            tooltip: isOromo ? 'Kuusi' : 'አስቀምጥ',
                             onPressed: _isExporting
                                 ? null
-                                : () => _showExportOptions(
+                                : () => _shareHymnAsImage(
                                     hymn: hymn,
                                     isOromo: isOromo,
                                   ),
                           ),
+
+                          _downloadAction(hymn: hymn, isOromo: isOromo),
                         ],
                       ),
 
@@ -837,11 +967,14 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
 
                               const SizedBox(height: 14),
 
+                              // HYMN HEADING
                               Text(
                                 title,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 22,
+                                style: TextStyle(
+                                  fontSize: (_fontSize + 2)
+                                      .clamp(15.0, 35.0)
+                                      .toDouble(),
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.lightText,
                                   height: 1.4,
@@ -878,6 +1011,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
 
                               const SizedBox(height: 24),
 
+                              // HYMN LYRICS
                               SelectableText(
                                 lyrics,
                                 textAlign: TextAlign.center,
@@ -905,6 +1039,14 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                           ),
                         ),
                       ),
+
+                      // PREVIOUS AND NEXT BUTTONS
+                      if (currentIndex >= 0)
+                        _buildHymnNavigation(
+                          hymns: allCategoryHymns,
+                          currentIndex: currentIndex,
+                          isOromo: isOromo,
+                        ),
                     ],
                   ),
                 ),
@@ -916,6 +1058,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     );
   }
 
+  // REUSABLE ACTION BUTTON
   Widget _cardAction({
     required IconData icon,
     required String tooltip,
