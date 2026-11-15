@@ -13,6 +13,7 @@ import '../../features/onboarding/presentation/registration_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
 import '../../features/favorites/presentation/favorites_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/notes/presentation/screens/notes_screen.dart';
 
 GoRouter createAppRouter(
   WidgetRef ref, {
@@ -115,6 +116,11 @@ GoRouter createAppRouter(
         builder: (context, state) => const FavoritesScreen(),
       ),
 
+      GoRoute(
+        path: '/notes',
+        name: 'notes',
+        builder: (context, state) => const NotesScreen(),
+      ),
       GoRoute(
         path: '/profile',
         name: 'profile',

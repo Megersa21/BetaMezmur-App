@@ -25,6 +25,7 @@ class FavoritesScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.lightBackground,
+
       appBar: AppBar(
         backgroundColor: AppColors.lightBackground,
         elevation: 0,
@@ -34,54 +35,32 @@ class FavoritesScreen extends ConsumerWidget {
           style: const TextStyle(
             color: AppColors.lightText,
             fontSize: 20,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
-            child: Row(
-              children: [
-                Text(
-                  isOromo
-                      ? '${favoriteHymns.length} Faarfannaa'
-                      : '${favoriteHymns.length} መዝሙሮች',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.lightSecondaryText,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: favoriteHymns.isEmpty
-                ? _buildEmptyState(isOromo)
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    itemCount: favoriteHymns.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final hymn = favoriteHymns[index];
-                      final title = isOromo
-                          ? hymn.oromoTitle
-                          : hymn.amharicTitle;
 
-                      return _buildHymnCard(
-                        context: context,
-                        ref: ref,
-                        hymn: hymn,
-                        title: title,
-                        isOromo: isOromo,
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
+      body: favoriteHymns.isEmpty
+          ? _buildEmptyState(isOromo)
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              itemCount: favoriteHymns.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final hymn = favoriteHymns[index];
+
+                final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
+
+                return _buildHymnCard(
+                  context: context,
+                  ref: ref,
+                  hymn: hymn,
+                  title: title,
+                  isOromo: isOromo,
+                );
+              },
+            ),
+
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 2),
     );
   }
@@ -94,35 +73,37 @@ class FavoritesScreen extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 85,
-              height: 85,
+              width: 90,
+              height: 90,
               decoration: const BoxDecoration(
                 color: AppColors.primaryLight,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.favorite_border_rounded,
-                size: 42,
-                color: AppColors.primary,
+                size: 44,
+                color: AppColors.primaryDark,
               ),
             ),
+
             const SizedBox(height: 20),
+
             Text(
-              isOromo
-                  ? 'Faarfannaan jaallatte amma hin jiru'
-                  : 'ገና የተወደደ መዝሙር የለም',
+              isOromo ? 'Faarfannaan jaallatte hin jiru' : 'ምንም የተወደደ መዝሙር የለም',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
                 color: AppColors.lightText,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
               ),
             ),
+
             const SizedBox(height: 8),
+
             Text(
               isOromo
-                  ? 'Faarfannaa keessatti garaa tuquun asitti kuusi'
-                  : 'በመዝሙር ገጽ ላይ የልብ ምልክቱን በመጫን እዚህ ማስቀመጥ ይችላሉ',
+                  ? 'Faarfannaa jaallatte gara asitti dabali.'
+                  : 'የወደድካቸውን መዝሙሮች እዚህ ማከል ትችላለህ።',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 13,
@@ -155,6 +136,7 @@ class FavoritesScreen extends ConsumerWidget {
           ),
         ],
       ),
+
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -162,8 +144,10 @@ class FavoritesScreen extends ConsumerWidget {
           onTap: () {
             context.push('/hymn/${hymn.id}');
           },
+
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+
             child: Row(
               children: [
                 Container(
@@ -184,7 +168,9 @@ class FavoritesScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+
                 const SizedBox(width: 14),
+
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,7 +186,9 @@ class FavoritesScreen extends ConsumerWidget {
                           height: 1.35,
                         ),
                       ),
+
                       const SizedBox(height: 4),
+
                       Text(
                         hymn.authorOrTradition,
                         style: const TextStyle(
@@ -211,10 +199,11 @@ class FavoritesScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+
                 IconButton(
                   tooltip: isOromo
                       ? 'Jaallataman keessaa haqi'
-                      : 'ከተወደዱት አስወግድ',
+                      : 'ከተወደዱት ውስጥ አስወግድ',
                   onPressed: () async {
                     await ref
                         .read(favoriteHymnsProvider.notifier)

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -25,7 +25,7 @@ class AppBottomNavBar extends ConsumerWidget {
         context.go('/favorites');
         break;
       case 3:
-        context.go('/profile');
+        context.go('/notes');
         break;
     }
   }
@@ -36,7 +36,11 @@ class AppBottomNavBar extends ConsumerWidget {
     final isOromo = language == AppLanguage.oromo;
 
     final destinations = [
-      (Icons.home_outlined, Icons.home_rounded, isOromo ? 'Mana' : 'ዋና ገጽ'),
+      (
+        Icons.home_outlined,
+        Icons.home_rounded,
+        isOromo ? 'Mana' : 'ዋና ገጽ',
+      ),
       (
         Icons.grid_view_outlined,
         Icons.grid_view_rounded,
@@ -48,9 +52,9 @@ class AppBottomNavBar extends ConsumerWidget {
         isOromo ? 'Jaallataman' : 'የተወደዱ',
       ),
       (
-        Icons.person_outline_rounded,
-        Icons.person_rounded,
-        isOromo ? 'Piroofaayilii' : 'መገለጫ',
+        Icons.note_alt_outlined,
+        Icons.note_alt_rounded,
+        isOromo ? 'Yaadannoo' : 'ማስታወሻ',
       ),
     ];
 
@@ -58,7 +62,10 @@ class AppBottomNavBar extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         border: const Border(
-          top: BorderSide(color: AppColors.lightBorder, width: 1),
+          top: BorderSide(
+            color: AppColors.lightBorder,
+            width: 1,
+          ),
         ),
         boxShadow: [
           BoxShadow(
@@ -76,23 +83,33 @@ class AppBottomNavBar extends ConsumerWidget {
             backgroundColor: Colors.white,
             indicatorColor: AppColors.primary.withValues(alpha: 0.12),
             elevation: 0,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
+            labelBehavior:
+                NavigationDestinationLabelBehavior.alwaysShow,
+            iconTheme:
+                WidgetStateProperty.resolveWith<IconThemeData>((states) {
               if (states.contains(WidgetState.selected)) {
-                return const IconThemeData(color: AppColors.primary, size: 23);
+                return const IconThemeData(
+                  color: AppColors.primary,
+                  size: 23,
+                );
               }
 
-              return const IconThemeData(color: AppColors.lightText, size: 22);
+              return const IconThemeData(
+                color: AppColors.lightText,
+                size: 22,
+              );
             }),
-            labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((
-              states,
-            ) {
+            labelTextStyle:
+                WidgetStateProperty.resolveWith<TextStyle>((states) {
               final selected = states.contains(WidgetState.selected);
 
               return TextStyle(
-                color: selected ? AppColors.primary : AppColors.lightText,
+                color: selected
+                    ? AppColors.primary
+                    : AppColors.lightText,
                 fontSize: 11,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                fontWeight:
+                    selected ? FontWeight.w700 : FontWeight.w500,
                 height: 1.2,
               );
             }),
