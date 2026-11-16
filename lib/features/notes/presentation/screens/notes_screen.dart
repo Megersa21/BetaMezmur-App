@@ -126,36 +126,6 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             color: AppColors.lightText,
           ),
         ),
-        actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
-            color: Colors.white,
-            surfaceTintColor: Colors.transparent,
-            onSelected: (value) {
-              if (value == 'profile') {
-                Navigator.pushNamed(context, '/profile');
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'profile',
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.person_outline,
-                      color: AppColors.lightText,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      isOromo ? 'Piroofaayilii' : 'መገለጫ',
-                      style: const TextStyle(color: AppColors.lightText),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 3),
       floatingActionButton: FloatingActionButton(
