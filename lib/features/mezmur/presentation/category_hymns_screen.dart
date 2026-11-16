@@ -58,7 +58,31 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     return Scaffold(
       backgroundColor: AppColors.lightBackground,
 
-      appBar: AppBar(title: Text(categoryName)),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.lightText,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        scrolledUnderElevation: 2,
+        centerTitle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => context.pop(),
+          tooltip: isOromo ? 'Deebi’i' : 'ተመለስ',
+        ),
+        title: Text(
+          categoryName,
+          style: const TextStyle(
+            color: AppColors.lightText,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -0.2,
+          ),
+        ),
+      ),
 
       body: SafeArea(
         child: Column(

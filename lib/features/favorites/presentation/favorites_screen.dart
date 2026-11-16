@@ -27,19 +27,25 @@ class FavoritesScreen extends ConsumerWidget {
       backgroundColor: AppColors.lightBackground,
 
       appBar: AppBar(
-        backgroundColor: AppColors.lightBackground,
-        elevation: 0,
-        centerTitle: false,
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.lightText,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        scrolledUnderElevation: 2,
+        centerTitle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
         title: Text(
           isOromo ? 'Faarfannaawwan Jaallataman' : 'የተወደዱ መዝሙሮች',
           style: const TextStyle(
             color: AppColors.lightText,
             fontSize: 20,
             fontWeight: FontWeight.bold,
+            letterSpacing: -0.2,
           ),
         ),
       ),
-
       body: favoriteHymns.isEmpty
           ? _buildEmptyState(isOromo)
           : ListView.separated(
@@ -142,7 +148,7 @@ class FavoritesScreen extends ConsumerWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () {
-            context.push('/hymn/${hymn.id}');
+            context.push('/hymn/${hymn.id}', extra: true);
           },
 
           child: Padding(
