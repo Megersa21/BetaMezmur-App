@@ -18,11 +18,29 @@ class CategoriesScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.lightBackground,
-      appBar: AppBar(title: Text(isOromo ? 'Ramaddiiwwan' : 'ምድቦች')),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.lightText,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        scrolledUnderElevation: 2,
+        centerTitle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
+        title: Text(
+          isOromo ? 'Ramaddiiwwan' : 'ምድቦች',
+          style: const TextStyle(
+            color: AppColors.lightText,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -0.2,
+          ),
+        ),
+      ),
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 1),
       body: SafeArea(
         child: ListView.separated(
-          shrinkWrap: false,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           itemCount: MockHymnsData.categories.length,
