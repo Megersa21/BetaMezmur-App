@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/settings/presentation/about_screen.dart';
+import '../../features/settings/presentation/help_feedback_screen.dart';
+
 import '../../features/categories/presentation/catagories_screen.dart';
 import '../../features/downloads/presentation/downloads_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
@@ -14,6 +17,7 @@ import '../../features/onboarding/presentation/welcome_screen.dart';
 import '../../features/favorites/presentation/favorites_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/notes/presentation/screens/notes_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
 
 GoRouter createAppRouter(
   WidgetRef ref, {
@@ -130,6 +134,22 @@ GoRouter createAppRouter(
         builder: (context, state) => const ProfileScreen(),
       ),
 
+      GoRoute(
+        path: '/settings',
+        name: 'settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/help',
+        name: 'help',
+        builder: (context, state) => const HelpFeedbackScreen(),
+      ),
+
+      GoRoute(
+        path: '/about',
+        name: 'about',
+        builder: (context, state) => const AboutScreen(),
+      ),
       GoRoute(
         path: '/downloads',
         name: 'downloads',
