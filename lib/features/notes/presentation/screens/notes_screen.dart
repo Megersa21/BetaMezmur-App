@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/constants/app_languages.dart';
@@ -32,7 +36,6 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     }
 
     await database.updateNote(id: noteId, title: title, content: content);
-
     return noteId;
   }
 
@@ -111,7 +114,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         foregroundColor: AppColors.lightText,
         surfaceTintColor: Colors.transparent,
         elevation: 2,
-        centerTitle: false,
+        centerTitle: true,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
         ),
@@ -346,6 +349,93 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
     _selectedNoteId = widget.initialNote.id;
   }
 
+  Future<void> _downloadNoteAsPdf(Note note) async {
+    try {
+      // Load fonts that support Amharic and other Ethiopic characters.
+      final regularFontData = await rootBundle.load(
+        'lib/assets/fonts/NotoSansEthiopic-Regular.ttf',
+      );
+
+      final boldFontData = await rootBundle.load(
+        'lib/assets/fonts/NotoSansEthiopic-Bold.ttf',
+      );
+
+      final regularFont = pw.Font.ttf(regularFontData);
+      final boldFont = pw.Font.ttf(boldFontData);
+
+      final pdfDocument = pw.Document();
+
+      final date = note.updatedAt.toLocal();
+
+      final formattedDate =
+          '${date.day.toString().padLeft(2, '0')}/'
+          '${date.month.toString().padLeft(2, '0')}/'
+          '${date.year}';
+
+      final language = ref.read(languageProvider);
+      final isOromo = language == AppLanguage.oromo;
+
+      final fileName = note.title
+          .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
+          .trim();
+
+      pdfDocument.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          theme: pw.ThemeData.withFont(base: regularFont, bold: boldFont),
+          margin: const pw.EdgeInsets.all(40),
+          build: (context) => [
+            pw.Text(
+              note.title,
+              style: pw.TextStyle(font: boldFont, fontSize: 24),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Text(
+              '${isOromo ? 'Guyyaa haaromfame' : 'የተዘመነበት ቀን'}: '
+              '$formattedDate',
+              style: pw.TextStyle(
+                font: regularFont,
+                fontSize: 10,
+                color: PdfColors.grey700,
+              ),
+            ),
+            pw.SizedBox(height: 24),
+            pw.Divider(color: PdfColors.grey400),
+            pw.SizedBox(height: 16),
+            pw.Text(
+              note.content,
+              style: pw.TextStyle(
+                font: regularFont,
+                fontSize: 12,
+                lineSpacing: 5,
+              ),
+            ),
+          ],
+        ),
+      );
+
+      // Generate the PDF only once.
+      final pdfBytes = await pdfDocument.save();
+
+      final pdfFileName = '${fileName.isEmpty ? 'note' : fileName}.pdf';
+
+      if (kIsWeb) {
+        // Chrome: open the browser print dialog.
+        // The user can choose "Save as PDF".
+        await Printing.layoutPdf(onLayout: (format) async => pdfBytes);
+      } else {
+        // Android and other supported native platforms: share the PDF.
+        await Printing.sharePdf(bytes: pdfBytes, filename: pdfFileName);
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not create PDF: $error')));
+    }
+  }
+
   Future<void> _handleMenuAction(String action, Note selectedNote) async {
     switch (action) {
       case 'edit':
@@ -372,6 +462,10 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Note copied to clipboard.')),
         );
+        break;
+
+      case 'download_pdf':
+        await _downloadNoteAsPdf(selectedNote);
         break;
 
       case 'share':
@@ -404,7 +498,6 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
         return Scaffold(
           backgroundColor: AppColors.lightBackground,
 
-          // Drawer for switching between notes.
           drawer: Drawer(
             backgroundColor: Colors.white,
             child: SafeArea(
@@ -495,8 +588,6 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
             ),
           ),
 
-          // Reader AppBar: back arrow, localized Notes title,
-          // and visible three-dot options menu.
           appBar: AppBar(
             automaticallyImplyLeading: false,
             backgroundColor: Colors.white,
@@ -505,7 +596,10 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
             elevation: 1,
             leading: IconButton(
               tooltip: isOromo ? 'Deebi’i' : 'ተመለስ',
-              icon: const Icon(Icons.arrow_back, color: AppColors.lightText),
+              icon: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: AppColors.lightText,
+              ),
               onPressed: () => Navigator.of(context).pop(),
             ),
             title: Text(
@@ -596,20 +690,35 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                       ],
                     ),
                   ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'download_pdf',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.picture_as_pdf_outlined,
+                          color: AppColors.error,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          isOromo ? 'PDF buusi' : 'PDF አውርድ',
+                          style: const TextStyle(color: AppColors.lightText),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(width: 8),
             ],
           ),
 
-          // Reader body.
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Tap the title to open the notes drawer.
                   Builder(
                     builder: (bodyContext) {
                       return InkWell(
@@ -782,8 +891,6 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     });
 
     try {
-      // First save inserts one database record.
-      // Later saves update that same record using _noteId.
       final savedId = await widget.onSave(title, content, _noteId);
 
       if (!mounted) return false;
@@ -888,7 +995,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
           surfaceTintColor: Colors.transparent,
           elevation: 1,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded),
             onPressed: _closeEditor,
           ),
           title: Text(
@@ -916,7 +1023,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
               ),
             ),
             TextButton(
-              onPressed: _isSaving ? null : () => _saveNote(),
+              onPressed: _isSaving ? null : _closeEditor,
               child: const Text(
                 'Save',
                 style: TextStyle(
