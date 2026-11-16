@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
@@ -31,19 +32,18 @@ class HomeScreen extends ConsumerWidget {
     final user = ref.watch(authDemoProvider);
     final userName = user.fullName?.trim() ?? '';
 
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final textColor = colors.onSurface;
+    final secondaryTextColor = theme.textTheme.bodyMedium?.color ?? textColor;
+
     return Scaffold(
-      backgroundColor: AppColors.lightBackground,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.lightText,
-        surfaceTintColor: Colors.transparent,
-        elevation: 2,
         centerTitle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-        ),
+
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 38,
@@ -59,18 +59,130 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 10),
-            const Text(
+            Text(
               'BetaMezmur',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 20,
-                color: AppColors.lightText,
+                color: textColor,
               ),
             ),
           ],
         ),
+
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: isOromo ? 'Filannoo dabalataa' : 'ተጨማሪ አማራጮች',
+            icon: Icon(Icons.more_vert_rounded, color: textColor),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            onSelected: (value) {
+              switch (value) {
+                case 'profile':
+                  context.push('/profile');
+                  break;
+                case 'settings':
+                  context.push('/settings');
+                  break;
+                case 'help':
+                  context.push('/help');
+                  break;
+                case 'about':
+                  context.push('/about');
+                  break;
+                case 'share':
+                  SharePlus.instance.share(
+                    ShareParams(
+                      text: isOromo
+                          ? 'BetaMezmur — Appii faarfannaa Ortodoksii Tawaahidoo Afaan Oromoo fi Afaan Amaaraa dubbisuuf.'
+                          : 'BetaMezmur — የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙሮችን በአማርኛ እና በአፋን ኦሮሞ ለማንበብ የተዘጋጀ መተግበሪያ።',
+                      subject: 'BetaMezmur',
+                    ),
+                  );
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem<String>(
+                value: 'profile',
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.person_outline_rounded,
+                      color: AppColors.primary,
+                      size: 21,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(isOromo ? 'Piroofaayilii' : 'መገለጫ'),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'settings',
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.settings_outlined,
+                      color: AppColors.primary,
+                      size: 21,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(isOromo ? 'Qindaa\'ina' : 'ቅንብሮች'),
+                  ],
+                ),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem<String>(
+                value: 'help',
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.help_outline_rounded,
+                      color: AppColors.primary,
+                      size: 21,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(isOromo ? 'Gargaarsa fi Yaada' : 'እገዛ እና አስተያየት'),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'about',
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      color: AppColors.primary,
+                      size: 21,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(isOromo ? 'Waa\'ee BetaMezmur' : 'ስለ BetaMezmur'),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'share',
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.share_outlined,
+                      color: AppColors.primary,
+                      size: 21,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(isOromo ? 'App qoodi' : 'መተግበሪያውን አጋራ'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
+
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 0),
+
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
@@ -79,13 +191,13 @@ class HomeScreen extends ConsumerWidget {
             children: [
               const SizedBox(height: 12),
 
-              // Welcome message
+              // Welcome icon.
               Center(
                 child: Container(
                   width: 100,
                   height: 100,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
+                    color: colors.primaryContainer,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
@@ -105,6 +217,7 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
+              // Welcome message.
               Center(
                 child: Text(
                   userName.isNotEmpty
@@ -113,10 +226,10 @@ class HomeScreen extends ConsumerWidget {
                             : 'እንኳን ደህና መጡ፣ $userName!')
                       : (isOromo ? 'Baga nagaan dhuftan!' : 'እንኳን ደህና መጡ!'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 23,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.lightText,
+                    color: textColor,
                   ),
                 ),
               ),
@@ -129,9 +242,9 @@ class HomeScreen extends ConsumerWidget {
                       ? 'Faarfannaa Ortodoksii Tawaahidoo'
                       : 'የኢትዮጵያ ኦርቶዶክስ መዝሙራት',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppColors.lightSecondaryText,
+                    color: secondaryTextColor,
                     height: 1.5,
                   ),
                 ),
@@ -139,24 +252,13 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 38),
 
-              // Language selection heading
+              // Language selection heading.
               Row(
                 children: [
                   const Icon(
                     Icons.translate_rounded,
                     color: AppColors.primary,
                     size: 23,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      isOromo ? 'Afaan kee filadhu' : 'የመዝሙር ቋንቋ ይምረጡ',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.lightText,
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -167,17 +269,18 @@ class HomeScreen extends ConsumerWidget {
                 isOromo
                     ? 'Ramaddiiwwan faarfannaa argachuuf afaan filadhu.'
                     : 'የመዝሙር ምድቦችን ለማየት ቋንቋ ይምረጡ።',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.lightSecondaryText,
+                  color: secondaryTextColor,
                   height: 1.5,
                 ),
               ),
 
               const SizedBox(height: 20),
 
-              // Amharic language card
+              // Amharic language card.
               _buildLanguageCard(
+                context: context,
                 title: 'አማርኛ',
                 subtitle: 'የአማርኛ መዝሙራት',
                 icon: Icons.auto_stories_rounded,
@@ -191,8 +294,9 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 16),
 
-              // Afaan Oromoo language card
+              // Afaan Oromoo language card.
               _buildLanguageCard(
+                context: context,
                 title: 'Afaan Oromoo',
                 subtitle: 'Faarfannaa Afaan Oromoo',
                 icon: Icons.menu_book_rounded,
@@ -206,7 +310,7 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
-              // Selected language information
+              // Selected language information.
               Center(
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -221,9 +325,9 @@ class HomeScreen extends ConsumerWidget {
                       isOromo
                           ? 'Afaan filatame: Afaan Oromoo'
                           : 'የተመረጠው ቋንቋ፡ አማርኛ',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.lightSecondaryText,
+                        color: secondaryTextColor,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -240,26 +344,33 @@ class HomeScreen extends ConsumerWidget {
   }
 
   Widget _buildLanguageCard({
+    required BuildContext context,
     required String title,
     required String subtitle,
     required IconData icon,
     required bool isActive,
     required VoidCallback onTap,
   }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final cardColor = isActive ? colors.primaryContainer : colors.surface;
+    final cardTextColor = isActive
+        ? colors.onPrimaryContainer
+        : colors.onSurface;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: isActive ? AppColors.primaryLight : Colors.white,
+        color: cardColor,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isActive ? AppColors.primary : AppColors.lightBorder,
+          color: isActive ? colors.primary : colors.outline,
           width: isActive ? 2 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: isActive
-                ? AppColors.primary.withValues(alpha: 0.12)
-                : Colors.black.withValues(alpha: 0.03),
+            color: AppColors.primary.withValues(alpha: isActive ? 0.12 : 0.05),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -278,10 +389,16 @@ class HomeScreen extends ConsumerWidget {
                   width: 54,
                   height: 54,
                   decoration: BoxDecoration(
-                    color: isActive ? Colors.white : AppColors.primaryLight,
+                    color: isActive ? colors.surface : colors.primaryContainer,
                     borderRadius: BorderRadius.circular(15),
                   ),
-                  child: Icon(icon, color: AppColors.primary, size: 29),
+                  child: Icon(
+                    icon,
+                    color: isActive
+                        ? colors.primary
+                        : colors.onPrimaryContainer,
+                    size: 29,
+                  ),
                 ),
 
                 const SizedBox(width: 16),
@@ -292,18 +409,20 @@ class HomeScreen extends ConsumerWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.lightText,
+                          color: cardTextColor,
                         ),
                       ),
                       const SizedBox(height: 5),
                       Text(
                         subtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.lightSecondaryText,
+                          color: isActive
+                              ? colors.onPrimaryContainer
+                              : theme.textTheme.bodyMedium?.color,
                         ),
                       ),
                     ],
@@ -314,7 +433,7 @@ class HomeScreen extends ConsumerWidget {
                   isActive
                       ? Icons.check_circle_rounded
                       : Icons.arrow_forward_ios_rounded,
-                  color: AppColors.primary,
+                  color: colors.primary,
                   size: 22,
                 ),
               ],

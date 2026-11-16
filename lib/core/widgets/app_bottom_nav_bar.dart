@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../constants/app_languages.dart';
 import '../constants/language_provider.dart';
-import '../theme/app_colors.dart';
 
 class AppBottomNavBar extends ConsumerWidget {
   final int currentIndex;
@@ -35,12 +34,10 @@ class AppBottomNavBar extends ConsumerWidget {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
+    final colors = Theme.of(context).colorScheme;
+
     final destinations = [
-      (
-        Icons.home_outlined,
-        Icons.home_rounded,
-        isOromo ? 'Mana' : 'ዋና ገጽ',
-      ),
+      (Icons.home_outlined, Icons.home_rounded, isOromo ? 'Mana' : 'ዋና ገጽ'),
       (
         Icons.grid_view_outlined,
         Icons.grid_view_rounded,
@@ -60,16 +57,11 @@ class AppBottomNavBar extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(
-            color: AppColors.lightBorder,
-            width: 1,
-          ),
-        ),
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.outline, width: 1)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: colors.shadow.withValues(alpha: 0.08),
             blurRadius: 12,
             offset: const Offset(0, -3),
           ),
@@ -80,36 +72,26 @@ class AppBottomNavBar extends ConsumerWidget {
         child: NavigationBarTheme(
           data: NavigationBarThemeData(
             height: 72,
-            backgroundColor: Colors.white,
-            indicatorColor: AppColors.primary.withValues(alpha: 0.12),
+            backgroundColor: colors.surface,
+            indicatorColor: colors.primary.withValues(alpha: 0.15),
             elevation: 0,
-            labelBehavior:
-                NavigationDestinationLabelBehavior.alwaysShow,
-            iconTheme:
-                WidgetStateProperty.resolveWith<IconThemeData>((states) {
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
               if (states.contains(WidgetState.selected)) {
-                return const IconThemeData(
-                  color: AppColors.primary,
-                  size: 23,
-                );
+                return IconThemeData(color: colors.primary, size: 23);
               }
 
-              return const IconThemeData(
-                color: AppColors.lightText,
-                size: 22,
-              );
+              return IconThemeData(color: colors.onSurfaceVariant, size: 22);
             }),
-            labelTextStyle:
-                WidgetStateProperty.resolveWith<TextStyle>((states) {
+            labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((
+              states,
+            ) {
               final selected = states.contains(WidgetState.selected);
 
               return TextStyle(
-                color: selected
-                    ? AppColors.primary
-                    : AppColors.lightText,
+                color: selected ? colors.primary : colors.onSurfaceVariant,
                 fontSize: 11,
-                fontWeight:
-                    selected ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 height: 1.2,
               );
             }),
