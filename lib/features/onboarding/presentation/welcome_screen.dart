@@ -1,10 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
-import '../../../core/theme/app_colors.dart';
 import '../data/auth_demo_provider.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
@@ -16,38 +17,56 @@ class WelcomeScreen extends ConsumerStatefulWidget {
 
 class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _fadeIn;
-  late Animation<Offset> _slideIn;
+  late final AnimationController _backgroundController;
+
+  Offset? _touchPoint;
+  bool _isContinuing = false;
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
+
+    _backgroundController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-
-    _fadeIn = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
-
-    _slideIn = Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero)
-        .animate(
-          CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
-        );
-
-    _animController.forward();
+      duration: const Duration(seconds: 16),
+    )..repeat();
   }
 
   @override
   void dispose() {
-    _animController.dispose();
+    _backgroundController.dispose();
     super.dispose();
   }
 
-  void _onContinue() async {
-    await ref.read(authDemoProvider.notifier).markWelcomeSeen();
-    if (mounted) {
+  void _updateTouch(Offset position) {
+    setState(() => _touchPoint = position);
+  }
+
+  Future<void> _onContinue() async {
+    if (_isContinuing) return;
+
+    setState(() => _isContinuing = true);
+
+    try {
+      await ref.read(authDemoProvider.notifier).continueAsReturningUser();
+
+      if (!mounted) return;
+
       context.go('/home');
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() => _isContinuing = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ref.read(languageProvider) == AppLanguage.oromo
+                ? 'Rakkoon uumame. Irra deebi’i.'
+                : 'ስህተት ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።',
+          ),
+        ),
+      );
     }
   }
 
@@ -56,190 +75,400 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
     final user = ref.watch(authDemoProvider);
+    final colors = Theme.of(context).colorScheme;
+
     final userName = user.fullName ?? '';
 
     return Scaffold(
-      backgroundColor: AppColors.lightBackground,
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: FadeTransition(
-                opacity: _fadeIn,
-                child: SlideTransition(
-                  position: _slideIn,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Spacer(),
-
-                      // Peaceful Emblem Container
-                      Container(
-                        width: 120,
-                        height: 120,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFB5A4CB), AppColors.primary],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.25),
-                              blurRadius: 28,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Container(
-                            width: 104,
-                            height: 104,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.auto_stories_rounded,
-                                size: 54,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-
-                      // Brand Name
-                      const Text(
-                        'BetaMezmur',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.lightText,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Welcome greeting with personal touch if name exists
-                      Text(
-                        userName.isNotEmpty
-                            ? (isOromo
-                                  ? 'Baga nagaan dhufte, $userName!'
-                                  : 'እንኳን ደህና መጡ፣ $userName!')
-                            : (isOromo
-                                  ? 'Baga Nagaan Dhufte!'
-                                  : 'እንኳን ወደ ቤተመዝሙር ደህና መጡ!'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Spiritual message card
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppColors.primaryLight,
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.03),
-                              blurRadius: 14,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-                            const Icon(
-                              Icons.format_quote_rounded,
-                              color: AppColors.gold,
-                              size: 28,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              isOromo
-                                  ? '«Faarfannaa fi galataan, faaruu hafuuraatiinis garaa keessaniin Waaqayyoof faarfadhaa.»\n— Qolosaayis 3:16'
-                                  : '«በመዝሙርና በዝማሬ በመንፈሳዊም ቅኔ እርስ በርሳችሁ ተነጋገሩ፤ ለጌታ በልባችሁ ተቀኙና ዘምሩ።»\n— ቆላስይስ 3:16',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontStyle: FontStyle.italic,
-                                height: 1.6,
-                                color: AppColors.lightText,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              isOromo
-                                  ? 'Faarfannaawwan Ortodoksii Tawaahidoo hundumaa bakka tokkotti argachuuf qophoofteetta.'
-                                  : 'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ ቤተክርስቲያን መዝሙራትን በቀላሉ በአንድ ላይ ለማግኘት ዝግጁ ኖት።',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.lightSecondaryText,
-                                height: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const Spacer(),
-
-                      // Clear Continue Button
-                      FilledButton(
-                        onPressed: _onContinue,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          minimumSize: const Size(double.infinity, 56),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          elevation: 2,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              isOromo ? 'Itti Fufi' : 'ቀጥል',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              color: Colors.white,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                  ),
-                ),
+      backgroundColor: colors.surface,
+      body: Stack(
+        children: [
+          // Animated background ONLY.
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (details) => _updateTouch(details.localPosition),
+              onPanUpdate: (details) => _updateTouch(details.localPosition),
+              child: AnimatedBuilder(
+                animation: _backgroundController,
+                builder: (context, child) {
+                  return CustomPaint(
+                    painter: _WelcomeBackgroundPainter(
+                      progress: _backgroundController.value,
+                      primary: colors.primary,
+                      background: colors.surface,
+                      isDark: Theme.of(context).brightness == Brightness.dark,
+                      touchPoint: _touchPoint,
+                    ),
+                    child: const SizedBox.expand(),
+                  );
+                },
               ),
             ),
           ),
-        ),
+
+          // Static foreground. It does not use the background animation.
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 26,
+                            vertical: 30,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              // App logo
+                              Container(
+                                width: 112,
+                                height: 112,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      colors.primary.withValues(alpha: 0.75),
+                                      colors.primary,
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: colors.primary.withValues(
+                                        alpha: 0.28,
+                                      ),
+                                      blurRadius: 28,
+                                      offset: const Offset(0, 10),
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  Icons.auto_stories_rounded,
+                                  size: 56,
+                                  color: colors.onPrimary,
+                                ),
+                              ),
+
+                              const SizedBox(height: 26),
+
+                              // App name
+                              Text(
+                                'BetaMezmur',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.7,
+                                  color: colors.onSurface,
+                                ),
+                              ),
+
+                              const SizedBox(height: 12),
+
+                              // Welcome message
+                              Text(
+                                userName.isNotEmpty
+                                    ? (isOromo
+                                          ? 'Baga nagaan dhuftan, $userName!'
+                                          : 'እንኳን ደህና መጡ፣ $userName!')
+                                    : (isOromo
+                                          ? 'Baga nagaan dhuftan!'
+                                          : 'እንኳን ወደ ቤተመዝሙር ደህና መጡ!'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.primary,
+                                ),
+                              ),
+
+                              const SizedBox(height: 10),
+
+                              Text(
+                                isOromo
+                                    ? 'Faarfannaa keessan waliin guddadhaa.'
+                                    : 'በመዝሙር የመንፈሳዊ ሕይወትዎን ያበልጽጉ።',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  height: 1.5,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+
+                              const SizedBox(height: 30),
+
+                              // Scripture card
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(22),
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceContainerLow.withValues(
+                                    alpha: 0.94,
+                                  ),
+                                  borderRadius: BorderRadius.circular(24),
+                                  border: Border.all(
+                                    color: colors.outlineVariant,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: colors.shadow.withValues(
+                                        alpha: 0.07,
+                                      ),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  children: [
+                                    Icon(
+                                      Icons.format_quote_rounded,
+                                      color: colors.primary,
+                                      size: 32,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      isOromo
+                                          ? '«Faarfannaa fi galataan, faaruu hafuuraatiinis garaa keessaniin Waaqayyoof faarfadhaa.»'
+                                          : '«በመዝሙርና በዝማሬ በመንፈሳዊም ቅኔ እርስ በርሳችሁ ተነጋገሩ፤ ለጌታ በልባችሁ ተቀኙና ዘምሩ።»',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        height: 1.8,
+                                        fontStyle: FontStyle.italic,
+                                        color: colors.onSurface,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      isOromo
+                                          ? '— Qolosaayis 3:16'
+                                          : '— ቆላስይስ 3:16',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: colors.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 18),
+                                    Divider(color: colors.outlineVariant),
+                                    const SizedBox(height: 14),
+                                    Text(
+                                      isOromo
+                                          ? 'Faarfannaawwan Ortodoksii Tawaahidoo bakka tokkotti argadhu.'
+                                          : 'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙራትን በአንድ ቦታ ያግኙ።',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        height: 1.6,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(height: 34),
+
+                              // Continue button - no arrow
+                              SizedBox(
+                                width: double.infinity,
+                                height: 56,
+                                child: FilledButton(
+                                  onPressed: _isContinuing ? null : _onContinue,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: colors.primary,
+                                    foregroundColor: colors.onPrimary,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(17),
+                                    ),
+                                  ),
+                                  child: _isContinuing
+                                      ? SizedBox(
+                                          width: 23,
+                                          height: 23,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            color: colors.onPrimary,
+                                          ),
+                                        )
+                                      : Text(
+                                          isOromo ? 'Itti Fufi' : 'ቀጥል',
+                                          style: const TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
+  }
+}
+
+// Animated background painter
+class _WelcomeBackgroundPainter extends CustomPainter {
+  final double progress;
+  final Color primary;
+  final Color background;
+  final bool isDark;
+  final Offset? touchPoint;
+
+  const _WelcomeBackgroundPainter({
+    required this.progress,
+    required this.primary,
+    required this.background,
+    required this.isDark,
+    required this.touchPoint,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final time = progress * math.pi * 2;
+
+    // Soft background gradient
+    final backgroundPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          background,
+          Color.lerp(background, primary, isDark ? 0.13 : 0.055)!,
+          background,
+        ],
+        stops: const [0, 0.55, 1],
+      ).createShader(rect);
+
+    canvas.drawRect(rect, backgroundPaint);
+
+    // Slowly floating glowing orbs
+    _drawGlow(
+      canvas,
+      Offset(
+        size.width * (0.12 + 0.07 * math.sin(time)),
+        size.height * (0.18 + 0.08 * math.cos(time)),
+      ),
+      size.width * 0.48,
+      primary,
+      isDark ? 0.20 : 0.12,
+    );
+
+    _drawGlow(
+      canvas,
+      Offset(
+        size.width * (0.88 + 0.06 * math.cos(time + 1.5)),
+        size.height * (0.76 + 0.07 * math.sin(time + 1.5)),
+      ),
+      size.width * 0.55,
+      primary,
+      isDark ? 0.17 : 0.10,
+    );
+
+    // Moving flowing light waves
+    for (int wave = 0; wave < 3; wave++) {
+      final path = Path();
+      final baseY = size.height * (0.28 + wave * 0.22);
+      final movement = time + wave * 1.5;
+
+      path.moveTo(0, baseY);
+
+      path.cubicTo(
+        size.width * 0.3,
+        baseY + 35 * math.sin(movement),
+        size.width * 0.65,
+        baseY - 45 * math.cos(movement),
+        size.width,
+        baseY + 20 * math.sin(movement + 1),
+      );
+
+      final wavePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = primary.withValues(alpha: isDark ? 0.10 : 0.07);
+
+      canvas.drawPath(path, wavePaint);
+    }
+
+    // Floating light particles
+    for (int i = 0; i < 26; i++) {
+      final seed = i * 2.399;
+      final x = (0.5 + 0.43 * math.sin(seed + time * 0.55)) * size.width;
+      final y = (0.5 + 0.43 * math.cos(seed * 1.3 + time * 0.7)) * size.height;
+
+      final radius = 1.5 + (i % 4) * 0.65;
+      final opacity = 0.18 + 0.22 * (0.5 + 0.5 * math.sin(time + seed));
+
+      canvas.drawCircle(
+        Offset(x, y),
+        radius,
+        Paint()..color = primary.withValues(alpha: opacity),
+      );
+    }
+
+    // Interactive glow where the user touches
+    if (touchPoint != null) {
+      _drawGlow(canvas, touchPoint!, 170, primary, isDark ? 0.25 : 0.18);
+
+      canvas.drawCircle(
+        touchPoint!,
+        9,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = primary.withValues(alpha: 0.35),
+      );
+    }
+  }
+
+  void _drawGlow(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    Color color,
+    double opacity,
+  ) {
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          color.withValues(alpha: opacity),
+          color.withValues(alpha: opacity * 0.35),
+          color.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+
+    canvas.drawCircle(center, radius, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _WelcomeBackgroundPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.primary != primary ||
+        oldDelegate.background != background ||
+        oldDelegate.isDark != isDark ||
+        oldDelegate.touchPoint != touchPoint;
   }
 }

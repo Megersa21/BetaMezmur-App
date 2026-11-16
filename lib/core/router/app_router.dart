@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/settings/presentation/edit_profile_screen.dart';
 import '../../features/settings/presentation/about_screen.dart';
 import '../../features/settings/presentation/help_feedback_screen.dart';
 
@@ -31,26 +32,39 @@ GoRouter createAppRouter(
       final auth = ref.read(authDemoProvider);
       final currentPath = state.matchedLocation;
 
-      // Wait until saved registration information is loaded.
+      // Wait until saved authentication information is loaded.
       if (!auth.isInitialized) {
         if (currentPath == '/splash') return null;
         return '/splash';
       }
 
-      // First-time user.
+      // First-time users must register.
       if (!auth.isRegistered) {
-        if (currentPath != '/register') {
-          return '/register';
+        if (currentPath == '/register') {
+          return null;
         }
-        return null;
+        return '/register';
       }
 
-      // Decide where registered users should go.
-      if (currentPath == '/splash' || currentPath == '/register') {
-        if (!auth.hasSeenWelcome) {
-          return '/welcome';
+      // Every registered user starts at the Welcome page
+      // when the app launches from the splash screen.
+      if (currentPath == '/splash') {
+        return '/welcome';
+      }
+
+      // Signed-out users must return to Welcome.
+      if (!auth.isSignedIn) {
+        if (currentPath == '/welcome' || currentPath == '/register') {
+          return null;
         }
-        return '/home';
+
+        return '/welcome';
+      }
+
+      // Signed-in users can remain on Welcome until
+      // they press Continue.
+      if (currentPath == '/register' && auth.isRegistered && auth.isSignedIn) {
+        return '/welcome';
       }
 
       return null;
@@ -128,6 +142,7 @@ GoRouter createAppRouter(
         name: 'notes',
         builder: (context, state) => const NotesScreen(),
       ),
+
       GoRoute(
         path: '/profile',
         name: 'profile',
@@ -135,10 +150,17 @@ GoRouter createAppRouter(
       ),
 
       GoRoute(
+        path: '/edit-profile',
+        name: 'edit-profile',
+        builder: (context, state) => const EditProfileScreen(),
+      ),
+
+      GoRoute(
         path: '/settings',
         name: 'settings',
         builder: (context, state) => const SettingsScreen(),
       ),
+
       GoRoute(
         path: '/help',
         name: 'help',
@@ -150,6 +172,7 @@ GoRouter createAppRouter(
         name: 'about',
         builder: (context, state) => const AboutScreen(),
       ),
+
       GoRoute(
         path: '/downloads',
         name: 'downloads',
