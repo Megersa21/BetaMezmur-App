@@ -4,8 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
-import '../../../core/theme/app_colors.dart';
-import '../domain/mock_hymns_data.dart';
+import '../../mezmur/domain/mock_hymns_data.dart';
 
 class CategoryHymnsScreen extends ConsumerStatefulWidget {
   final String categoryId;
@@ -33,6 +32,8 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
+    final colors = Theme.of(context).colorScheme;
+
     final category = MockHymnsData.getCategory(widget.categoryId);
 
     final categoryName = category != null
@@ -56,17 +57,22 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.lightBackground,
-
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.lightText,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
-        elevation: 2,
-        scrolledUnderElevation: 2,
+        elevation: 0,
+        scrolledUnderElevation: 1,
         centerTitle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(24),
+          ),
+          side: BorderSide(
+            color: colors.outline.withValues(alpha: 0.35),
+            width: 0.5,
+          ),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
@@ -75,59 +81,43 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
         ),
         title: Text(
           categoryName,
-          style: const TextStyle(
-            color: AppColors.lightText,
+          style: TextStyle(
+            color: colors.onSurface,
             fontSize: 20,
             fontWeight: FontWeight.bold,
             letterSpacing: -0.2,
           ),
         ),
       ),
-
       body: SafeArea(
         child: Column(
           children: [
-            // Search Bar
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
               child: TextField(
                 controller: _searchController,
-
                 onChanged: (value) {
                   setState(() {
                     _searchQuery = value.trim();
                   });
                 },
-
-                // Fix: Make typed search text visible.
-                style: const TextStyle(
-                  color: AppColors.lightText,
-                  fontSize: 15,
-                ),
-
-                cursorColor: AppColors.primary,
-
+                style: TextStyle(color: colors.onSurface, fontSize: 15),
+                cursorColor: colors.primary,
                 decoration: InputDecoration(
                   hintText: isOromo
                       ? 'Maqaa Mezmuraa ykn jechoota barbaadi...'
                       : 'የመዝሙር ርዕስ ወይም ቃላት ይፈልጉ...',
-
-                  hintStyle: const TextStyle(
-                    color: AppColors.lightSecondaryText,
+                  hintStyle: TextStyle(
+                    color: colors.onSurfaceVariant,
                     fontSize: 14,
                   ),
-
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    color: AppColors.primary,
-                  ),
-
+                  prefixIcon: Icon(Icons.search_rounded, color: colors.primary),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
                             size: 20,
-                            color: AppColors.lightSecondaryText,
+                            color: colors.onSurfaceVariant,
                           ),
                           onPressed: () {
                             _searchController.clear();
@@ -141,8 +131,6 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                 ),
               ),
             ),
-
-            // Hymns Count / Status Indicator
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
               child: Row(
@@ -151,22 +139,19 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                     isOromo
                         ? '${filteredHymns.length} Faarfannaawwan argaman'
                         : '${filteredHymns.length} መዝሙራት ተገኝተዋል',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.lightSecondaryText,
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
-
             const SizedBox(height: 6),
-
-            // Hymn List or Empty State
             Expanded(
               child: filteredHymns.isEmpty
-                  ? _buildEmptyState(isOromo)
+                  ? _buildEmptyState(isOromo, colors)
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                       itemCount: filteredHymns.length,
@@ -182,7 +167,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                           context: context,
                           hymn: hymn,
                           title: title,
-                          isOromo: isOromo,
+                          colors: colors,
                         );
                       },
                     ),
@@ -193,8 +178,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     );
   }
 
-  // Empty Search Result
-  Widget _buildEmptyState(bool isOromo) {
+  Widget _buildEmptyState(bool isOromo, ColorScheme colors) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -204,39 +188,33 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
             Container(
               width: 80,
               height: 80,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryLight,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.search_off_rounded,
                 size: 40,
-                color: AppColors.primary,
+                color: colors.primary,
               ),
             ),
-
             const SizedBox(height: 18),
-
             Text(
               isOromo ? 'Mezmurri hin argamne' : 'ምንም መዝሙር አልተገኘም',
-              style: const TextStyle(
+              textAlign: TextAlign.center,
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: AppColors.lightText,
+                color: colors.onSurface,
               ),
             ),
-
             const SizedBox(height: 8),
-
             Text(
               isOromo
                   ? 'Jecha biraatiin barbaaduuf yaalaa'
                   : 'እባክዎ በሌላ ቃል ወይም ፊደል ይፈልጉ',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.lightSecondaryText,
-              ),
+              style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant),
             ),
           ],
         ),
@@ -244,64 +222,59 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     );
   }
 
-  // Hymn Card
   Widget _buildHymnCard({
     required BuildContext context,
     required HymnItem hymn,
     required String title,
-    required bool isOromo,
+    required ColorScheme colors,
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: colors.outline.withValues(alpha: 0.25),
+          width: 0.8,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: colors.shadow.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
         ],
       ),
-
       child: Material(
         color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-
+          borderRadius: BorderRadius.circular(18),
           onTap: () {
             context.push('/hymn/${hymn.id}');
           },
-
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-
             child: Row(
               children: [
-                // Hymn Number Indicator
                 Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryLight,
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
                     shape: BoxShape.circle,
                   ),
-
                   child: Center(
                     child: Text(
                       '${hymn.hymnNumber}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.primaryDark,
+                        color: colors.primary,
                       ),
                     ),
                   ),
                 ),
-
                 const SizedBox(width: 14),
-
-                // Hymn Title and Author
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,33 +283,29 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.lightText,
+                        style: TextStyle(
+                          color: colors.onSurface,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           height: 1.35,
                         ),
                       ),
-
                       const SizedBox(height: 4),
-
                       Text(
                         hymn.authorOrTradition,
-                        style: const TextStyle(
-                          color: AppColors.lightSecondaryText,
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
                           fontSize: 12,
                         ),
                       ),
                     ],
                   ),
                 ),
-
                 const SizedBox(width: 8),
-
-                const Icon(
+                Icon(
                   Icons.arrow_forward_ios_rounded,
                   size: 15,
-                  color: AppColors.primary,
+                  color: colors.primary,
                 ),
               ],
             ),

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../mezmur/domain/mock_hymns_data.dart';
 
@@ -16,22 +15,46 @@ class CategoriesScreen extends ConsumerWidget {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
-      backgroundColor: AppColors.lightBackground,
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.lightText,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
-        elevation: 2,
-        scrolledUnderElevation: 2,
+        elevation: 0,
+        scrolledUnderElevation: 1,
         centerTitle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(24),
+          ),
+          side: BorderSide(
+            color: colors.outline.withValues(alpha: 0.35),
+            width: 0.5,
+          ),
+        ),
+        leading: IconButton(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/home');
+            }
+          },
+          icon: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: colors.onSurface,
+            size: 20,
+          ),
+          tooltip: isOromo ? 'Deebi’i' : 'ተመለስ',
         ),
         title: Text(
           isOromo ? 'Ramaddiiwwan' : 'ምድቦች',
-          style: const TextStyle(
-            color: AppColors.lightText,
+          style: TextStyle(
+            color: colors.onSurface,
             fontSize: 20,
             fontWeight: FontWeight.bold,
             letterSpacing: -0.2,
@@ -47,28 +70,35 @@ class CategoriesScreen extends ConsumerWidget {
           separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             final category = MockHymnsData.categories[index];
+
             final name = isOromo ? category.oromoName : category.amharicName;
+
             final desc = isOromo
                 ? category.oromoDescription
                 : category.amharicDescription;
+
             final hymnsInCategory = MockHymnsData.getHymnsForCategory(
               category.id,
             );
 
             return Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(20),
               child: InkWell(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(20),
                 onTap: () => context.push('/categories/${category.id}'),
                 child: Container(
-                  constraints: const BoxConstraints(minHeight: 88),
-                  padding: const EdgeInsets.all(10),
+                  constraints: const BoxConstraints(minHeight: 94),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: colors.outline.withValues(alpha: 0.25),
+                      width: 0.8,
+                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.03),
+                        color: colors.shadow.withValues(alpha: 0.04),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
@@ -77,11 +107,11 @@ class CategoriesScreen extends ConsumerWidget {
                   child: Row(
                     children: [
                       Container(
-                        width: 64,
-                        height: 64,
+                        width: 66,
+                        height: 66,
                         decoration: BoxDecoration(
-                          color: category.accentColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
+                          color: category.accentColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(17),
                         ),
                         child: Icon(
                           category.icon,
@@ -89,7 +119,7 @@ class CategoriesScreen extends ConsumerWidget {
                           size: 32,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 13),
                       Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -99,41 +129,38 @@ class CategoriesScreen extends ConsumerWidget {
                               name,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.lightText,
+                                color: colors.onSurface,
                               ),
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: 4),
                             Text(
                               desc,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: AppColors.lightSecondaryText,
+                                color: colors.onSurfaceVariant,
+                                height: 1.35,
                               ),
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: 5),
                             Text(
                               isOromo
                                   ? '${hymnsInCategory.length} Faarfannaa'
                                   : '${hymnsInCategory.length} መዝሙራት',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                                color: colors.primary,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: AppColors.primary,
-                        size: 26,
-                      ),
+                      const SizedBox(width: 8),
                     ],
                   ),
                 ),

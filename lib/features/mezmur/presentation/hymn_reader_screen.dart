@@ -95,6 +95,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     required List<HymnItem> hymns,
     required int currentIndex,
     required bool isOromo,
+    required ColorScheme colors,
   }) {
     final hasPrevious = currentIndex > 0;
     final hasNext = currentIndex < hymns.length - 1;
@@ -120,10 +121,11 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                 ),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primaryDark,
-                disabledForegroundColor: AppColors.lightSecondaryText
-                    .withValues(alpha: 0.4),
-                side: const BorderSide(color: AppColors.primary),
+                foregroundColor: colors.primary,
+                disabledForegroundColor: colors.onSurfaceVariant.withValues(
+                  alpha: 0.4,
+                ),
+                side: BorderSide(color: colors.primary),
                 minimumSize: const Size(0, 38),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -150,11 +152,12 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
               ),
               iconAlignment: IconAlignment.end,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: AppColors.lightBorder,
-                disabledForegroundColor: AppColors.lightSecondaryText
-                    .withValues(alpha: 0.5),
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
+                disabledBackgroundColor: colors.surfaceContainerHighest,
+                disabledForegroundColor: colors.onSurfaceVariant.withValues(
+                  alpha: 0.5,
+                ),
                 elevation: 0,
                 minimumSize: const Size(0, 38),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -182,13 +185,13 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
           isOromo ? 'Waraabbiin faarfannaa garagalfameera' : 'የመዝሙሩ ግጥም ተገልብጧል',
         ),
         duration: const Duration(seconds: 2),
-        backgroundColor: AppColors.primaryDark,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  // SHARE HYMN AS IMAGE ONLY
+  // SHARE HYMN AS IMAGE
 
   Future<void> _shareHymnAsImage({
     required HymnItem hymn,
@@ -242,7 +245,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                 : 'ምስሉን ማጋራት አልተቻለም። እንደገና ይሞክሩ።',
           ),
           duration: const Duration(seconds: 3),
-          backgroundColor: Colors.red,
+          backgroundColor: Theme.of(context).colorScheme.error,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -280,7 +283,11 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
 
   // DOWNLOAD DROPDOWN
 
-  Widget _downloadAction({required HymnItem hymn, required bool isOromo}) {
+  Widget _downloadAction({
+    required HymnItem hymn,
+    required bool isOromo,
+    required ColorScheme colors,
+  }) {
     return PopupMenuButton<HymnExportFormat>(
       enabled: !_isExporting,
       tooltip: isOromo ? 'Kuusi' : 'አስቀምጥ',
@@ -289,11 +296,11 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
             ? Icons.hourglass_top_rounded
             : Icons.file_download_outlined,
         size: 19,
-        color: AppColors.primary,
+        color: colors.primary,
       ),
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
-      color: Colors.white,
+      color: colors.surfaceContainer,
       elevation: 8,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       position: PopupMenuPosition.over,
@@ -301,62 +308,50 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
         _exportHymn(hymn: hymn, format: format, isOromo: isOromo);
       },
       itemBuilder: (context) => [
-        const PopupMenuItem(
-          value: HymnExportFormat.png,
-          child: Row(
-            children: [
-              Icon(Icons.image_outlined, color: AppColors.primary, size: 20),
-              SizedBox(width: 12),
-              Text(
-                'PNG',
-                style: TextStyle(
-                  color: AppColors.lightText,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
+        _exportMenuItem(
+          format: HymnExportFormat.png,
+          label: 'PNG',
+          icon: Icons.image_outlined,
+          colors: colors,
         ),
-        const PopupMenuItem(
-          value: HymnExportFormat.jpg,
-          child: Row(
-            children: [
-              Icon(Icons.photo_outlined, color: AppColors.primary, size: 20),
-              SizedBox(width: 12),
-              Text(
-                'JPG',
-                style: TextStyle(
-                  color: AppColors.lightText,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
+        _exportMenuItem(
+          format: HymnExportFormat.jpg,
+          label: 'JPG',
+          icon: Icons.photo_outlined,
+          colors: colors,
         ),
-        const PopupMenuItem(
-          value: HymnExportFormat.pdf,
-          child: Row(
-            children: [
-              Icon(
-                Icons.picture_as_pdf_outlined,
-                color: AppColors.primary,
-                size: 20,
-              ),
-              SizedBox(width: 12),
-              Text(
-                'PDF',
-                style: TextStyle(
-                  color: AppColors.lightText,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
+        _exportMenuItem(
+          format: HymnExportFormat.pdf,
+          label: 'PDF',
+          icon: Icons.picture_as_pdf_outlined,
+          colors: colors,
         ),
       ],
+    );
+  }
+
+  PopupMenuItem<HymnExportFormat> _exportMenuItem({
+    required HymnExportFormat format,
+    required String label,
+    required IconData icon,
+    required ColorScheme colors,
+  }) {
+    return PopupMenuItem(
+      value: format,
+      child: Row(
+        children: [
+          Icon(icon, color: colors.primary, size: 20),
+          const SizedBox(width: 12),
+          Text(
+            label,
+            style: TextStyle(
+              color: colors.onSurface,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -380,11 +375,15 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
 
       final ui.Image capturedImage = await renderObject.toImage(pixelRatio: 3);
 
-      final byteData = await capturedImage.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
+      ByteData? byteData;
 
-      capturedImage.dispose();
+      try {
+        byteData = await capturedImage.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+      } finally {
+        capturedImage.dispose();
+      }
 
       if (byteData == null) {
         throw Exception('Could not create the hymn image.');
@@ -455,6 +454,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
 
       if (!mounted) return;
 
+      final colors = Theme.of(context).colorScheme;
       final formatName = format.name.toUpperCase();
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -465,7 +465,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                 : 'መዝሙሩ በ$formatName ተቀምጧል',
           ),
           duration: const Duration(seconds: 3),
-          backgroundColor: AppColors.primaryDark,
+          backgroundColor: colors.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -480,7 +480,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                 : 'ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።',
           ),
           duration: const Duration(seconds: 3),
-          backgroundColor: Colors.red.shade700,
+          backgroundColor: Theme.of(context).colorScheme.error,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -498,22 +498,20 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
+    final colors = Theme.of(context).colorScheme;
+
     final favoriteSet = ref.watch(favoriteHymnsProvider);
     final hymn = MockHymnsData.getHymn(_activeHymnId);
 
     if (hymn == null) {
       return Scaffold(
-        backgroundColor: AppColors.lightBackground,
+        backgroundColor: colors.surface,
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          foregroundColor: AppColors.lightText,
+          backgroundColor: colors.surface,
+          foregroundColor: colors.onSurface,
           surfaceTintColor: Colors.transparent,
-          elevation: 2,
-          scrolledUnderElevation: 2,
+          elevation: 0,
           centerTitle: true,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-          ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
             onPressed: () => context.pop(),
@@ -522,10 +520,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
         body: Center(
           child: Text(
             isOromo ? 'Mezmurri hin argamne' : 'መዝሙሩ አልተገኘም',
-            style: const TextStyle(
-              fontSize: 16,
-              color: AppColors.lightSecondaryText,
-            ),
+            style: TextStyle(fontSize: 16, color: colors.onSurfaceVariant),
           ),
         ),
       );
@@ -541,7 +536,6 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
         ? (isOromo ? category.oromoName : category.amharicName)
         : '';
 
-    // Choose the correct list according to the reader's entry point.
     final allCategoryHymns = MockHymnsData.getHymnsForCategory(hymn.categoryId);
 
     final readerHymns = widget.openedFromFavorites
@@ -565,18 +559,24 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
         : (category?.accentColor ?? AppColors.primary);
 
     return Scaffold(
-      backgroundColor: AppColors.lightBackground,
+      backgroundColor: colors.surface,
 
       // APP BAR
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.lightText,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
-        elevation: 2,
-        scrolledUnderElevation: 2,
+        elevation: 0,
+        scrolledUnderElevation: 1,
         centerTitle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(24),
+          ),
+          side: BorderSide(
+            color: colors.outline.withValues(alpha: 0.35),
+            width: 0.5,
+          ),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
@@ -585,8 +585,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
         ),
         title: Text(
           readerTitle,
-          style: const TextStyle(
-            color: AppColors.lightText,
+          style: TextStyle(
+            color: colors.onSurface,
             fontSize: 20,
             fontWeight: FontWeight.bold,
             letterSpacing: -0.2,
@@ -596,7 +596,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
 
       // LEFT-SIDE HYMN LIST DRAWER
       drawer: Drawer(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.surface,
         child: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -606,10 +606,10 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                   horizontal: 20,
                   vertical: 18,
                 ),
-                decoration: const BoxDecoration(
-                  color: AppColors.lightBackground,
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLow,
                   border: Border(
-                    bottom: BorderSide(color: AppColors.lightBorder, width: 1),
+                    bottom: BorderSide(color: colors.outline, width: 0.6),
                   ),
                 ),
                 child: Row(
@@ -618,10 +618,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: widget.openedFromFavorites
-                            ? Colors.red.withValues(alpha: 0.12)
-                            : (category?.accentColor.withValues(alpha: 0.15) ??
-                                  AppColors.primaryLight),
+                        color: drawerAccentColor.withValues(alpha: 0.14),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -637,19 +634,19 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                         children: [
                           Text(
                             readerTitle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.lightText,
+                              color: colors.onSurface,
                             ),
                           ),
                           Text(
                             isOromo
                                 ? '${readerHymns.length} Faarfannaawwan'
                                 : '${readerHymns.length} መዝሙራት',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.lightSecondaryText,
+                              color: colors.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -657,24 +654,23 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded, size: 22),
+                      color: colors.onSurfaceVariant,
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
                 ),
               ),
-
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
                 child: Text(
                   isOromo ? 'Faarfannaa filadhuu dubbisi:' : 'መዝሙር ይምረጡና ያንብቡ፡',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.lightSecondaryText,
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
               ),
-
               Expanded(
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(
@@ -691,11 +687,11 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                     return Container(
                       decoration: BoxDecoration(
                         color: isCurrent
-                            ? AppColors.primaryLight
+                            ? colors.primaryContainer
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(14),
                         border: isCurrent
-                            ? Border.all(color: AppColors.primary, width: 1.5)
+                            ? Border.all(color: colors.primary, width: 1.2)
                             : null,
                       ),
                       child: ListTile(
@@ -708,8 +704,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                           height: 32,
                           decoration: BoxDecoration(
                             color: isCurrent
-                                ? AppColors.primary
-                                : AppColors.lightBackground,
+                                ? colors.primary
+                                : colors.surfaceContainerHighest,
                             shape: BoxShape.circle,
                           ),
                           child: Center(
@@ -719,8 +715,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
                                 color: isCurrent
-                                    ? Colors.white
-                                    : AppColors.lightText,
+                                    ? colors.onPrimary
+                                    : colors.onSurface,
                               ),
                             ),
                           ),
@@ -735,14 +731,14 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                 ? FontWeight.bold
                                 : FontWeight.w500,
                             color: isCurrent
-                                ? AppColors.primaryDark
-                                : AppColors.lightText,
+                                ? colors.primary
+                                : colors.onSurface,
                           ),
                         ),
                         trailing: isCurrent
-                            ? const Icon(
+                            ? Icon(
                                 Icons.check_circle_rounded,
-                                color: AppColors.primary,
+                                color: colors.primary,
                                 size: 18,
                               )
                             : null,
@@ -776,18 +772,19 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: colors.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.lightBorder),
+                border: Border.all(
+                  color: colors.outline.withValues(alpha: 0.4),
+                ),
               ),
               child: Row(
                 children: [
-                  // HYMN LIST ICON - LEFT SIDE
                   Builder(
                     builder: (ctx) => IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.format_list_bulleted_rounded,
-                        color: AppColors.primary,
+                        color: colors.primary,
                         size: 22,
                       ),
                       tooltip: widget.openedFromFavorites
@@ -806,17 +803,13 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                       ),
                     ),
                   ),
-
                   const Spacer(),
-
-                  // FONT SIZE ICON AND CONTROLS
-                  const Icon(
+                  Icon(
                     Icons.format_size_rounded,
                     size: 20,
-                    color: AppColors.primary,
+                    color: colors.primary,
                   ),
                   const SizedBox(width: 8),
-
                   InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: _fontSize > _minFontSize ? _decreaseFontSize : null,
@@ -827,8 +820,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: _fontSize > _minFontSize
-                            ? AppColors.primaryLight
-                            : AppColors.lightBackground,
+                            ? colors.primaryContainer
+                            : colors.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -837,28 +830,22 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
                           color: _fontSize > _minFontSize
-                              ? AppColors.primaryDark
-                              : AppColors.lightSecondaryText.withValues(
-                                  alpha: 0.5,
-                                ),
+                              ? colors.primary
+                              : colors.onSurfaceVariant.withValues(alpha: 0.5),
                         ),
                       ),
                     ),
                   ),
-
                   const SizedBox(width: 8),
-
                   Text(
                     '${_fontSize.toInt()}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.lightText,
+                      color: colors.onSurface,
                     ),
                   ),
-
                   const SizedBox(width: 8),
-
                   InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: _fontSize < _maxFontSize ? _increaseFontSize : null,
@@ -869,8 +856,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: _fontSize < _maxFontSize
-                            ? AppColors.primaryLight
-                            : AppColors.lightBackground,
+                            ? colors.primaryContainer
+                            : colors.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -879,10 +866,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
                           color: _fontSize < _maxFontSize
-                              ? AppColors.primaryDark
-                              : AppColors.lightSecondaryText.withValues(
-                                  alpha: 0.5,
-                                ),
+                              ? colors.primary
+                              : colors.onSurfaceVariant.withValues(alpha: 0.5),
                         ),
                       ),
                     ),
@@ -904,11 +889,14 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                     vertical: 18,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colors.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: colors.outline.withValues(alpha: 0.25),
+                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.03),
+                        color: colors.shadow.withValues(alpha: 0.04),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -925,18 +913,19 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                               isOromo
                                   ? 'Faarfannaa ${hymn.hymnNumber}'
                                   : 'መዝሙር ${hymn.hymnNumber}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primaryDark,
+                                color: colors.primary,
                               ),
                             ),
                           ),
                           _cardAction(
+                            context: context,
                             icon: isFavorite
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
-                            color: isFavorite ? Colors.red : AppColors.primary,
+                            color: isFavorite ? Colors.red : colors.primary,
                             tooltip: isFavorite
                                 ? (isOromo
                                       ? 'Favorites irraa haqi'
@@ -947,12 +936,14 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                             onPressed: () => _toggleFavorite(hymn),
                           ),
                           _cardAction(
+                            context: context,
                             icon: Icons.copy_rounded,
                             tooltip: isOromo ? 'Garagalchi' : 'ገልብጥ',
                             onPressed: () =>
                                 _copyLyrics(title, lyrics, isOromo),
                           ),
                           _cardAction(
+                            context: context,
                             icon: Icons.share_outlined,
                             tooltip: isOromo ? 'Qoodi' : 'አጋራ',
                             onPressed: _isExporting
@@ -962,10 +953,13 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                     isOromo: isOromo,
                                   ),
                           ),
-                          _downloadAction(hymn: hymn, isOromo: isOromo),
+                          _downloadAction(
+                            hymn: hymn,
+                            isOromo: isOromo,
+                            colors: colors,
+                          ),
                         ],
                       ),
-
                       const SizedBox(height: 18),
 
                       // CAPTURED HYMN CONTENT
@@ -973,7 +967,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                         key: _hymnCardKey,
                         child: Container(
                           width: double.infinity,
-                          color: Colors.white,
+                          color: colors.surfaceContainerLow,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 8,
@@ -987,21 +981,20 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryLight,
+                                  color: colors.primaryContainer,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
                                   isOromo
                                       ? 'Faarfannaa ${hymn.hymnNumber}'
                                       : 'መዝሙር ${hymn.hymnNumber}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.primaryDark,
+                                    color: colors.primary,
                                   ),
                                 ),
                               ),
-
                               const SizedBox(height: 14),
 
                               // HYMN HEADING
@@ -1013,20 +1006,18 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                       .clamp(15.0, 35.0)
                                       .toDouble(),
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.lightText,
+                                  color: colors.onSurface,
                                   height: 1.4,
                                 ),
                               ),
-
                               const SizedBox(height: 8),
-
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Container(
                                     width: 30,
                                     height: 1.5,
-                                    color: AppColors.primaryLight,
+                                    color: colors.primaryContainer,
                                   ),
                                   const Padding(
                                     padding: EdgeInsets.symmetric(
@@ -1041,11 +1032,10 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                   Container(
                                     width: 30,
                                     height: 1.5,
-                                    color: AppColors.primaryLight,
+                                    color: colors.primaryContainer,
                                   ),
                                 ],
                               ),
-
                               const SizedBox(height: 24),
 
                               // HYMN LYRICS
@@ -1055,20 +1045,18 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                 style: TextStyle(
                                   fontSize: _fontSize,
                                   fontWeight: FontWeight.w400,
-                                  color: AppColors.lightText,
+                                  color: colors.onSurface,
                                   height: 1.85,
                                   letterSpacing: 0.2,
                                 ),
                               ),
-
                               const SizedBox(height: 36),
-
                               Text(
                                 'BetaMezmur • ${hymn.authorOrTradition}',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.lightSecondaryText,
+                                  color: colors.onSurfaceVariant,
                                   fontStyle: FontStyle.italic,
                                 ),
                               ),
@@ -1083,6 +1071,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                           hymns: readerHymns,
                           currentIndex: currentIndex,
                           isOromo: isOromo,
+                          colors: colors,
                         ),
                     ],
                   ),
@@ -1098,13 +1087,16 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
   // REUSABLE ACTION BUTTON
 
   Widget _cardAction({
+    required BuildContext context,
     required IconData icon,
     required String tooltip,
     required VoidCallback? onPressed,
-    Color color = AppColors.lightSecondaryText,
+    Color? color,
   }) {
+    final iconColor = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
+
     return IconButton(
-      icon: Icon(icon, size: 19, color: color),
+      icon: Icon(icon, size: 19, color: iconColor),
       tooltip: tooltip,
       onPressed: onPressed,
       visualDensity: VisualDensity.compact,

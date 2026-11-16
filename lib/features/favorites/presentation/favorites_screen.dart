@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../mezmur/domain/mock_hymns_data.dart';
 import '../data/favorites_provider.dart';
@@ -17,6 +16,7 @@ class FavoritesScreen extends ConsumerWidget {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
+    final colors = Theme.of(context).colorScheme;
     final favoriteIds = ref.watch(favoriteHymnsProvider);
 
     final favoriteHymns = MockHymnsData.hymns
@@ -24,22 +24,27 @@ class FavoritesScreen extends ConsumerWidget {
         .toList();
 
     return Scaffold(
-      backgroundColor: AppColors.lightBackground,
-
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.lightText,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
-        elevation: 2,
-        scrolledUnderElevation: 2,
+        elevation: 0,
+        scrolledUnderElevation: 1,
         centerTitle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(24),
+          ),
+          side: BorderSide(
+            color: colors.outline.withValues(alpha: 0.35),
+            width: 0.5,
+          ),
         ),
         title: Text(
           isOromo ? 'Faarfannaawwan Jaallataman' : 'የተወደዱ መዝሙሮች',
-          style: const TextStyle(
-            color: AppColors.lightText,
+          style: TextStyle(
+            color: colors.onSurface,
             fontSize: 20,
             fontWeight: FontWeight.bold,
             letterSpacing: -0.2,
@@ -47,14 +52,13 @@ class FavoritesScreen extends ConsumerWidget {
         ),
       ),
       body: favoriteHymns.isEmpty
-          ? _buildEmptyState(isOromo)
+          ? _buildEmptyState(isOromo, colors)
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               itemCount: favoriteHymns.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final hymn = favoriteHymns[index];
-
                 final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
 
                 return _buildHymnCard(
@@ -66,12 +70,11 @@ class FavoritesScreen extends ConsumerWidget {
                 );
               },
             ),
-
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 2),
     );
   }
 
-  Widget _buildEmptyState(bool isOromo) {
+  Widget _buildEmptyState(bool isOromo, ColorScheme colors) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -81,40 +84,36 @@ class FavoritesScreen extends ConsumerWidget {
             Container(
               width: 90,
               height: 90,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryLight,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.favorite_border_rounded,
                 size: 44,
-                color: AppColors.primaryDark,
+                color: colors.primary,
               ),
             ),
-
             const SizedBox(height: 20),
-
             Text(
               isOromo ? 'Faarfannaan jaallatte hin jiru' : 'ምንም የተወደደ መዝሙር የለም',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.lightText,
+              style: TextStyle(
+                color: colors.onSurface,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 8),
-
             Text(
               isOromo
                   ? 'Faarfannaa jaallatte gara asitti dabali.'
                   : 'የወደድካቸውን መዝሙሮች እዚህ ማከል ትችላለህ።',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
-                color: AppColors.lightSecondaryText,
+                color: colors.onSurfaceVariant,
               ),
             ),
           ],
@@ -130,53 +129,55 @@ class FavoritesScreen extends ConsumerWidget {
     required String title,
     required bool isOromo,
   }) {
+    final colors = Theme.of(context).colorScheme;
+
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: colors.outline.withValues(alpha: 0.25),
+          width: 0.8,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: colors.shadow.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
         ],
       ),
-
       child: Material(
         color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           onTap: () {
             context.push('/hymn/${hymn.id}', extra: true);
           },
-
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryLight,
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
                     shape: BoxShape.circle,
                   ),
                   child: Center(
                     child: Text(
                       '${hymn.hymnNumber}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.primaryDark,
+                        color: colors.primary,
                       ),
                     ),
                   ),
                 ),
-
                 const SizedBox(width: 14),
-
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -185,27 +186,24 @@ class FavoritesScreen extends ConsumerWidget {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.lightText,
+                        style: TextStyle(
+                          color: colors.onSurface,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           height: 1.35,
                         ),
                       ),
-
                       const SizedBox(height: 4),
-
                       Text(
                         hymn.authorOrTradition,
-                        style: const TextStyle(
-                          color: AppColors.lightSecondaryText,
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
                           fontSize: 12,
                         ),
                       ),
                     ],
                   ),
                 ),
-
                 IconButton(
                   tooltip: isOromo
                       ? 'Jaallataman keessaa haqi'
