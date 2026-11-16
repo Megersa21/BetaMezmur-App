@@ -23,11 +23,15 @@ class AppTheme {
         errorContainer: AppColors.errorContainer,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.lightBackground,
+        backgroundColor: Colors.white,
         foregroundColor: AppColors.lightText,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        scrolledUnderElevation: 2,
+        centerTitle: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
         titleTextStyle: TextStyle(
           color: AppColors.lightText,
           fontSize: 20,
@@ -35,6 +39,7 @@ class AppTheme {
           letterSpacing: -0.2,
         ),
         iconTheme: IconThemeData(color: AppColors.lightText),
+        actionsIconTheme: IconThemeData(color: AppColors.lightText),
       ),
       cardTheme: CardThemeData(
         color: AppColors.lightCardBackground,
@@ -162,8 +167,11 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.darkBackground,
         foregroundColor: AppColors.darkText,
-        elevation: 0,
-        centerTitle: false,
+        elevation: 2,
+        centerTitle: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
       ),
       cardTheme: CardThemeData(
         color: AppColors.darkSurface,

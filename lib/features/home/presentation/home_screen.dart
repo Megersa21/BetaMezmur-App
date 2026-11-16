@@ -39,7 +39,7 @@ class HomeScreen extends ConsumerWidget {
         foregroundColor: AppColors.lightText,
         surfaceTintColor: Colors.transparent,
         elevation: 2,
-        centerTitle: false,
+        centerTitle: true,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
         ),
