@@ -50,25 +50,36 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   }
 
   Future<bool> _deleteNote(Note note) async {
+    final language = ref.read(languageProvider);
+    final isOromo = language == AppLanguage.oromo;
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Note?'),
-        content: const Text('Are you sure you want to delete this note?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+      builder: (dialogContext) {
+        final colors = Theme.of(dialogContext).colorScheme;
+
+        return AlertDialog(
+          title: Text(isOromo ? 'Yaadannoo haquu?' : 'ማስታወሻውን ይሰረዝ?'),
+          content: Text(
+            isOromo
+                ? 'Yaadannoo kana haquu akka barbaaddu mirkaneessi.'
+                : 'ይህን ማስታወሻ ማጥፋት እንደሚፈልጉ ያረጋግጡ።',
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(
-              'Delete',
-              style: TextStyle(color: AppColors.error),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(isOromo ? 'Dhiisi' : 'ይቅር'),
             ),
-          ),
-        ],
-      ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(
+                isOromo ? 'Haqi' : 'ሰርዝ',
+                style: TextStyle(color: colors.error),
+              ),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirmed != true || !mounted) {
@@ -104,26 +115,27 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   Widget build(BuildContext context) {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
+    final colors = Theme.of(context).colorScheme;
     final notesStream = ref.watch(appDatabaseProvider).watchAllNotes();
 
     return Scaffold(
-      backgroundColor: AppColors.lightBackground,
+      backgroundColor: colors.surface,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.lightText,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
-        elevation: 2,
+        elevation: 1,
         centerTitle: true,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
         ),
         title: Text(
           isOromo ? 'Yaadannoo' : 'ማስታወሻዎች',
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 20,
-            color: AppColors.lightText,
+            color: colors.onSurface,
           ),
         ),
       ),
@@ -131,7 +143,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openEditor(),
         backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        foregroundColor: colors.onPrimary,
         child: const Icon(Icons.add_rounded),
       ),
       body: SafeArea(
@@ -139,10 +151,12 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           stream: notesStream,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Center(
+              return Center(
                 child: Text(
-                  'Unable to load notes.',
-                  style: TextStyle(color: AppColors.error),
+                  isOromo
+                      ? 'Yaadannoowwan fe\'uun hin danda\'amne.'
+                      : 'ማስታወሻዎችን መክፈት አልተቻለም።',
+                  style: TextStyle(color: colors.error),
                 ),
               );
             }
@@ -166,23 +180,23 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                       Container(
                         width: 90,
                         height: 90,
-                        decoration: const BoxDecoration(
-                          color: AppColors.primaryLight,
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.note_alt_outlined,
                           size: 45,
-                          color: AppColors.primary,
+                          color: colors.primary,
                         ),
                       ),
                       const SizedBox(height: 20),
                       Text(
                         isOromo ? 'Yaadannoo hin qabdu' : 'ምንም ማስታወሻ የለም',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.lightText,
+                          color: colors.onSurface,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -191,9 +205,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                             ? 'Yaadannoo haaraa dabaluuf + tuqi.'
                             : 'አዲስ ማስታወሻ ለመጨመር + ይጫኑ።',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppColors.lightSecondaryText,
+                          color: colors.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -210,7 +224,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                 final note = notes[index];
 
                 return Material(
-                  color: Colors.white,
+                  color: colors.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(16),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
@@ -222,13 +236,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                           Container(
                             width: 48,
                             height: 48,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primaryLight,
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.description_outlined,
-                              color: AppColors.primary,
+                              color: colors.primary,
                               size: 24,
                             ),
                           ),
@@ -241,40 +255,42 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                   note.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.lightText,
+                                    color: colors.onSurface,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   note.content.isEmpty
-                                      ? 'No content'
+                                      ? (isOromo
+                                            ? 'Qabiyyee hin qabu'
+                                            : 'ይዘት የለውም')
                                       : note.content.replaceAll('\n', ' '),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     height: 1.4,
-                                    color: AppColors.lightSecondaryText,
+                                    color: colors.onSurfaceVariant,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Updated ${_formatDate(note.updatedAt)}',
-                                  style: const TextStyle(
+                                  '${isOromo ? 'Guyyaa haaromfame' : 'የተዘመነበት ቀን'}: ${_formatDate(note.updatedAt)}',
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: AppColors.lightSecondaryText,
+                                    color: colors.onSurfaceVariant,
                                   ),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Icon(
+                          Icon(
                             Icons.chevron_right_rounded,
-                            color: AppColors.lightSecondaryText,
+                            color: colors.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -320,8 +336,10 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
   }
 
   Future<void> _downloadNoteAsPdf(Note note) async {
+    final language = ref.read(languageProvider);
+    final isOromo = language == AppLanguage.oromo;
+
     try {
-      // Load fonts that support Amharic and other Ethiopic characters.
       final regularFontData = await rootBundle.load(
         'lib/assets/fonts/NotoSansEthiopic-Regular.ttf',
       );
@@ -342,9 +360,6 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
           '${date.month.toString().padLeft(2, '0')}/'
           '${date.year}';
 
-      final language = ref.read(languageProvider);
-      final isOromo = language == AppLanguage.oromo;
-
       final fileName = note.title
           .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
           .trim();
@@ -361,8 +376,7 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
             ),
             pw.SizedBox(height: 12),
             pw.Text(
-              '${isOromo ? 'Guyyaa haaromfame' : 'የተዘመነበት ቀን'}: '
-              '$formattedDate',
+              '${isOromo ? 'Guyyaa haaromfame' : 'የተዘመነበት ቀን'}: $formattedDate',
               style: pw.TextStyle(
                 font: regularFont,
                 fontSize: 10,
@@ -384,29 +398,34 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
         ),
       );
 
-      // Generate the PDF only once.
       final pdfBytes = await pdfDocument.save();
 
       final pdfFileName = '${fileName.isEmpty ? 'note' : fileName}.pdf';
 
       if (kIsWeb) {
-        // Chrome: open the browser print dialog.
-        // The user can choose "Save as PDF".
         await Printing.layoutPdf(onLayout: (format) async => pdfBytes);
       } else {
-        // Android and other supported native platforms: share the PDF.
         await Printing.sharePdf(bytes: pdfBytes, filename: pdfFileName);
       }
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not create PDF: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isOromo
+                ? 'PDF qopheessuun hin danda\'amne: $error'
+                : 'PDF ማዘጋጀት አልተቻለም: $error',
+          ),
+        ),
+      );
     }
   }
 
   Future<void> _handleMenuAction(String action, Note selectedNote) async {
+    final language = ref.read(languageProvider);
+    final isOromo = language == AppLanguage.oromo;
+
     switch (action) {
       case 'edit':
         await widget.onEdit(selectedNote);
@@ -430,7 +449,11 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
         if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Note copied to clipboard.')),
+          SnackBar(
+            content: Text(
+              isOromo ? 'Yaadannoon garagalfameera.' : 'ማስታወሻው ተቀድቷል።',
+            ),
+          ),
         );
         break;
 
@@ -453,6 +476,7 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
   Widget build(BuildContext context) {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
+    final colors = Theme.of(context).colorScheme;
     final notesStream = ref.watch(appDatabaseProvider).watchAllNotes();
 
     return StreamBuilder<List<Note>>(
@@ -466,10 +490,9 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
         );
 
         return Scaffold(
-          backgroundColor: AppColors.lightBackground,
-
+          backgroundColor: colors.surface,
           drawer: Drawer(
-            backgroundColor: Colors.white,
+            backgroundColor: colors.surface,
             child: SafeArea(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -487,25 +510,32 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                         Expanded(
                           child: Text(
                             isOromo ? 'Yaadannoowwan kee' : 'ማስታወሻዎችህ',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.lightText,
+                              color: colors.onSurface,
                             ),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Close',
+                          tooltip: isOromo ? 'Cufi' : 'ዝጋ',
                           onPressed: () => Navigator.pop(context),
                           icon: const Icon(Icons.close),
                         ),
                       ],
                     ),
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: colors.outlineVariant),
                   Expanded(
                     child: notes.isEmpty
-                        ? const Center(child: Text('No notes available.'))
+                        ? Center(
+                            child: Text(
+                              isOromo
+                                  ? 'Yaadannoo hin jiru.'
+                                  : 'ምንም ማስታወሻ የለም።',
+                              style: TextStyle(color: colors.onSurfaceVariant),
+                            ),
+                          )
                         : ListView.separated(
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             itemCount: notes.length,
@@ -517,12 +547,12 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
 
                               return ListTile(
                                 selected: isSelected,
-                                selectedTileColor: AppColors.primaryLight,
+                                selectedTileColor: colors.primaryContainer,
                                 leading: Icon(
                                   isSelected
                                       ? Icons.description
                                       : Icons.description_outlined,
-                                  color: AppColors.primary,
+                                  color: colors.primary,
                                 ),
                                 title: Text(
                                   note.title,
@@ -532,13 +562,15 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                                     fontWeight: isSelected
                                         ? FontWeight.bold
                                         : FontWeight.normal,
-                                    color: AppColors.lightText,
+                                    color: isSelected
+                                        ? colors.onPrimaryContainer
+                                        : colors.onSurface,
                                   ),
                                 ),
                                 trailing: isSelected
-                                    ? const Icon(
+                                    ? Icon(
                                         Icons.check_circle,
-                                        color: AppColors.primary,
+                                        color: colors.primary,
                                         size: 19,
                                       )
                                     : null,
@@ -557,38 +589,30 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
               ),
             ),
           ),
-
           appBar: AppBar(
             automaticallyImplyLeading: false,
-            backgroundColor: Colors.white,
-            foregroundColor: AppColors.lightText,
+            backgroundColor: colors.surface,
+            foregroundColor: colors.onSurface,
             surfaceTintColor: Colors.transparent,
             elevation: 1,
             leading: IconButton(
               tooltip: isOromo ? 'Deebi’i' : 'ተመለስ',
-              icon: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: AppColors.lightText,
-              ),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
               onPressed: () => Navigator.of(context).pop(),
             ),
             title: Text(
-              isOromo ? 'Yaadannoo' : 'ማስታወሻዎች',
-              style: const TextStyle(
+              isOromo ? 'Yaadannoo' : 'ማስታወሻ',
+              style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
-                color: AppColors.lightText,
+                color: colors.onSurface,
               ),
             ),
             actions: [
               PopupMenuButton<String>(
                 tooltip: isOromo ? 'Filannoowwan' : 'ተጨማሪ አማራጮች',
-                icon: const Icon(
-                  Icons.more_vert,
-                  color: AppColors.lightText,
-                  size: 26,
-                ),
-                color: Colors.white,
+                icon: Icon(Icons.more_vert, color: colors.onSurface, size: 26),
+                color: colors.surfaceContainerLow,
                 surfaceTintColor: Colors.transparent,
                 elevation: 8,
                 onSelected: (value) {
@@ -606,7 +630,7 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                         const SizedBox(width: 12),
                         Text(
                           isOromo ? 'Gulaali' : 'አርትዕ',
-                          style: const TextStyle(color: AppColors.lightText),
+                          style: TextStyle(color: colors.onSurface),
                         ),
                       ],
                     ),
@@ -615,14 +639,11 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                     value: 'delete',
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.delete_outline,
-                          color: AppColors.error,
-                        ),
+                        Icon(Icons.delete_outline, color: colors.error),
                         const SizedBox(width: 12),
                         Text(
                           isOromo ? 'Haqi' : 'ሰርዝ',
-                          style: const TextStyle(color: AppColors.lightText),
+                          style: TextStyle(color: colors.onSurface),
                         ),
                       ],
                     ),
@@ -639,7 +660,7 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                         const SizedBox(width: 12),
                         Text(
                           isOromo ? 'Garagalchi' : 'ቅዳ',
-                          style: const TextStyle(color: AppColors.lightText),
+                          style: TextStyle(color: colors.onSurface),
                         ),
                       ],
                     ),
@@ -655,7 +676,7 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                         const SizedBox(width: 12),
                         Text(
                           isOromo ? 'Qoodi' : 'አጋራ',
-                          style: const TextStyle(color: AppColors.lightText),
+                          style: TextStyle(color: colors.onSurface),
                         ),
                       ],
                     ),
@@ -665,14 +686,14 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                     value: 'download_pdf',
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.picture_as_pdf_outlined,
-                          color: AppColors.error,
+                          color: colors.error,
                         ),
                         const SizedBox(width: 12),
                         Text(
                           isOromo ? 'PDF buusi' : 'PDF አውርድ',
-                          style: const TextStyle(color: AppColors.lightText),
+                          style: TextStyle(color: colors.onSurface),
                         ),
                       ],
                     ),
@@ -682,7 +703,6 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
               const SizedBox(width: 8),
             ],
           ),
-
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -706,11 +726,11 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                               Expanded(
                                 child: Text(
                                   selectedNote.title,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 25,
                                     fontWeight: FontWeight.bold,
                                     height: 1.4,
-                                    color: AppColors.lightText,
+                                    color: colors.onSurface,
                                   ),
                                 ),
                               ),
@@ -727,16 +747,18 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  const Divider(color: AppColors.primaryLight),
+                  Divider(color: colors.outlineVariant),
                   const SizedBox(height: 20),
                   SelectableText(
                     selectedNote.content.isEmpty
-                        ? 'This note has no content.'
+                        ? (isOromo
+                              ? 'Yaadannoon kun qabiyyee hin qabu.'
+                              : 'ይህ ማስታወሻ ይዘት የለውም።')
                         : selectedNote.content,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       height: 1.8,
-                      color: AppColors.lightText,
+                      color: colors.onSurface,
                     ),
                   ),
                 ],
@@ -753,7 +775,7 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
 // NOTE EDITOR SCREEN
 // --------------------------------------------------
 
-class NoteEditorScreen extends StatefulWidget {
+class NoteEditorScreen extends ConsumerStatefulWidget {
   final Note? note;
 
   final Future<int> Function(String title, String content, int? noteId) onSave;
@@ -761,10 +783,10 @@ class NoteEditorScreen extends StatefulWidget {
   const NoteEditorScreen({super.key, this.note, required this.onSave});
 
   @override
-  State<NoteEditorScreen> createState() => _NoteEditorScreenState();
+  ConsumerState<NoteEditorScreen> createState() => _NoteEditorScreenState();
 }
 
-class _NoteEditorScreenState extends State<NoteEditorScreen>
+class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     with WidgetsBindingObserver {
   late final TextEditingController _titleController;
   late final TextEditingController _contentController;
@@ -781,7 +803,26 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
   bool _allowPop = false;
   bool _isClosing = false;
 
-  String _saveStatus = 'Saved';
+  String _saveStatus = 'saved';
+
+  bool get _isEditing => widget.note != null;
+
+  String _statusText(bool isOromo) {
+    switch (_saveStatus) {
+      case 'not_saved':
+        return isOromo ? 'Hin olkaa’amne' : 'አልተቀመጠም';
+      case 'unsaved':
+        return isOromo ? 'Jijjiiramni hin olkaa’amne jira' : 'ያልተቀመጡ ለውጦች';
+      case 'add_title':
+        return isOromo ? 'Olkaa’uuf mata-duree galchi' : 'ለማስቀመጥ ርዕስ ያስገቡ';
+      case 'saving':
+        return isOromo ? 'Olkaa’amaa jira...' : 'በመቀመጥ ላይ...';
+      case 'failed':
+        return isOromo ? 'Olkaa’uun hin milkoofne' : 'ማስቀመጥ አልተሳካም';
+      default:
+        return isOromo ? 'Olkaa’ameera' : 'ተቀምጧል';
+    }
+  }
 
   @override
   void initState() {
@@ -798,7 +839,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     );
 
     if (widget.note == null) {
-      _saveStatus = 'Not saved';
+      _saveStatus = 'not_saved';
     }
   }
 
@@ -825,7 +866,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     _isDirty = true;
 
     setState(() {
-      _saveStatus = 'Unsaved changes';
+      _saveStatus = 'unsaved';
     });
 
     _autoSaveTimer?.cancel();
@@ -845,7 +886,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
       }
 
       setState(() {
-        _saveStatus = 'Add a title to save';
+        _saveStatus = 'add_title';
       });
 
       return false;
@@ -857,7 +898,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
 
     setState(() {
       _isSaving = true;
-      _saveStatus = 'Saving...';
+      _saveStatus = 'saving';
     });
 
     try {
@@ -875,13 +916,13 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
         _isDirty = false;
 
         setState(() {
-          _saveStatus = 'Saved';
+          _saveStatus = 'saved';
         });
       } else {
         _isDirty = true;
 
         setState(() {
-          _saveStatus = 'Unsaved changes';
+          _saveStatus = 'unsaved';
         });
       }
 
@@ -890,11 +931,20 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
       if (!mounted) return false;
 
       setState(() {
-        _saveStatus = 'Save failed';
+        _saveStatus = 'failed';
       });
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not save note: $error')));
+      final isOromo = ref.read(languageProvider) == AppLanguage.oromo;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isOromo
+                ? 'Yaadannoo olkaa’uun hin danda’amne: $error'
+                : 'ማስታወሻውን ማስቀመጥ አልተቻለም: $error',
+          ),
+        ),
+      );
 
       return false;
     } finally {
@@ -947,7 +997,14 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isEditing = widget.note != null;
+    final language = ref.watch(languageProvider);
+    final isOromo = language == AppLanguage.oromo;
+    final colors = Theme.of(context).colorScheme;
+
+    final titleHint = isOromo ? 'Mata-duree yaadannoo' : 'የማስታወሻ ርዕስ';
+    final contentHint = isOromo
+        ? 'Yaadannoo kee asitti barreessi...'
+        : 'ማስታወሻዎን እዚህ ይጻፉ...';
 
     return PopScope(
       canPop: _allowPop,
@@ -957,11 +1014,11 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.lightBackground,
+        backgroundColor: colors.surface,
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          foregroundColor: AppColors.lightText,
+          backgroundColor: colors.surface,
+          foregroundColor: colors.onSurface,
           surfaceTintColor: Colors.transparent,
           elevation: 1,
           leading: IconButton(
@@ -969,9 +1026,11 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
             onPressed: _closeEditor,
           ),
           title: Text(
-            isEditing ? 'Edit Note' : 'New Note',
-            style: const TextStyle(
-              color: AppColors.lightText,
+            _isEditing
+                ? (isOromo ? 'Yaadannoo gulaali' : 'ማስታወሻ አርትዕ')
+                : (isOromo ? 'Yaadannoo haaraa' : 'አዲስ ማስታወሻ'),
+            style: TextStyle(
+              color: colors.onSurface,
               fontWeight: FontWeight.bold,
               fontSize: 18,
             ),
@@ -981,11 +1040,11 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
               child: Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: Text(
-                  _saveStatus,
+                  _statusText(isOromo),
                   style: TextStyle(
-                    color: _saveStatus == 'Save failed'
-                        ? AppColors.error
-                        : AppColors.lightSecondaryText,
+                    color: _saveStatus == 'failed'
+                        ? colors.error
+                        : colors.onSurfaceVariant,
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                   ),
@@ -994,9 +1053,9 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
             ),
             TextButton(
               onPressed: _isSaving ? null : _closeEditor,
-              child: const Text(
-                'Save',
-                style: TextStyle(
+              child: Text(
+                isOromo ? 'Olkaa’i' : 'አስቀምጥ',
+                style: const TextStyle(
                   color: AppColors.primary,
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
@@ -1016,27 +1075,33 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
                   controller: _titleController,
                   onChanged: (_) => _onTextChanged(),
                   maxLength: 120,
-                  style: const TextStyle(
-                    color: AppColors.lightText,
+                  style: TextStyle(
+                    color: colors.onSurface,
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                   ),
-                  cursorColor: AppColors.primary,
+                  cursorColor: colors.primary,
                   decoration: InputDecoration(
-                    hintText: 'Note title',
-                    hintStyle: const TextStyle(
-                      color: AppColors.lightSecondaryText,
+                    hintText: titleHint,
+                    hintStyle: TextStyle(
+                      color: colors.onSurfaceVariant,
                       fontSize: 22,
                     ),
                     filled: true,
-                    fillColor: Colors.white,
-                    counterStyle: const TextStyle(
-                      color: AppColors.lightSecondaryText,
-                    ),
+                    fillColor: colors.surfaceContainerLow,
+                    counterStyle: TextStyle(color: colors.onSurfaceVariant),
                     contentPadding: const EdgeInsets.all(16),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: colors.outlineVariant),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: colors.primary, width: 1.5),
                     ),
                   ),
                 ),
@@ -1050,24 +1115,35 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
                     maxLines: null,
                     textAlignVertical: TextAlignVertical.top,
                     keyboardType: TextInputType.multiline,
-                    style: const TextStyle(
-                      color: AppColors.lightText,
+                    style: TextStyle(
+                      color: colors.onSurface,
                       fontSize: 16,
                       height: 1.6,
                     ),
-                    cursorColor: AppColors.primary,
+                    cursorColor: colors.primary,
                     decoration: InputDecoration(
-                      hintText: 'Write your note here...',
-                      hintStyle: const TextStyle(
-                        color: AppColors.lightSecondaryText,
+                      hintText: contentHint,
+                      hintStyle: TextStyle(
+                        color: colors.onSurfaceVariant,
                         fontSize: 16,
                       ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: colors.surfaceContainerLow,
                       contentPadding: const EdgeInsets.all(18),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: colors.outlineVariant),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: colors.primary,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
