@@ -106,7 +106,10 @@ GoRouter createAppRouter(
         builder: (context, state) {
           final hymnId = state.pathParameters['hymnId'] ?? 'mary-1';
 
-          return HymnReaderScreen(hymnId: hymnId);
+          return HymnReaderScreen(
+            hymnId: hymnId,
+            openedFromFavorites: state.extra == true,
+          );
         },
       ),
 
