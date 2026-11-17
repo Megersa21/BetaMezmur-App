@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { pool } from '../config/database.js';
 import { checkDuplicateLyrics } from './hymn-duplicate.service.js';
 import { generateLyricsHash } from '../utils/lyrics.util.js';
-
+import { recordContentSyncChange } from './content-sync-log.service.js';
 // ======================================================
 // TYPES AND INTERFACES
 // ======================================================
@@ -812,6 +812,12 @@ export async function approveTranslationRevision(
       ],
     );
 
+    await recordContentSyncChange(client, {
+      entityType: 'HYMN',
+      entityId: translation.hymn_id,
+      languageId: translation.language_id,
+      operation: 'UPSERT',
+    });
     await client.query('COMMIT');
     transactionStarted = false;
 
@@ -1144,6 +1150,12 @@ export async function deleteHymn(
       [input.hymnId, input.deletedBy, input.deletionReason.trim()],
     );
 
+    await recordContentSyncChange(client, {
+      entityType: 'HYMN',
+      entityId: input.hymnId,
+      operation: 'DELETE',
+    });
+
     await client.query('COMMIT');
     transactionStarted = false;
 
@@ -1240,6 +1252,11 @@ export async function restoreHymn(
       [input.hymnId],
     );
 
+    await recordContentSyncChange(client, {
+      entityType: 'HYMN',
+      entityId: input.hymnId,
+      operation: 'UPSERT',
+    });
     await client.query('COMMIT');
     transactionStarted = false;
 
