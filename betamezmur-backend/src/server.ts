@@ -18,6 +18,7 @@ import anonymousRoutes from './routes/anonymous.routes.js';
 import adminInvitationRoutes from './routes/admin-invitation.routes.js';
 import { pool } from './config/database.js';
 import userManagementRoutes from './routes/user-management.routes.js';
+import syncRoutes from './routes/sync.routes.js';
 
 dotenv.config();
 const app = express();
@@ -85,6 +86,8 @@ app.use('/api/hymns', hymnRoutes);
 
 // Category routes
 app.use('/api/categories', categoryRoutes);
+// Offline-first content synchronization
+app.use('/api/sync', syncRoutes);
 
 // Authentication and application error handler
 app.use(handleAuthError);
