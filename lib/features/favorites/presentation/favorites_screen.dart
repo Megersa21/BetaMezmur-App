@@ -8,11 +8,49 @@ import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../mezmur/domain/mock_hymns_data.dart';
 import '../data/favorites_provider.dart';
 
-class FavoritesScreen extends ConsumerWidget {
+class FavoritesScreen extends ConsumerStatefulWidget {
   const FavoritesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  bool _isSearching = false;
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      if (_isSearching) {
+        _isSearching = false;
+        _searchQuery = '';
+        _searchController.clear();
+      } else {
+        _isSearching = true;
+      }
+    });
+  }
+
+  bool _matchesSearch(HymnItem hymn, String query) {
+    final normalizedQuery = query.trim().toLowerCase();
+
+    if (normalizedQuery.isEmpty) return true;
+
+    return hymn.amharicTitle.toLowerCase().contains(normalizedQuery) ||
+        hymn.oromoTitle.toLowerCase().contains(normalizedQuery) ||
+        hymn.amharicLyrics.toLowerCase().contains(normalizedQuery) ||
+        hymn.oromoLyrics.toLowerCase().contains(normalizedQuery);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
@@ -21,6 +59,7 @@ class FavoritesScreen extends ConsumerWidget {
 
     final favoriteHymns = MockHymnsData.hymns
         .where((hymn) => favoriteIds.contains(hymn.id))
+        .where((hymn) => _matchesSearch(hymn, _searchQuery))
         .toList();
 
     return Scaffold(
@@ -50,31 +89,120 @@ class FavoritesScreen extends ConsumerWidget {
             letterSpacing: -0.2,
           ),
         ),
-      ),
-      body: favoriteHymns.isEmpty
-          ? _buildEmptyState(isOromo, colors)
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              itemCount: favoriteHymns.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final hymn = favoriteHymns[index];
-                final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
-
-                return _buildHymnCard(
-                  context: context,
-                  ref: ref,
-                  hymn: hymn,
-                  title: title,
-                  isOromo: isOromo,
-                );
-              },
+        actions: [
+          IconButton(
+            tooltip: _isSearching
+                ? (isOromo ? 'Cufi' : 'ዝጋ')
+                : (isOromo ? 'Barbaadi' : 'ፈልግ'),
+            onPressed: _toggleSearch,
+            icon: Icon(
+              _isSearching ? Icons.close_rounded : Icons.search_rounded,
             ),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (_isSearching)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  onChanged: (value) {
+                    setState(() {
+                      _searchQuery = value;
+                    });
+                  },
+                  decoration: InputDecoration(
+                    hintText: isOromo
+                        ? 'Faarfannaa barbaadi...'
+                        : 'መዝሙር ፈልግ...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            tooltip: isOromo ? 'Haqi' : 'አጽዳ',
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchQuery = '';
+                              });
+                            },
+                            icon: const Icon(Icons.clear_rounded),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: colors.surfaceContainerLow,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(
+                        color: colors.outline.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(
+                        color: colors.outline.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: colors.primary, width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+            Expanded(
+              child: favoriteHymns.isEmpty
+                  ? _buildEmptyState(
+                      isOromo,
+                      colors,
+                      hasSearchQuery: _searchQuery.trim().isNotEmpty,
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      itemCount: favoriteHymns.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final hymn = favoriteHymns[index];
+                        final title = isOromo
+                            ? hymn.oromoTitle
+                            : hymn.amharicTitle;
+
+                        return _buildHymnCard(
+                          context: context,
+                          ref: ref,
+                          hymn: hymn,
+                          title: title,
+                          isOromo: isOromo,
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 2),
     );
   }
 
-  Widget _buildEmptyState(bool isOromo, ColorScheme colors) {
+  Widget _buildEmptyState(
+    bool isOromo,
+    ColorScheme colors, {
+    required bool hasSearchQuery,
+  }) {
+    final title = hasSearchQuery
+        ? (isOromo ? 'Bu’aan hin argamne' : 'ምንም ውጤት አልተገኘም')
+        : (isOromo ? 'Faarfannaan jaallatte hin jiru' : 'ምንም የተወደደ መዝሙር የለም');
+
+    final description = hasSearchQuery
+        ? (isOromo ? 'Jechoota biraa yaali.' : 'ሌላ ቃል በመጠቀም ይፈልጉ።')
+        : (isOromo
+              ? 'Faarfannaa jaallatte gara asitti dabali.'
+              : 'የወደድካቸውን መዝሙሮች እዚህ ማከል ትችላለህ።');
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -89,14 +217,16 @@ class FavoritesScreen extends ConsumerWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.favorite_border_rounded,
+                hasSearchQuery
+                    ? Icons.search_off_rounded
+                    : Icons.favorite_border_rounded,
                 size: 44,
                 color: colors.primary,
               ),
             ),
             const SizedBox(height: 20),
             Text(
-              isOromo ? 'Faarfannaan jaallatte hin jiru' : 'ምንም የተወደደ መዝሙር የለም',
+              title,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: colors.onSurface,
@@ -106,9 +236,7 @@ class FavoritesScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              isOromo
-                  ? 'Faarfannaa jaallatte gara asitti dabali.'
-                  : 'የወደድካቸውን መዝሙሮች እዚህ ማከል ትችላለህ።',
+              description,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,

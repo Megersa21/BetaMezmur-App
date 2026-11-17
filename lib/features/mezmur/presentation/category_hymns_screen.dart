@@ -27,6 +27,21 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     super.dispose();
   }
 
+  List<HymnItem> _filterHymns(List<HymnItem> hymns, String query) {
+    final normalizedQuery = query.trim().toLowerCase();
+
+    if (normalizedQuery.isEmpty) {
+      return hymns;
+    }
+
+    return hymns.where((hymn) {
+      return hymn.amharicTitle.toLowerCase().contains(normalizedQuery) ||
+          hymn.oromoTitle.toLowerCase().contains(normalizedQuery) ||
+          hymn.amharicLyrics.toLowerCase().contains(normalizedQuery) ||
+          hymn.oromoLyrics.toLowerCase().contains(normalizedQuery);
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final language = ref.watch(languageProvider);
@@ -42,19 +57,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
 
     final allHymns = MockHymnsData.getHymnsForCategory(widget.categoryId);
 
-    final filteredHymns = allHymns.where((hymn) {
-      if (_searchQuery.isEmpty) return true;
-
-      final q = _searchQuery.toLowerCase();
-
-      final title = (isOromo ? hymn.oromoTitle : hymn.amharicTitle)
-          .toLowerCase();
-
-      final lyrics = (isOromo ? hymn.oromoLyrics : hymn.amharicLyrics)
-          .toLowerCase();
-
-      return title.contains(q) || lyrics.contains(q);
-    }).toList();
+    final filteredHymns = _filterHymns(allHymns, _searchQuery);
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -98,7 +101,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                 controller: _searchController,
                 onChanged: (value) {
                   setState(() {
-                    _searchQuery = value.trim();
+                    _searchQuery = value;
                   });
                 },
                 style: TextStyle(color: colors.onSurface, fontSize: 15),
@@ -114,6 +117,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                   prefixIcon: Icon(Icons.search_rounded, color: colors.primary),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
+                          tooltip: isOromo ? 'Haqi' : 'አጽዳ',
                           icon: Icon(
                             Icons.close_rounded,
                             size: 20,
@@ -128,6 +132,24 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                           },
                         )
                       : null,
+                  filled: true,
+                  fillColor: colors.surfaceContainerLow,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: colors.outline.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: colors.outline.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: colors.primary, width: 1.5),
+                  ),
                 ),
               ),
             ),
@@ -153,6 +175,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
               child: filteredHymns.isEmpty
                   ? _buildEmptyState(isOromo, colors)
                   : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                       itemCount: filteredHymns.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),

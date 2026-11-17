@@ -5,6 +5,7 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 import 'features/onboarding/data/auth_demo_provider.dart';
+import 'features/notes/data/local/app_database_provider.dart';
 
 void main() {
   runApp(const ProviderScope(child: BetaMezmurApp()));
@@ -32,6 +33,18 @@ class _BetaMezmurAppState extends ConsumerState<BetaMezmurApp> {
       next,
     ) {
       _routerRefresh.refresh();
+    });
+
+    // Initialize Notes database after the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      try {
+        ref.read(appDatabaseProvider);
+      } catch (error, stackTrace) {
+        debugPrint('Notes database initialization failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
     });
   }
 

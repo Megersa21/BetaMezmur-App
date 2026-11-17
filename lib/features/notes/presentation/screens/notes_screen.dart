@@ -24,6 +24,25 @@ class NotesScreen extends ConsumerStatefulWidget {
 }
 
 class _NotesScreenState extends ConsumerState<NotesScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  late final Stream<List<Note>> _notesStream;
+
+  bool _isSearching = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _notesStream = ref.read(appDatabaseProvider).watchAllNotes();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<int> _saveNoteToDatabase(
     String title,
     String content,
@@ -111,12 +130,19 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         '${local.year}';
   }
 
+  void _toggleSearch() {
+    setState(() {
+      _isSearching = !_isSearching;
+      _searchController.clear();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
     final colors = Theme.of(context).colorScheme;
-    final notesStream = ref.watch(appDatabaseProvider).watchAllNotes();
+    final notesStream = _notesStream;
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -138,6 +164,17 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             color: colors.onSurface,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: isOromo ? 'Barbaadi' : 'ፈልግ',
+            icon: Icon(
+              _isSearching ? Icons.close_rounded : Icons.search_rounded,
+              color: colors.onSurface,
+            ),
+            onPressed: _toggleSearch,
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 3),
       floatingActionButton: FloatingActionButton(
@@ -147,159 +184,249 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         child: const Icon(Icons.add_rounded),
       ),
       body: SafeArea(
-        child: StreamBuilder<List<Note>>(
-          stream: notesStream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Center(
-                child: Text(
-                  isOromo
-                      ? 'Yaadannoowwan fe\'uun hin danda\'amne.'
-                      : 'ማስታወሻዎችን መክፈት አልተቻለም።',
-                  style: TextStyle(color: colors.error),
-                ),
-              );
-            }
-
-            if (snapshot.connectionState == ConnectionState.waiting &&
-                !snapshot.hasData) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              );
-            }
-
-            final notes = snapshot.data ?? [];
-
-            if (notes.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 90,
-                        height: 90,
-                        decoration: BoxDecoration(
-                          color: colors.primaryContainer,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.note_alt_outlined,
-                          size: 45,
-                          color: colors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        isOromo ? 'Yaadannoo hin qabdu' : 'ምንም ማስታወሻ የለም',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        isOromo
-                            ? 'Yaadannoo haaraa dabaluuf + tuqi.'
-                            : 'አዲስ ማስታወሻ ለመጨመር + ይጫኑ።',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+        child: Column(
+          children: [
+            if (_isSearching)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  onChanged: (_) => setState(() {}),
+                  style: TextStyle(color: colors.onSurface),
+                  decoration: InputDecoration(
+                    hintText: isOromo
+                        ? 'Yaadannoo barbaadi...'
+                        : 'ማስታወሻ ፈልግ...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _searchController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: isOromo ? 'Haquu' : 'አጽዳ',
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {});
+                            },
+                          ),
+                    filled: true,
+                    fillColor: colors.surfaceContainerLow,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: colors.outlineVariant),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: colors.primary, width: 1.5),
+                    ),
                   ),
                 ),
-              );
-            }
+              ),
+            Expanded(
+              child: StreamBuilder<List<Note>>(
+                stream: notesStream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Text(
+                        isOromo
+                            ? 'Yaadannoowwan fe\'uun hin danda\'amne.'
+                            : 'ማስታወሻዎችን መክፈት አልተቻለም።',
+                        style: TextStyle(color: colors.error),
+                      ),
+                    );
+                  }
 
-            return ListView.separated(
-              padding: const EdgeInsets.all(20),
-              itemCount: notes.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final note = notes[index];
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    );
+                  }
 
-                return Material(
-                  color: colors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => _openReader(note),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: colors.primaryContainer,
-                              shape: BoxShape.circle,
+                  final notes = snapshot.data ?? [];
+
+                  if (notes.isEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 90,
+                              height: 90,
+                              decoration: BoxDecoration(
+                                color: colors.primaryContainer,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.note_alt_outlined,
+                                size: 45,
+                                color: colors.primary,
+                              ),
                             ),
-                            child: Icon(
-                              Icons.description_outlined,
-                              color: colors.primary,
-                              size: 24,
+                            const SizedBox(height: 20),
+                            Text(
+                              isOromo ? 'Yaadannoo hin qabdu' : 'ምንም ማስታወሻ የለም',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: colors.onSurface,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            const SizedBox(height: 8),
+                            Text(
+                              isOromo
+                                  ? 'Yaadannoo haaraa dabaluuf + tuqi.'
+                                  : 'አዲስ ማስታወሻ ለመጨመር + ይጫኑ።',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  final query = _searchController.text.trim().toLowerCase();
+
+                  final filteredNotes = query.isEmpty
+                      ? notes
+                      : notes.where((note) {
+                          return note.title.toLowerCase().contains(query) ||
+                              note.content.toLowerCase().contains(query);
+                        }).toList();
+
+                  if (filteredNotes.isEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 55,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              isOromo
+                                  ? 'Yaadannoon barbaadde hin argamne.'
+                                  : 'የፈለጉት ማስታወሻ አልተገኘም።',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  return ListView.separated(
+                    padding: const EdgeInsets.all(20),
+                    itemCount: filteredNotes.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final note = filteredNotes[index];
+
+                      return Material(
+                        color: colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => _openReader(note),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Row(
                               children: [
-                                Text(
-                                  note.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: colors.onSurface,
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: colors.primaryContainer,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.description_outlined,
+                                    color: colors.primary,
+                                    size: 24,
                                   ),
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  note.content.isEmpty
-                                      ? (isOromo
-                                            ? 'Qabiyyee hin qabu'
-                                            : 'ይዘት የለውም')
-                                      : note.content.replaceAll('\n', ' '),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    height: 1.4,
-                                    color: colors.onSurfaceVariant,
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        note.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: colors.onSurface,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        note.content.isEmpty
+                                            ? (isOromo
+                                                  ? 'Qabiyyee hin qabu'
+                                                  : 'ይዘት የለውም')
+                                            : note.content.replaceAll(
+                                                '\n',
+                                                ' ',
+                                              ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          height: 1.4,
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        '${isOromo ? 'Guyyaa haaromfame' : 'የተዘመነበት ቀን'}: ${_formatDate(note.updatedAt)}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  '${isOromo ? 'Guyyaa haaromfame' : 'የተዘመነበት ቀን'}: ${_formatDate(note.updatedAt)}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: colors.onSurfaceVariant,
-                                  ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: colors.onSurfaceVariant,
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -329,10 +456,15 @@ class NoteReaderScreen extends ConsumerStatefulWidget {
 class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
   late int _selectedNoteId;
 
+  late final Stream<List<Note>> _notesStream;
+
   @override
   void initState() {
     super.initState();
+
     _selectedNoteId = widget.initialNote.id;
+
+    _notesStream = ref.read(appDatabaseProvider).watchAllNotes();
   }
 
   Future<void> _downloadNoteAsPdf(Note note) async {
@@ -477,7 +609,7 @@ class _NoteReaderScreenState extends ConsumerState<NoteReaderScreen> {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
     final colors = Theme.of(context).colorScheme;
-    final notesStream = ref.watch(appDatabaseProvider).watchAllNotes();
+    final notesStream = _notesStream;
 
     return StreamBuilder<List<Note>>(
       stream: notesStream,

@@ -31,7 +31,11 @@ GoRouter createAppRouter(
     redirect: (context, state) {
       final auth = ref.read(authDemoProvider);
       final currentPath = state.matchedLocation;
-
+      debugPrint(
+        'ROUTER: path=$currentPath, '
+        'registered=${auth.isRegistered}, '
+        'signedIn=${auth.isSignedIn}',
+      );
       // Wait until saved authentication information is loaded.
       if (!auth.isInitialized) {
         if (currentPath == '/splash') return null;
