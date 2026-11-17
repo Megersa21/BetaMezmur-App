@@ -20,6 +20,11 @@ class AboutScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: Text(
           isOromo
               ? 'Waa\'ee BetaMezmur'
@@ -121,23 +126,49 @@ class AboutScreen extends ConsumerWidget {
             description: 'Version 1.0.0',
           ),
           const SizedBox(height: 24),
+
+          Center(
+            child: Text(
+              isOromo ? 'Kan hojjetame: Junior' : 'የተሰራው በ፡ Junior',
+              style: TextStyle(
+                color: textColor,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Center(
+            child: Text(
+              'Email: juniorbek21@gmail.com',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: secondaryTextColor, fontSize: 13),
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
           Center(
             child: Text(
               '© 2026 BetaMezmur',
               style: TextStyle(color: secondaryTextColor, fontSize: 12),
             ),
           ),
+
           const SizedBox(height: 8),
+
           Center(
             child: Text(
               isOromo
-                  ? 'Faarfannaa dubbisuu keetiif galatoomi.'
-                  : isAmharic
-                  ? 'BetaMezmur ስለሚጠቀሙ እናመሰግናለን።'
-                  : 'Thank you for using BetaMezmur.',
+                  ? 'BetaMezmur waan fayyadamtaniif galatooma.'
+                  : 'BetaMezmur ስለሚጠቀሙ እናመሰግናለን።',
+              textAlign: TextAlign.center,
               style: TextStyle(color: secondaryTextColor, fontSize: 12),
             ),
           ),
+          const SizedBox(height: 8),
         ],
       ),
     );

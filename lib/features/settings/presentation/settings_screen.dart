@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'reading_preferences_screen.dart';
+import '../daily_hymn_notification_screen.dart';
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../../../core/theme/theme_provider.dart';
+import '../../home/data/home_display_settings_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -13,11 +16,15 @@ class SettingsScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeProvider);
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
-
+    final homeSettings = ref.watch(homeDisplaySettingsProvider);
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: Text(isOromo ? 'Qindaa\'ina' : 'ቅንብሮች'),
         centerTitle: true,
       ),
@@ -133,22 +140,117 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 28),
 
           _sectionTitle(
-            isOromo ? 'Waa\'ee' : 'ስለ መተግበሪያው',
-            Icons.info_outline_rounded,
+            isOromo ? 'Qindaa\'ina Dubbisaa' : 'የንባብ ቅንብሮች',
+            Icons.menu_book_rounded,
             colors.primary,
           ),
           const SizedBox(height: 10),
 
           Card(
             child: ListTile(
-              leading: Icon(Icons.auto_stories_rounded, color: colors.primary),
-              title: const Text('BetaMezmur'),
+              leading: Icon(Icons.text_fields_rounded, color: colors.primary),
+              title: Text(isOromo ? 'Qindaa\'ina Dubbisaa' : 'የንባብ ቅንብሮች'),
               subtitle: Text(
-                isOromo ? 'Faarfannaa dubbisuuf app' : 'የመዝሙር ማንበቢያ መተግበሪያ',
+                isOromo
+                    ? 'Hammamtaa qubee fi fageenya sararaa jijjiiri'
+                    : 'የፊደል መጠንና የመስመር ክፍተት ያስተካክሉ',
               ),
-              trailing: const Text('Version 1.0.0'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ReadingPreferencesScreen(),
+                  ),
+                );
+              },
             ),
           ),
+
+          const SizedBox(height: 28),
+
+          _sectionTitle(
+            isOromo ? 'Mul\'ata Fuula Jalqabaa' : 'የመነሻ ገጽ ማሳያ',
+            Icons.home_outlined,
+            colors.primary,
+          ),
+          const SizedBox(height: 10),
+
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: Icon(
+                    Icons.auto_awesome_rounded,
+                    color: colors.primary,
+                  ),
+                  title: Text(
+                    isOromo ? 'Faarfannaa Guyyaa agarsiisi' : 'የዕለት መዝሙሮችን አሳይ',
+                  ),
+                  subtitle: Text(
+                    isOromo
+                        ? 'Faarfannaa ganamaa fi galgalaa fuula jalqabaa irratti agarsiisi'
+                        : 'የጠዋትና የማታ መዝሙሮችን በመነሻ ገጽ ላይ አሳይ',
+                  ),
+                  value: homeSettings.showDailyHymns,
+                  onChanged: (value) {
+                    ref
+                        .read(homeDisplaySettingsProvider.notifier)
+                        .setDailyHymnsVisible(value);
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: Icon(Icons.history_rounded, color: colors.primary),
+                  title: Text(
+                    isOromo
+                        ? 'Faarfannaa dhiheenya dubbifaman agarsiisi'
+                        : 'በቅርቡ የተነበቡ መዝሙሮችን አሳይ',
+                  ),
+                  subtitle: Text(
+                    isOromo
+                        ? 'Faarfannaa dhiheenya dubbifte agarsiisi'
+                        : 'በቅርቡ ያነበቧቸውን መዝሙሮች አሳይ',
+                  ),
+                  value: homeSettings.showRecentHymns,
+                  onChanged: (value) {
+                    ref
+                        .read(homeDisplaySettingsProvider.notifier)
+                        .setRecentHymnsVisible(value);
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          _sectionTitle(
+            isOromo ? 'Beeksisa Faarfannaa Guyyaa' : 'የዕለት መዝሙር ማሳወቂያ',
+            Icons.notifications_active_outlined,
+            colors.primary,
+          ),
+          const SizedBox(height: 10),
+
+          Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.notifications_outlined,
+                color: colors.primary,
+              ),
+              title: Text(isOromo ? 'Qindaa\'ina beeksisaa' : 'የማሳወቂያ ቅንብሮች'),
+              subtitle: Text(
+                isOromo ? 'Beeksisa ganamaa fi galgalaa' : 'የጠዋትና የማታ ማሳወቂያዎች',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const DailyHymnNotificationScreen(),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          const SizedBox(height: 28),
         ],
       ),
     );

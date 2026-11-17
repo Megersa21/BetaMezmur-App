@@ -23,6 +23,11 @@ class HelpFeedbackScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: Text(tr('እገዛ እና አስተያየት', 'Gargaarsa fi Yaada')),
         centerTitle: true,
       ),
