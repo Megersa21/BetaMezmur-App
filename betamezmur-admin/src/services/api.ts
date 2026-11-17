@@ -28,7 +28,12 @@ export type AuthData = {
   expiresIn: number;
   user: AuthUser;
 };
-
+export type AdminRegistrationData = {
+  id: string;
+  fullName: string;
+  email: string;
+  status: 'PENDING';
+};
 export type PaginatedResponse<T> = {
   data: T[];
   pagination: {
@@ -198,6 +203,22 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
+
+    return response.data;
+  },
+
+  async adminRegister(
+    fullName: string,
+    email: string,
+    password: string,
+  ): Promise<AdminRegistrationData> {
+    const response = await request<ApiResponse<AdminRegistrationData>>(
+      '/auth/admin/register',
+      {
+        method: 'POST',
+        body: JSON.stringify({ fullName, email, password }),
+      },
+    );
 
     return response.data;
   },
@@ -447,7 +468,7 @@ export const hymnsApi = {
 // USER MANAGEMENT TYPES
 // ======================================================
 
-export type ManagedUserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+export type ManagedUserStatus = 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
 export type ManagedUserRole =
   | 'SUPER_ADMIN'

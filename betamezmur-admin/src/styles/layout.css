@@ -292,3 +292,14 @@
     padding: 8px 10px;
   }
 }
+.brand-icon svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+.welcome-icon svg {
+  width: 56px;
+  height: 56px;
+  display: block;
+}
