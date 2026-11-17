@@ -8,6 +8,10 @@ import '../../../core/constants/language_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../onboarding/data/auth_demo_provider.dart';
+import '../../mezmur/data/recent_hymns_provider.dart';
+import '../../mezmur/domain/mock_hymns_data.dart';
+import '../../mezmur/data/daily_hymn_provider.dart';
+import '../data/home_display_settings_provider.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -29,6 +33,22 @@ class HomeScreen extends ConsumerWidget {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
+    final dailyHymns = ref.watch(dailyHymnsProvider);
+    final homeSettings = ref.watch(homeDisplaySettingsProvider);
+    final recentHymnIds = ref.watch(recentHymnsProvider);
+
+    final recentHymns =
+        MockHymnsData.hymns
+            .where((hymn) => recentHymnIds.contains(hymn.id))
+            .toList()
+          ..sort(
+            (a, b) => recentHymnIds
+                .indexOf(a.id)
+                .compareTo(recentHymnIds.indexOf(b.id)),
+          );
+
+    final displayedRecentHymns = recentHymns.take(5).toList();
+
     final user = ref.watch(authDemoProvider);
     final userName = user.fullName?.trim() ?? '';
 
@@ -41,7 +61,6 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         centerTitle: true,
-
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -69,7 +88,6 @@ class HomeScreen extends ConsumerWidget {
             ),
           ],
         ),
-
         actions: [
           PopupMenuButton<String>(
             tooltip: isOromo ? 'Filannoo dabalataa' : 'ተጨማሪ አማራጮች',
@@ -82,15 +100,19 @@ class HomeScreen extends ConsumerWidget {
                 case 'profile':
                   context.push('/profile');
                   break;
+
                 case 'settings':
                   context.push('/settings');
                   break;
+
                 case 'help':
                   context.push('/help');
                   break;
+
                 case 'about':
                   context.push('/about');
                   break;
+
                 case 'share':
                   SharePlus.instance.share(
                     ShareParams(
@@ -310,6 +332,125 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
+              // Daily Hymns section.
+              if (homeSettings.showDailyHymns) ...[
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: AppColors.primary,
+                      size: 23,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      isOromo ? 'Faarfannaa Guyyaa' : 'የዕለቱ መዝሙሮች',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 14),
+
+                _buildDailyHymnCard(
+                  context: context,
+                  hymn: dailyHymns.morningHymn,
+                  isOromo: isOromo,
+                  label: isOromo ? 'Faarfannaa Ganamaa' : 'የጠዋት መዝሙር',
+                  time: '6:00 AM',
+                  icon: Icons.wb_sunny_rounded,
+                ),
+
+                const SizedBox(height: 12),
+
+                _buildDailyHymnCard(
+                  context: context,
+                  hymn: dailyHymns.eveningHymn,
+                  isOromo: isOromo,
+                  label: isOromo ? 'Faarfannaa Galgalaa' : 'የማታ መዝሙር',
+                  time: '6:00 PM',
+                  icon: Icons.nights_stay_rounded,
+                ),
+
+                const SizedBox(height: 24),
+              ],
+
+              // Recent Hymns section.
+              if (homeSettings.showRecentHymns &&
+                  displayedRecentHymns.isNotEmpty) ...[
+                const SizedBox(height: 24),
+
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.history_rounded,
+                      color: AppColors.primary,
+                      size: 23,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        isOromo ? 'Dhiheenya dubbifaman' : 'በቅርቡ የተነበቡ',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+
+                ...displayedRecentHymns.map((hymn) {
+                  final hymnTitle = isOromo
+                      ? hymn.oromoTitle
+                      : hymn.amharicTitle;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Card(
+                      margin: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: colors.primaryContainer,
+                          child: Text(
+                            '${hymn.hymnNumber}',
+                            style: TextStyle(
+                              color: colors.onPrimaryContainer,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          hymnTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                        trailing: Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 16,
+                          color: colors.primary,
+                        ),
+                        onTap: () {
+                          context.push('/hymn/${hymn.id}');
+                        },
+                      ),
+                    ),
+                  );
+                }),
+              ],
+
+              const SizedBox(height: 24),
+
               // Selected language information.
               Center(
                 child: Row(
@@ -343,6 +484,50 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildDailyHymnCard({
+    required BuildContext context,
+    required HymnItem hymn,
+    required bool isOromo,
+    required String label,
+    required String time,
+    required IconData icon,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        visualDensity: const VisualDensity(vertical: -1),
+        leading: CircleAvatar(
+          backgroundColor: colors.primaryContainer,
+          child: Icon(icon, color: colors.onPrimaryContainer, size: 21),
+        ),
+        title: Text(
+          isOromo ? hymn.oromoTitle : hymn.amharicTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        subtitle: Text(
+          '$label • ${isOromo ? 'Faarfannaa' : 'መዝሙር'} ${hymn.hymnNumber} • $time',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+        ),
+        trailing: Icon(
+          Icons.arrow_forward_ios_rounded,
+          size: 16,
+          color: colors.primary,
+        ),
+        onTap: () {
+          context.push('/hymn/${hymn.id}');
+        },
+      ),
+    );
+  }
+
   Widget _buildLanguageCard({
     required BuildContext context,
     required String title,
@@ -355,6 +540,7 @@ class HomeScreen extends ConsumerWidget {
     final colors = theme.colorScheme;
 
     final cardColor = isActive ? colors.primaryContainer : colors.surface;
+
     final cardTextColor = isActive
         ? colors.onPrimaryContainer
         : colors.onSurface;

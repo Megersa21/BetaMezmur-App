@@ -10,11 +10,14 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart' as pdf;
 import 'package:share_plus/share_plus.dart';
 
+import '../data/recent_hymns_provider.dart';
+
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../favorites/data/favorites_provider.dart';
 import '../data/hymn_export_service.dart';
+import '../data/reading_preferences_provider.dart';
 import '../domain/mock_hymns_data.dart';
 
 class HymnReaderScreen extends ConsumerStatefulWidget {
@@ -37,40 +40,27 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
   final GlobalKey _hymnCardKey = GlobalKey();
   final ScrollController _readerScrollController = ScrollController();
 
-  double _fontSize = 17.0;
   bool _isExporting = false;
-
-  static const double _minFontSize = 10.0;
-  static const double _maxFontSize = 30.0;
-
   @override
   void initState() {
     super.initState();
     _activeHymnId = widget.hymnId;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _recordRecentHymn(_activeHymnId);
+      }
+    });
+  }
+
+  void _recordRecentHymn(String hymnId) {
+    ref.read(recentHymnsProvider.notifier).addRecentHymn(hymnId);
   }
 
   @override
   void dispose() {
     _readerScrollController.dispose();
     super.dispose();
-  }
-
-  // FONT SIZE CONTROLS
-
-  void _increaseFontSize() {
-    if (_fontSize < _maxFontSize) {
-      setState(() {
-        _fontSize = (_fontSize + 2).clamp(_minFontSize, _maxFontSize);
-      });
-    }
-  }
-
-  void _decreaseFontSize() {
-    if (_fontSize > _minFontSize) {
-      setState(() {
-        _fontSize = (_fontSize - 2).clamp(_minFontSize, _maxFontSize);
-      });
-    }
   }
 
   // PREVIOUS / NEXT HYMN NAVIGATION
@@ -81,6 +71,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     setState(() {
       _activeHymnId = hymn.id;
     });
+
+    _recordRecentHymn(hymn.id);
 
     if (_readerScrollController.hasClients) {
       _readerScrollController.animateTo(
@@ -281,7 +273,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     );
   }
 
-  // DOWNLOAD DROPDOWN
+  // EXPORT DROPDOWN
 
   Widget _downloadAction({
     required HymnItem hymn,
@@ -497,6 +489,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
   Widget build(BuildContext context) {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
+
+    final readingPreferences = ref.watch(readingPreferencesProvider);
 
     final colors = Theme.of(context).colorScheme;
 
@@ -743,15 +737,8 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                               )
                             : null,
                         onTap: () {
-                          setState(() {
-                            _activeHymnId = h.id;
-                          });
-
+                          _goToHymn(h);
                           Navigator.pop(context);
-
-                          if (_readerScrollController.hasClients) {
-                            _readerScrollController.jumpTo(0);
-                          }
                         },
                       ),
                     );
@@ -810,16 +797,26 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                     color: colors.primary,
                   ),
                   const SizedBox(width: 8),
+
+                  // DECREASE FONT SIZE
                   InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: _fontSize > _minFontSize ? _decreaseFontSize : null,
+                    onTap: readingPreferences.fontSize > 10.0
+                        ? () {
+                            ref
+                                .read(readingPreferencesProvider.notifier)
+                                .updateFontSize(
+                                  readingPreferences.fontSize - 2,
+                                );
+                          }
+                        : null,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: _fontSize > _minFontSize
+                        color: readingPreferences.fontSize > 10.0
                             ? colors.primaryContainer
                             : colors.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(8),
@@ -829,7 +826,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: _fontSize > _minFontSize
+                          color: readingPreferences.fontSize > 10.0
                               ? colors.primary
                               : colors.onSurfaceVariant.withValues(alpha: 0.5),
                         ),
@@ -838,7 +835,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${_fontSize.toInt()}',
+                    '${readingPreferences.fontSize.toInt()}',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -846,16 +843,26 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
+
+                  // INCREASE FONT SIZE
                   InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: _fontSize < _maxFontSize ? _increaseFontSize : null,
+                    onTap: readingPreferences.fontSize < 30.0
+                        ? () {
+                            ref
+                                .read(readingPreferencesProvider.notifier)
+                                .updateFontSize(
+                                  readingPreferences.fontSize + 2,
+                                );
+                          }
+                        : null,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: _fontSize < _maxFontSize
+                        color: readingPreferences.fontSize < 30.0
                             ? colors.primaryContainer
                             : colors.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(8),
@@ -865,7 +872,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: _fontSize < _maxFontSize
+                          color: readingPreferences.fontSize < 30.0
                               ? colors.primary
                               : colors.onSurfaceVariant.withValues(alpha: 0.5),
                         ),
@@ -939,8 +946,9 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                             context: context,
                             icon: Icons.copy_rounded,
                             tooltip: isOromo ? 'Garagalchi' : 'ገልብጥ',
-                            onPressed: () =>
-                                _copyLyrics(title, lyrics, isOromo),
+                            onPressed: () {
+                              _copyLyrics(title, lyrics, isOromo);
+                            },
                           ),
                           _cardAction(
                             context: context,
@@ -975,26 +983,6 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colors.primaryContainer,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  isOromo
-                                      ? 'Faarfannaa ${hymn.hymnNumber}'
-                                      : 'መዝሙር ${hymn.hymnNumber}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: colors.primary,
-                                  ),
-                                ),
-                              ),
                               const SizedBox(height: 14),
 
                               // HYMN HEADING
@@ -1002,7 +990,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                 title,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: (_fontSize + 2)
+                                  fontSize: (readingPreferences.fontSize + 1)
                                       .clamp(15.0, 35.0)
                                       .toDouble(),
                                   fontWeight: FontWeight.bold,
@@ -1041,12 +1029,12 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                               // HYMN LYRICS
                               SelectableText(
                                 lyrics,
-                                textAlign: TextAlign.center,
+                                textAlign: readingPreferences.textAlignment,
                                 style: TextStyle(
-                                  fontSize: _fontSize,
+                                  fontSize: readingPreferences.fontSize,
                                   fontWeight: FontWeight.w400,
                                   color: colors.onSurface,
-                                  height: 1.85,
+                                  height: readingPreferences.lineSpacing,
                                   letterSpacing: 0.2,
                                 ),
                               ),
