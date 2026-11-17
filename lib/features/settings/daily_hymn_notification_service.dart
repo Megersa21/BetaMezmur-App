@@ -1,0 +1,214 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
+
+import '../mezmur/data/daily_hymn_provider.dart';
+
+class DailyHymnNotificationService {
+  DailyHymnNotificationService._();
+
+  static final DailyHymnNotificationService instance =
+      DailyHymnNotificationService._();
+
+  final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
+
+  static const int _notificationIdOffset = 100000000;
+  static const int _scheduleDays = 30;
+
+  bool _initialized = false;
+
+  void Function(String? payload)? _onNotificationTap;
+
+  bool get _isSupportedPlatform =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> initialize({
+    required void Function(String? payload) onNotificationTap,
+  }) async {
+    // Always keep the latest callback, even if already initialized.
+    _onNotificationTap = onNotificationTap;
+
+    if (!_isSupportedPlatform || _initialized) return;
+
+    tz_data.initializeTimeZones();
+
+    final timezoneInfo = await FlutterTimezone.getLocalTimezone();
+
+    tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
+
+    const initializationSettings = InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    );
+
+    await _notifications.initialize(
+      settings: initializationSettings,
+      onDidReceiveNotificationResponse: (response) {
+        _onNotificationTap?.call(response.payload);
+      },
+    );
+
+    _initialized = true;
+  }
+
+  Future<bool> requestPermissions() async {
+    if (!_isSupportedPlatform || !_initialized) {
+      return false;
+    }
+
+    final android = _notifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+
+    if (android == null) return false;
+
+    final notificationsGranted = await android.requestNotificationsPermission();
+
+    if (notificationsGranted != true) return false;
+
+    final exactAlarmsGranted = await android.requestExactAlarmsPermission();
+
+    return exactAlarmsGranted == true;
+  }
+
+  Future<void> syncNotifications({
+    required bool morningEnabled,
+    required bool eveningEnabled,
+    required bool isOromo,
+  }) async {
+    if (!_initialized) {
+      throw StateError('Daily Hymn notifications must be initialized first.');
+    }
+
+    // Remove previously scheduled Daily Hymn notifications only.
+    final pending = await _notifications.pendingNotificationRequests();
+
+    for (final notification in pending) {
+      if (notification.id >= _notificationIdOffset &&
+          notification.id < _notificationIdOffset + 10000000) {
+        await _notifications.cancel(id: notification.id);
+      }
+    }
+
+    if (!morningEnabled && !eveningEnabled) return;
+
+    final now = tz.TZDateTime.now(tz.local);
+
+    // Schedule individual dates so each notification has
+    // the correct hymn for that particular day.
+    for (var day = 0; day < _scheduleDays; day++) {
+      final date = DateTime(now.year, now.month, now.day + day);
+
+      final dailyHymns = dailyHymnsForDate(date);
+
+      if (morningEnabled) {
+        final morningTime = tz.TZDateTime(
+          tz.local,
+          date.year,
+          date.month,
+          date.day,
+          6,
+        );
+
+        if (morningTime.isAfter(now)) {
+          await _scheduleHymn(
+            id: _notificationId(date, false),
+            scheduledDate: morningTime,
+            hymnId: dailyHymns.morningHymn.id,
+            hymnNumber: dailyHymns.morningHymn.hymnNumber,
+            hymnTitle: isOromo
+                ? dailyHymns.morningHymn.oromoTitle
+                : dailyHymns.morningHymn.amharicTitle,
+            isMorning: true,
+            isOromo: isOromo,
+          );
+        }
+      }
+
+      if (eveningEnabled) {
+        final eveningTime = tz.TZDateTime(
+          tz.local,
+          date.year,
+          date.month,
+          date.day,
+          18,
+        );
+
+        if (eveningTime.isAfter(now)) {
+          await _scheduleHymn(
+            id: _notificationId(date, true),
+            scheduledDate: eveningTime,
+            hymnId: dailyHymns.eveningHymn.id,
+            hymnNumber: dailyHymns.eveningHymn.hymnNumber,
+            hymnTitle: isOromo
+                ? dailyHymns.eveningHymn.oromoTitle
+                : dailyHymns.eveningHymn.amharicTitle,
+            isMorning: false,
+            isOromo: isOromo,
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _scheduleHymn({
+    required int id,
+    required tz.TZDateTime scheduledDate,
+    required String hymnId,
+    required int hymnNumber,
+    required String hymnTitle,
+    required bool isMorning,
+    required bool isOromo,
+  }) async {
+    final notificationTitle = isOromo
+        ? (isMorning ? 'Faaruu Ganamaa' : 'Faaruu Galgalaa')
+        : (isMorning ? 'የጠዋት መዝሙር' : 'የማታ መዝሙር');
+
+    final notificationBody = isOromo
+        ? 'Faaruu Lakkoofsa $hymnNumber: $hymnTitle'
+        : 'መዝሙር ቁጥር $hymnNumber: $hymnTitle';
+
+    await _notifications.zonedSchedule(
+      id: id,
+      scheduledDate: scheduledDate,
+      title: notificationTitle,
+      body: notificationBody,
+      payload: hymnId,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'daily_hymn_notifications',
+          'Daily Hymn',
+          channelDescription: 'Morning and evening daily hymn reminders',
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+    );
+  }
+
+  int _notificationId(DateTime date, bool isEvening) {
+    final dayNumber =
+        DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay;
+
+    return _notificationIdOffset + (dayNumber * 2) + (isEvening ? 1 : 0);
+  }
+
+  Future<String?> getNotificationLaunchPayload() async {
+    if (!_initialized) return null;
+
+    final launchDetails = await _notifications
+        .getNotificationAppLaunchDetails();
+
+    if (launchDetails?.didNotificationLaunchApp != true) {
+      return null;
+    }
+
+    return launchDetails?.notificationResponse?.payload;
+  }
+}
