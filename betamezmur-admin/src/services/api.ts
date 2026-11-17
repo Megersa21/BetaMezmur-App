@@ -4,6 +4,10 @@ if (!API_BASE_URL) {
   throw new Error('VITE_API_BASE_URL is not configured.');
 }
 
+// ======================================================
+// COMMON API TYPES
+// ======================================================
+
 export type ApiResponse<T> = {
   success: boolean;
   message: string;
@@ -24,6 +28,81 @@ export type AuthData = {
   expiresIn: number;
   user: AuthUser;
 };
+
+export type PaginatedResponse<T> = {
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+};
+
+// ======================================================
+// LANGUAGE TYPES
+// ======================================================
+
+export type Language = {
+  id: string;
+  name: string;
+  nativeName: string;
+  code: string;
+  isActive: boolean;
+};
+
+// ======================================================
+// CATEGORY TYPES
+// ======================================================
+
+export type AdminCategoryTranslation = {
+  id: string;
+  languageId: string;
+  name: string;
+  description: string | null;
+};
+
+export type AdminCategory = {
+  id: string;
+  slug: string;
+  isActive: boolean;
+  translations: AdminCategoryTranslation[];
+};
+
+export type CategoryInput = {
+  slug: string;
+  translations: {
+    languageId: string;
+    name: string;
+    description?: string;
+  }[];
+};
+
+export type CategoryUpdateInput = {
+  slug?: string;
+  isActive?: boolean;
+};
+
+export type CategoryTranslationInput = {
+  name: string;
+  description?: string;
+};
+
+export type CategoryTranslationUpdateInput = {
+  name?: string;
+  description?: string | null;
+};
+
+export type CategoryFilters = {
+  page?: number;
+  limit?: number;
+};
+
+// ======================================================
+// HYMN TYPES
+// ======================================================
 
 export type AdminHymnStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -52,17 +131,9 @@ export type AdminHymnFilters = {
   languageId?: string;
 };
 
-export type PaginatedResponse<T> = {
-  data: T[];
-  pagination: {
-    page: number;
-    limit: number;
-    totalItems: number;
-    totalPages: number;
-    hasNextPage: boolean;
-    hasPreviousPage: boolean;
-  };
-};
+// ======================================================
+// COMMON REQUEST HELPER
+// ======================================================
 
 async function request<T>(
   endpoint: string,
@@ -98,17 +169,17 @@ async function request<T>(
     );
   }
 
-  if (!result || typeof result !== 'object' || !('success' in result)) {
+  if (!result || typeof result !== 'object') {
     throw new Error('The server returned an unexpected response.');
   }
 
   const apiResult = result as {
-    success: boolean;
+    success?: boolean;
     message?: string;
     data?: unknown;
   };
 
-  if (!response.ok || !apiResult.success) {
+  if (!response.ok || apiResult.success === false) {
     throw new Error(
       apiResult.message || `Request failed with status ${response.status}.`,
     );
@@ -116,6 +187,10 @@ async function request<T>(
 
   return result as T;
 }
+
+// ======================================================
+// AUTH API
+// ======================================================
 
 export const authApi = {
   async login(email: string, password: string): Promise<AuthData> {
@@ -170,6 +245,156 @@ export const authApi = {
   },
 };
 
+// ======================================================
+// LANGUAGES API
+// ======================================================
+
+export const languagesApi = {
+  async listLanguages(): Promise<Language[]> {
+    const response = await request<
+      ApiResponse<Language[]> & {
+        pagination: PaginatedResponse<Language>['pagination'];
+      }
+    >('/languages', {
+      method: 'GET',
+    });
+
+    return response.data;
+  },
+};
+
+// ======================================================
+// CATEGORIES API
+// ======================================================
+
+export const categoriesApi = {
+  // Get active categories through the public endpoint.
+  // Used by Language Admins and Minor Admins.
+  async listCategories(): Promise<AdminCategory[]> {
+    const response = await request<ApiResponse<AdminCategory[]>>(
+      '/categories',
+      {
+        method: 'GET',
+      },
+    );
+
+    return response.data;
+  },
+
+  // Get all categories, including inactive categories.
+  // This endpoint is intended for Super Admins.
+  async listAdminCategories(
+    accessToken: string,
+    filters: CategoryFilters = {},
+  ): Promise<PaginatedResponse<AdminCategory>> {
+    const params = new URLSearchParams();
+
+    if (filters.page !== undefined) {
+      params.set('page', String(filters.page));
+    }
+
+    if (filters.limit !== undefined) {
+      params.set('limit', String(filters.limit));
+    }
+
+    const query = params.toString();
+
+    const response = await request<
+      ApiResponse<AdminCategory[]> & {
+        pagination: PaginatedResponse<AdminCategory>['pagination'];
+      }
+    >(`/categories/admin/all${query ? `?${query}` : ''}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return {
+      data: response.data,
+      pagination: response.pagination,
+    };
+  },
+
+  async createCategory(
+    accessToken: string,
+    input: CategoryInput,
+  ): Promise<AdminCategory> {
+    const response = await request<ApiResponse<AdminCategory>>('/categories', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(input),
+    });
+
+    return response.data;
+  },
+
+  async updateCategory(
+    accessToken: string,
+    categoryId: string,
+    input: CategoryUpdateInput,
+  ): Promise<AdminCategory> {
+    const response = await request<ApiResponse<AdminCategory>>(
+      `/categories/${encodeURIComponent(categoryId)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(input),
+      },
+    );
+
+    return response.data;
+  },
+
+  async createCategoryTranslation(
+    accessToken: string,
+    categoryId: string,
+    languageId: string,
+    input: CategoryTranslationInput,
+  ): Promise<AdminCategory> {
+    const response = await request<ApiResponse<AdminCategory>>(
+      `/categories/${encodeURIComponent(categoryId)}/languages/${encodeURIComponent(languageId)}/translations`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(input),
+      },
+    );
+
+    return response.data;
+  },
+
+  async updateCategoryTranslation(
+    accessToken: string,
+    categoryId: string,
+    languageId: string,
+    input: CategoryTranslationUpdateInput,
+  ): Promise<AdminCategory> {
+    const response = await request<ApiResponse<AdminCategory>>(
+      `/categories/${encodeURIComponent(categoryId)}/languages/${encodeURIComponent(languageId)}/translations`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(input),
+      },
+    );
+
+    return response.data;
+  },
+};
+
+// ======================================================
+// HYMNS API
+// ======================================================
+
 export const hymnsApi = {
   async listAdminHymns(
     accessToken: string,
@@ -218,6 +443,10 @@ export const hymnsApi = {
   },
 };
 
+// ======================================================
+// USER MANAGEMENT TYPES
+// ======================================================
+
 export type ManagedUserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
 export type ManagedUserRole =
@@ -248,6 +477,10 @@ export type UserFilters = {
   role?: ManagedUserRole;
   status?: ManagedUserStatus;
 };
+
+// ======================================================
+// USER MANAGEMENT API
+// ======================================================
 
 export const usersApi = {
   async listUsers(

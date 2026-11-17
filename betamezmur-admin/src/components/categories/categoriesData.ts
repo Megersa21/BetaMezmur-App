@@ -1,7 +1,7 @@
 export type Language = 'Amharic' | 'Afaan Oromoo';
 
 export type Category = {
-  id: number;
+  id: string | number;
   oromoName: string;
   amharicName: string;
   imagePath: string;

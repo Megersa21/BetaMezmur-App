@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Categories from './components/categories/Categories';
 import {
-  initialCategories,
   generateImagePath,
   type Category,
   type Language,
@@ -17,7 +16,14 @@ import './styles/category-form.css';
 import './styles/responsive.css';
 import { useAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
-import { hymnsApi, type AdminHymnStatus } from './services/api';
+import {
+  categoriesApi,
+  languagesApi,
+  hymnsApi,
+  type AdminCategory,
+  type AdminHymnStatus,
+  type Language as ApiLanguage,
+} from './services/api';
 import ForgotPasswordPage from './auth/ForgotPasswordPage';
 import ResetPasswordPage from './auth/ResetPasswordPage';
 
@@ -106,8 +112,13 @@ function App() {
 
   const [language] = useState<Language>('Afaan Oromoo');
   const [activePage, setActivePage] = useState<Page>('Dashboard');
-
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [adminCategories, setAdminCategories] = useState<AdminCategory[]>([]);
+  const [availableLanguages, setAvailableLanguages] = useState<ApiLanguage[]>(
+    [],
+  );
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [categoriesError, setCategoriesError] = useState('');
   const [hymns, setHymns] = useState<Hymn[]>([]);
   const [hymnsLoading, setHymnsLoading] = useState(true);
   const [hymnsError, setHymnsError] = useState('');
@@ -121,6 +132,99 @@ function App() {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
+
+  // Load languages and categories from the backend.
+  useEffect(() => {
+    if (!user || !accessToken) {
+      setCategories([]);
+      setAdminCategories([]);
+      setAvailableLanguages([]);
+      setCategoriesLoading(false);
+      setCategoriesError('');
+      return;
+    }
+
+    let cancelled = false;
+
+    const token = accessToken;
+    const currentUser = user;
+
+    async function loadCategories() {
+      setCategoriesLoading(true);
+      setCategoriesError('');
+
+      try {
+        const languageList = await languagesApi.listLanguages();
+
+        const categoryList =
+          currentUser.role === 'SUPER_ADMIN'
+            ? (
+                await categoriesApi.listAdminCategories(token, {
+                  page: 1,
+                  limit: 100,
+                })
+              ).data
+            : await categoriesApi.listCategories();
+
+        if (cancelled) return;
+
+        const amharicLanguage = languageList.find(
+          (item) => item.code.toLowerCase() === 'am',
+        );
+
+        const oromoLanguage = languageList.find(
+          (item) => item.code.toLowerCase() === 'om',
+        );
+
+        const mappedCategories: Category[] = categoryList.map((item) => {
+          const amharicTranslation = item.translations.find(
+            (translation) => translation.languageId === amharicLanguage?.id,
+          );
+
+          const oromoTranslation = item.translations.find(
+            (translation) => translation.languageId === oromoLanguage?.id,
+          );
+
+          return {
+            id: item.id,
+            amharicName: amharicTranslation?.name ?? '',
+            oromoName: oromoTranslation?.name ?? '',
+            imagePath: generateImagePath(
+              item.slug ||
+                oromoTranslation?.name ||
+                amharicTranslation?.name ||
+                'category',
+            ),
+          };
+        });
+
+        setAvailableLanguages(languageList);
+        setAdminCategories(
+          currentUser.role === 'SUPER_ADMIN' ? categoryList : [],
+        );
+        setCategories(mappedCategories);
+      } catch (error) {
+        if (!cancelled) {
+          setCategoriesError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load categories.',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setCategoriesLoading(false);
+        }
+      }
+    }
+
+    void loadCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, accessToken]);
+
   // Load up to 100 hymns from the backend for admin pages.
   useEffect(() => {
     if (!user || !accessToken) {
@@ -286,34 +390,138 @@ function App() {
     setIsMoreMenuOpen(false);
   }
 
-  function saveCategory(names: { oromoName: string; amharicName: string }) {
-    if (editingCategory) {
-      setCategories((previous) =>
-        previous.map((category) =>
-          category.id === editingCategory.id
-            ? {
-                ...category,
-                ...names,
-                imagePath: generateImagePath(
-                  names.oromoName || names.amharicName,
-                ),
-              }
-            : category,
-        ),
-      );
-    } else {
-      setCategories((previous) => [
-        ...previous,
-        {
-          id: Date.now(),
-          ...names,
-          imagePath: generateImagePath(names.oromoName || names.amharicName),
-        },
-      ]);
+  async function saveCategory(names: {
+    oromoName: string;
+    amharicName: string;
+  }) {
+    if (!accessToken) {
+      setCategoriesError('Your session has expired. Please log in again.');
+      return;
     }
 
-    setEditingCategory(null);
-    setShowCategoryForm(false);
+    const amharicLanguage = availableLanguages.find(
+      (language) => language.code.toLowerCase() === 'am',
+    );
+
+    const oromoLanguage = availableLanguages.find(
+      (language) => language.code.toLowerCase() === 'om',
+    );
+
+    if (!amharicLanguage || !oromoLanguage) {
+      setCategoriesError(
+        'Amharic or Afaan Oromoo language configuration was not found.',
+      );
+      return;
+    }
+
+    setCategoriesLoading(true);
+    setCategoriesError('');
+
+    try {
+      if (editingCategory) {
+        const existingCategory = adminCategories.find(
+          (category) => category.id === String(editingCategory.id),
+        );
+
+        if (!existingCategory) {
+          throw new Error('The category could not be found on the server.');
+        }
+
+        const translations = [
+          {
+            languageId: amharicLanguage.id,
+            name: names.amharicName,
+          },
+          {
+            languageId: oromoLanguage.id,
+            name: names.oromoName,
+          },
+        ];
+
+        for (const translation of translations) {
+          const existingTranslation = existingCategory.translations.find(
+            (item) => item.languageId === translation.languageId,
+          );
+
+          if (existingTranslation) {
+            await categoriesApi.updateCategoryTranslation(
+              accessToken,
+              existingCategory.id,
+              translation.languageId,
+              { name: translation.name },
+            );
+          } else {
+            await categoriesApi.createCategoryTranslation(
+              accessToken,
+              existingCategory.id,
+              translation.languageId,
+              { name: translation.name },
+            );
+          }
+        }
+      } else {
+        const slug =
+          names.oromoName
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || `category-${Date.now()}`;
+
+        await categoriesApi.createCategory(accessToken, {
+          slug,
+          translations: [
+            {
+              languageId: amharicLanguage.id,
+              name: names.amharicName,
+            },
+            {
+              languageId: oromoLanguage.id,
+              name: names.oromoName,
+            },
+          ],
+        });
+      }
+
+      // Reload the latest categories from the backend.
+      const result = await categoriesApi.listAdminCategories(accessToken, {
+        page: 1,
+        limit: 100,
+      });
+
+      const updatedCategories = result.data.map((item) => {
+        const amharicTranslation = item.translations.find(
+          (translation) => translation.languageId === amharicLanguage.id,
+        );
+
+        const oromoTranslation = item.translations.find(
+          (translation) => translation.languageId === oromoLanguage.id,
+        );
+
+        return {
+          id: item.id,
+          amharicName: amharicTranslation?.name ?? '',
+          oromoName: oromoTranslation?.name ?? '',
+          imagePath: generateImagePath(
+            item.slug ||
+              oromoTranslation?.name ||
+              amharicTranslation?.name ||
+              'category',
+          ),
+        };
+      });
+
+      setAdminCategories(result.data);
+      setCategories(updatedCategories);
+      setEditingCategory(null);
+      setShowCategoryForm(false);
+    } catch (error) {
+      setCategoriesError(
+        error instanceof Error ? error.message : 'Unable to save the category.',
+      );
+    } finally {
+      setCategoriesLoading(false);
+    }
   }
 
   function canEditHymn(hymn: Hymn) {
@@ -657,6 +865,15 @@ function App() {
         {hymnsError && (
           <p className="form-error" role="alert">
             {hymnsError}
+          </p>
+        )}
+        {activePage === 'Categories' && categoriesLoading && (
+          <p className="form-hint">Loading categories from the server...</p>
+        )}
+
+        {activePage === 'Categories' && categoriesError && (
+          <p className="form-error" role="alert">
+            {categoriesError}
           </p>
         )}
 
@@ -1021,10 +1238,7 @@ function CategoryForm({
   onSave: (names: { oromoName: string; amharicName: string }) => void;
   onCancel: () => void;
 }) {
-  const { t, interfaceLanguage } = useLanguage();
-
-  const [englishCategoryLanguage, setEnglishCategoryLanguage] =
-    useState<Language>('Amharic');
+  const { t } = useLanguage();
 
   const [amharicName, setAmharicName] = useState(
     initialCategory?.amharicName ?? '',
@@ -1032,43 +1246,21 @@ function CategoryForm({
 
   const [oromoName, setOromoName] = useState(initialCategory?.oromoName ?? '');
 
-  const [categoryName, setCategoryName] = useState('');
   const [error, setError] = useState('');
 
   const isEditing = initialCategory !== null;
 
-  const selectedLanguage: Language =
-    interfaceLanguage === 'am'
-      ? 'Amharic'
-      : interfaceLanguage === 'om'
-        ? 'Afaan Oromoo'
-        : englishCategoryLanguage;
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (isEditing) {
-      if (!amharicName.trim() || !oromoName.trim()) {
-        setError(t('enterBothCategoryNames'));
-        return;
-      }
-
-      onSave({
-        amharicName: amharicName.trim(),
-        oromoName: oromoName.trim(),
-      });
-
-      return;
-    }
-
-    if (!categoryName.trim()) {
+    if (!amharicName.trim() || !oromoName.trim()) {
       setError(t('enterBothCategoryNames'));
       return;
     }
 
     onSave({
-      oromoName: selectedLanguage === 'Afaan Oromoo' ? categoryName.trim() : '',
-      amharicName: selectedLanguage === 'Amharic' ? categoryName.trim() : '',
+      amharicName: amharicName.trim(),
+      oromoName: oromoName.trim(),
     });
   }
 
@@ -1083,77 +1275,31 @@ function CategoryForm({
         </div>
 
         <form onSubmit={handleSubmit} className="category-form">
-          {isEditing ? (
-            <>
-              <label htmlFor="category-amharic">
-                {t('categoryNameAmharic')}
-              </label>
-              <input
-                id="category-amharic"
-                value={amharicName}
-                onChange={(event) => {
-                  setAmharicName(event.target.value);
-                  setError('');
-                }}
-                placeholder="ምሳሌ፡ ቅዱስ ገብርኤል"
-              />
+          <label htmlFor="category-amharic">{t('categoryNameAmharic')}</label>
 
-              <label htmlFor="category-oromo">{t('categoryNameOromo')}</label>
-              <input
-                id="category-oromo"
-                value={oromoName}
-                onChange={(event) => {
-                  setOromoName(event.target.value);
-                  setError('');
-                }}
-                placeholder="Example: Qulqulluu Gabri'eel"
-              />
-            </>
-          ) : (
-            <>
-              {interfaceLanguage === 'en' && (
-                <div className="category-language-field">
-                  <label htmlFor="category-language">{t('language')}</label>
+          <input
+            id="category-amharic"
+            value={amharicName}
+            onChange={(event) => {
+              setAmharicName(event.target.value);
+              setError('');
+            }}
+            placeholder="ምሳሌ፡ ቅዱስ ገብርኤል"
+            required
+          />
 
-                  <select
-                    id="category-language"
-                    className="category-language-select"
-                    value={englishCategoryLanguage}
-                    onChange={(event) => {
-                      setEnglishCategoryLanguage(
-                        event.target.value as Language,
-                      );
-                      setCategoryName('');
-                      setError('');
-                    }}
-                  >
-                    <option value="Amharic">Amharic</option>
-                    <option value="Afaan Oromoo">Afaan Oromoo</option>
-                  </select>
-                </div>
-              )}
+          <label htmlFor="category-oromo">{t('categoryNameOromo')}</label>
 
-              <label htmlFor="category-name">
-                {selectedLanguage === 'Amharic'
-                  ? t('categoryNameAmharic')
-                  : t('categoryNameOromo')}
-              </label>
-
-              <input
-                id="category-name"
-                value={categoryName}
-                onChange={(event) => {
-                  setCategoryName(event.target.value);
-                  setError('');
-                }}
-                placeholder={
-                  selectedLanguage === 'Amharic'
-                    ? 'ምሳሌ፡ ቅዱስ ገብርኤል'
-                    : "Example: Qulqulluu Gabri'eel"
-                }
-              />
-            </>
-          )}
+          <input
+            id="category-oromo"
+            value={oromoName}
+            onChange={(event) => {
+              setOromoName(event.target.value);
+              setError('');
+            }}
+            placeholder="Example: Qulqulluu Gabri'eel"
+            required
+          />
 
           {error && <p className="form-error">{error}</p>}
 
