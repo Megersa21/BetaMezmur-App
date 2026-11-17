@@ -3,6 +3,7 @@ import type { Request, Response, NextFunction } from 'express';
 import {
   AuthError,
   registerUser,
+  registerAdminApplicant,
   loginUser,
   refreshUserSession,
   logoutUser,
@@ -53,6 +54,40 @@ export async function register(
     next(error);
   }
 }
+
+export async function adminRegister(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validation = registerSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+      return;
+    }
+
+    const result = await registerAdminApplicant(validation.data);
+
+    res.status(201).json({
+      success: true,
+      message:
+        'Registration submitted successfully. Your account is awaiting Super Admin approval.',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function login(
   req: Request,
   res: Response,

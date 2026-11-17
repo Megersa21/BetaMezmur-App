@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import {
   register,
+  adminRegister,
   login,
   adminLogin,
   refresh,
@@ -28,6 +29,7 @@ const router = Router();
 
 // Public authentication routes with rate limiting
 router.post('/register', registerRateLimiter, register);
+router.post('/admin/register', registerRateLimiter, adminRegister);
 router.post('/login', loginRateLimiter, login);
 router.post('/admin/login', loginRateLimiter, adminLogin);
 router.post('/refresh', refreshRateLimiter, refresh);

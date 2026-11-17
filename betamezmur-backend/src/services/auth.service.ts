@@ -219,6 +219,72 @@ export async function registerUser(input: {
   }
 }
 
+export async function registerAdminApplicant(input: {
+  fullName: string;
+  email: string;
+  password: string;
+}): Promise<{
+  id: string;
+  fullName: string;
+  email: string;
+  status: 'PENDING';
+}> {
+  const fullName = input.fullName.trim();
+  const email = input.email.trim().toLowerCase();
+
+  const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const result = await client.query(
+      `INSERT INTO users (
+         full_name,
+         email,
+         password_hash,
+         role_id,
+         status
+       )
+       SELECT $1, $2, $3, id, 'PENDING'
+       FROM roles
+       WHERE name = 'ORDINARY_USER'
+       RETURNING
+         id::text AS id,
+         full_name AS "fullName",
+         email,
+         status`,
+      [fullName, email, passwordHash],
+    );
+
+    if (result.rowCount !== 1) {
+      throw new Error('ORDINARY_USER role is missing from the database.');
+    }
+
+    await client.query('COMMIT');
+
+    return {
+      ...result.rows[0],
+      status: 'PENDING',
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === '23505'
+    ) {
+      throw new AuthError('An account with this email already exists.', 409);
+    }
+
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function loginUser(input: {
   email: string;
   password: string;
