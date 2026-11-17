@@ -84,7 +84,12 @@ export async function listAllCategories(
 
     const result = await getCategories(validation.data, true);
 
-    res.status(200).json(result);
+    res.status(200).json({
+      success: true,
+      message: 'Categories retrieved successfully.',
+      data: result.data,
+      pagination: result.pagination,
+    });
   } catch (error) {
     console.error('List all categories error:', error);
 
@@ -189,6 +194,7 @@ export async function createCategory(
     const category = await createCategoryService(validation.data);
 
     res.status(201).json({
+      success: true,
       message: 'Category created successfully.',
       data: category,
     });
@@ -262,6 +268,7 @@ export async function updateCategory(
     }
 
     res.status(200).json({
+      success: true,
       message: 'Category updated successfully.',
       data: category,
     });
@@ -345,6 +352,7 @@ export async function createCategoryTranslation(
     }
 
     res.status(201).json({
+      success: true,
       message: 'Category translation added successfully.',
       data: category,
     });
@@ -433,6 +441,7 @@ export async function updateCategoryTranslationController(
     }
 
     res.status(200).json({
+      success: true,
       message: 'Category translation updated successfully.',
       data: category,
     });

@@ -1,6 +1,7 @@
 import { Pool, type PoolClient } from 'pg';
 
 import { pool } from '../config/database.js';
+import { recordContentSyncChange } from './content-sync-log.service.js';
 
 type UserRole =
   | 'SUPER_ADMIN'
@@ -144,9 +145,11 @@ export async function assignCategoriesToHymn(
   const uniqueCategoryIds = validateCategoryIds(categoryIds);
 
   const client = await db.connect();
+  let transactionStarted = false;
 
   try {
     await client.query('BEGIN');
+    transactionStarted = true;
 
     await lockAndAuthorizeHymn(client, hymnId, manager);
 
@@ -167,21 +170,34 @@ export async function assignCategoriesToHymn(
       );
     }
 
-    await client.query(
+    const insertResult = await client.query<{ category_id: string }>(
       `
         INSERT INTO hymn_categories (hymn_id, category_id)
         SELECT $1, category_id
         FROM UNNEST($2::BIGINT[]) AS category_id
         ON CONFLICT (hymn_id, category_id) DO NOTHING
+        RETURNING category_id::TEXT AS category_id
       `,
       [hymnId, uniqueCategoryIds],
     );
 
+    if (insertResult.rowCount && insertResult.rowCount > 0) {
+      await recordContentSyncChange(client, {
+        entityType: 'HYMN',
+        entityId: hymnId,
+        operation: 'UPSERT',
+      });
+    }
+
     await client.query('COMMIT');
+    transactionStarted = false;
 
     return uniqueCategoryIds;
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
+
     throw error;
   } finally {
     client.release();
@@ -201,9 +217,11 @@ export async function removeCategoryFromHymn(
   validatePositiveId(categoryId, 'Category ID');
 
   const client = await db.connect();
+  let transactionStarted = false;
 
   try {
     await client.query('BEGIN');
+    transactionStarted = true;
 
     await lockAndAuthorizeHymn(client, hymnId, manager);
 
@@ -224,9 +242,19 @@ export async function removeCategoryFromHymn(
       );
     }
 
+    await recordContentSyncChange(client, {
+      entityType: 'HYMN',
+      entityId: hymnId,
+      operation: 'UPSERT',
+    });
+
     await client.query('COMMIT');
+    transactionStarted = false;
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
+
     throw error;
   } finally {
     client.release();

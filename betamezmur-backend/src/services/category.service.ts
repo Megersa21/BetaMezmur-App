@@ -1,6 +1,7 @@
 import { pool } from '../config/database.js';
 
 import type { PoolClient } from 'pg';
+import { recordContentSyncChange } from './content-sync-log.service.js';
 
 import type {
   ListCategoriesQuery,
@@ -287,10 +288,15 @@ export async function createCategory(
       );
     }
 
+    await recordContentSyncChange(client, {
+      entityType: 'CATEGORY',
+      entityId: categoryId,
+      operation: 'UPSERT',
+    });
+
     await client.query('COMMIT');
 
     const category = await getCategoryById(categoryId, true);
-
     if (!category) {
       throw new Error('Created category could not be retrieved.');
     }
@@ -312,24 +318,51 @@ export async function updateCategoryById(
   id: string,
   input: UpdateCategoryInput,
 ): Promise<Category | null> {
-  const result = await pool.query<{ id: string }>(
-    `UPDATE categories
-     SET
-       slug = COALESCE($2, slug),
-       is_active = COALESCE($3, is_active),
-       updated_at = NOW()
-     WHERE id = $1
-     RETURNING id`,
-    [id, input.slug ?? null, input.isActive ?? null],
-  );
+  const client: PoolClient = await pool.connect();
+  let transactionStarted = false;
 
-  const row = result.rows[0];
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
 
-  if (!row) {
-    return null;
+    const result = await client.query<{ id: string }>(
+      `UPDATE categories
+       SET
+         slug = COALESCE($2, slug),
+         is_active = COALESCE($3, is_active),
+         updated_at = NOW()
+       WHERE id = $1
+       RETURNING id`,
+      [id, input.slug ?? null, input.isActive ?? null],
+    );
+
+    const row = result.rows[0];
+
+    if (!row) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return null;
+    }
+
+    await recordContentSyncChange(client, {
+      entityType: 'CATEGORY',
+      entityId: row.id,
+      operation: 'UPSERT',
+    });
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return getCategoryById(row.id, true);
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
+
+    throw error;
+  } finally {
+    client.release();
   }
-
-  return getCategoryById(row.id, true);
 }
 
 // ======================================================
@@ -341,9 +374,11 @@ export async function addCategoryTranslation(
   input: CreateCategoryTranslationInput,
 ): Promise<Category | null> {
   const client: PoolClient = await pool.connect();
+  let transactionStarted = false;
 
   try {
     await client.query('BEGIN');
+    transactionStarted = true;
 
     const categoryResult = await client.query(
       `SELECT id
@@ -355,6 +390,7 @@ export async function addCategoryTranslation(
 
     if (!categoryResult.rows[0]) {
       await client.query('ROLLBACK');
+      transactionStarted = false;
       return null;
     }
 
@@ -383,11 +419,21 @@ export async function addCategoryTranslation(
       [categoryId, input.languageId, input.name, input.description ?? null],
     );
 
+    await recordContentSyncChange(client, {
+      entityType: 'CATEGORY',
+      entityId: categoryId,
+      operation: 'UPSERT',
+    });
+
     await client.query('COMMIT');
+    transactionStarted = false;
 
     return getCategoryById(categoryId, true);
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
+
     throw error;
   } finally {
     client.release();
@@ -403,30 +449,71 @@ export async function updateCategoryTranslation(
   languageId: string,
   input: UpdateCategoryTranslationInput,
 ): Promise<Category | null> {
-  const result = await pool.query<{ id: string }>(
-    `UPDATE category_translations
-     SET
-       name = COALESCE($3, name),
-       description = CASE
-         WHEN $4::BOOLEAN THEN $5::TEXT
-         ELSE description
-       END,
-       updated_at = NOW()
-     WHERE category_id = $1
-       AND language_id = $2
-     RETURNING id`,
-    [
-      categoryId,
-      languageId,
-      input.name ?? null,
-      input.description !== undefined,
-      input.description ?? null,
-    ],
-  );
+  const client: PoolClient = await pool.connect();
+  let transactionStarted = false;
 
-  if (!result.rows[0]) {
-    return null;
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const categoryResult = await client.query(
+      `SELECT id
+       FROM categories
+       WHERE id = $1
+       FOR UPDATE`,
+      [categoryId],
+    );
+
+    if (!categoryResult.rows[0]) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return null;
+    }
+
+    const result = await client.query<{ id: string }>(
+      `UPDATE category_translations
+       SET
+         name = COALESCE($3, name),
+         description = CASE
+           WHEN $4::BOOLEAN THEN $5::TEXT
+           ELSE description
+         END,
+         updated_at = NOW()
+       WHERE category_id = $1
+         AND language_id = $2
+       RETURNING id`,
+      [
+        categoryId,
+        languageId,
+        input.name ?? null,
+        input.description !== undefined,
+        input.description ?? null,
+      ],
+    );
+
+    if (!result.rows[0]) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return null;
+    }
+
+    await recordContentSyncChange(client, {
+      entityType: 'CATEGORY',
+      entityId: categoryId,
+      operation: 'UPSERT',
+    });
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return getCategoryById(categoryId, true);
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
+
+    throw error;
+  } finally {
+    client.release();
   }
-
-  return getCategoryById(categoryId, true);
 }
