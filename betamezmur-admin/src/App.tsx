@@ -26,6 +26,7 @@ import {
 } from './services/api';
 import ForgotPasswordPage from './auth/ForgotPasswordPage';
 import ResetPasswordPage from './auth/ResetPasswordPage';
+import RegistrationPage from './auth/RegistrationPage';
 
 type Role = 'Super Admin' | 'Language Admin' | 'Minor Admin';
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published' | 'Rejected';
@@ -105,11 +106,29 @@ function getStatusLabel(
 function App() {
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
   const { user, accessToken, isLoading, logout } = useAuth();
+  const [authPath, setAuthPath] = useState(() => window.location.pathname);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetToken, setResetToken] = useState(
     () => new URLSearchParams(window.location.search).get('token') ?? '',
   );
+  useEffect(() => {
+    function handlePopState() {
+      setAuthPath(window.location.pathname);
+      setShowForgotPassword(false);
+    }
 
+    window.addEventListener('popstate', handlePopState);
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  function navigateAuth(path: '/' | '/register') {
+    window.history.pushState({}, '', path);
+    setAuthPath(path);
+    setShowForgotPassword(false);
+  }
   const [language] = useState<Language>('Afaan Oromoo');
   const [activePage, setActivePage] = useState<Page>('Dashboard');
   const [categories, setCategories] = useState<Category[]>([]);
@@ -331,11 +350,8 @@ function App() {
           token={resetToken}
           onBackToLogin={() => {
             setResetToken('');
-            window.history.replaceState(
-              {},
-              document.title,
-              window.location.pathname,
-            );
+            window.history.replaceState({}, document.title, '/');
+            setAuthPath('/');
             setShowForgotPassword(false);
           }}
         />
@@ -344,6 +360,10 @@ function App() {
 
     if (showForgotPassword) {
       return <ForgotPasswordPage onBack={() => setShowForgotPassword(false)} />;
+    }
+
+    if (authPath === '/register') {
+      return <RegistrationPage onBackToLogin={() => navigateAuth('/')} />;
     }
 
     return <LoginPage onForgotPassword={() => setShowForgotPassword(true)} />;
@@ -648,7 +668,24 @@ function App() {
     <div className="app-layout">
       <aside className={`sidebar ${isMobileMenuOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
-          <div className="brand-icon">B</div>
+          <div className="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M3 5.5C6.5 4.5 9.5 5.2 12 7.2V20C9.5 18 6.5 17.3 3 18.3V5.5Z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M21 5.5C17.5 4.5 14.5 5.2 12 7.2V20C14.5 18 17.5 17.3 21 18.3V5.5Z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
 
           <div>
             <h2>BetaMezmur</h2>
@@ -1065,7 +1102,24 @@ function Dashboard({
               : t('manageLanguageContent', { language })}
           </p>
         </div>
-        <div className="welcome-icon"></div>
+        <div className="welcome-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              d="M3 5.5C6.5 4.5 9.5 5.2 12 7.2V20C9.5 18 6.5 17.3 3 18.3V5.5Z"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M21 5.5C17.5 4.5 14.5 5.2 12 7.2V20C14.5 18 17.5 17.3 21 18.3V5.5Z"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
       </div>
 
       <div className="stats-grid">

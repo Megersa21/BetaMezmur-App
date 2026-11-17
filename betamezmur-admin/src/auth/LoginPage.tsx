@@ -93,7 +93,24 @@ export default function LoginPage({
     <div className="login-page">
       <header className="login-header">
         <a className="login-brand" href="/" aria-label="BetaMezmur home">
-          <span className="login-brand-icon">B</span>
+          <span className="login-brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M3 5.5C6.5 4.5 9.5 5.2 12 7.2V20C9.5 18 6.5 17.3 3 18.3V5.5Z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M21 5.5C17.5 4.5 14.5 5.2 12 7.2V20C14.5 18 17.5 17.3 21 18.3V5.5Z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
           <span>BetaMezmur</span>
         </a>
 
@@ -195,6 +212,9 @@ export default function LoginPage({
             >
               {isSubmitting ? labels.signingIn : labels.signIn}
             </button>
+            <p className="login-register-link">
+              Don't have an account? <a href="/register">Register here</a>
+            </p>
           </form>
         </section>
       </main>
