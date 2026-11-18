@@ -4,12 +4,6 @@ import { z } from 'zod';
 // ROLE SCHEMAS
 // ======================================================
 
-const adminRoleSchema = z.enum([
-  'SUPER_ADMIN',
-  'LANGUAGE_ADMIN',
-  'MINOR_ADMIN',
-]);
-
 const managedRoleSchema = z.enum([
   'SUPER_ADMIN',
   'LANGUAGE_ADMIN',
@@ -123,7 +117,7 @@ export const getUserParamsSchema = z.object({
 
 export const approveUserSchema = z
   .object({
-    role: adminRoleSchema,
+    role: managedRoleSchema,
     languageIds: z.array(languageIdSchema).default([]),
     categoryIds: z.array(categoryIdSchema).default([]),
   })

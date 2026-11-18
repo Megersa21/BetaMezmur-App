@@ -21,6 +21,7 @@ type UserAssignment = {
 
 const PROTECTED_SUPER_ADMIN_EMAIL = 'juniorbek@21gmail.com';
 const PAGE_SIZE = 20;
+const FEEDBACK_DURATION = 5000;
 
 const roleLabels: Record<ManagedUserRole, string> = {
   SUPER_ADMIN: 'Super Admin',
@@ -36,11 +37,17 @@ const statusLabels: Record<ManagedUserStatus, string> = {
   INACTIVE: 'Inactive',
 };
 
-function isProtectedSuperAdmin(user: ManagedUser): boolean {
+// Identify the original protected account.
+function isOriginalProtectedAccount(user: ManagedUser): boolean {
   return (
     user.email.trim().toLowerCase() ===
     PROTECTED_SUPER_ADMIN_EMAIL.toLowerCase()
   );
+}
+
+// Every Super Admin account is protected from role and account actions.
+function isProtectedAccount(user: ManagedUser): boolean {
+  return isOriginalProtectedAccount(user) || user.role === 'SUPER_ADMIN';
 }
 
 function getUserAssignment(user: ManagedUser): UserAssignment {
@@ -107,6 +114,20 @@ export default function UserManagement() {
     (language) =>
       language.isActive && (language.code === 'am' || language.code === 'om'),
   );
+
+  // Automatically dismiss every feedback message after five seconds.
+  useEffect(() => {
+    if (!error && !success) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setError('');
+      setSuccess('');
+    }, FEEDBACK_DURATION);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [error, success]);
 
   // Load languages and categories.
   useEffect(() => {
@@ -204,7 +225,6 @@ export default function UserManagement() {
             const next = { ...current };
 
             response.data.forEach((user) => {
-              // Keep any unsaved local selection, but initialize new users.
               if (!next[user.id]) {
                 next[user.id] = getUserAssignment(user);
               }
@@ -243,8 +263,9 @@ export default function UserManagement() {
   const isAssignmentChanged = (user: ManagedUser) =>
     !sameAssignment(getAssignment(user), getUserAssignment(user));
 
+  // Super Admin accounts cannot open the role editor.
   const openRoleEditor = (user: ManagedUser) => {
-    if (isProtectedSuperAdmin(user)) return;
+    if (isProtectedAccount(user)) return;
 
     const current = getAssignment(user);
 
@@ -353,11 +374,12 @@ export default function UserManagement() {
 
   const confirmRoleEditor = () => {
     if (!editingUser || !draftAssignment) return;
-    if (isProtectedSuperAdmin(editingUser)) return;
+    if (isProtectedAccount(editingUser)) return;
 
     const validationError = validateAssignment(draftAssignment);
 
     if (validationError) {
+      setSuccess('');
       setError(validationError);
       return;
     }
@@ -372,14 +394,25 @@ export default function UserManagement() {
     setSuccess('Role selection updated. Save it to apply the change.');
   };
 
-  // Approve pending users or save a role change.
+  // Approve pending registrations or save a permitted role change.
   const saveUserAssignment = async (user: ManagedUser) => {
-    if (!accessToken || isProtectedSuperAdmin(user)) return;
+    if (!accessToken || isOriginalProtectedAccount(user)) return;
+
+    // Existing Super Admins cannot have their role or assignments changed.
+    // A pending Super Admin can still be approved without changing its role.
+    if (user.role === 'SUPER_ADMIN' && user.status !== 'PENDING') return;
 
     const assignment = getAssignment(user);
+
+    if (user.role === 'SUPER_ADMIN' && assignment.role !== 'SUPER_ADMIN') {
+      setError('Super Admin accounts cannot have their role changed.');
+      return;
+    }
+
     const validationError = validateAssignment(assignment);
 
     if (validationError) {
+      setSuccess('');
       setError(validationError);
       return;
     }
@@ -398,6 +431,8 @@ export default function UserManagement() {
 
         setSuccess('Registration approved successfully.');
       } else {
+        if (isProtectedAccount(user)) return;
+
         await usersApi.updateUserRole(accessToken, user.id, {
           role: assignment.role,
           languageIds: assignment.languageIds,
@@ -407,7 +442,6 @@ export default function UserManagement() {
         setSuccess('User role and assignments updated successfully.');
       }
 
-      // Clear the local draft so the refreshed server role is displayed.
       setAssignments((current) => {
         const next = { ...current };
         delete next[user.id];
@@ -428,8 +462,9 @@ export default function UserManagement() {
     }
   };
 
+  // Super Admin accounts cannot be suspended.
   const handleSuspend = async (user: ManagedUser) => {
-    if (!accessToken || isProtectedSuperAdmin(user)) return;
+    if (!accessToken || isProtectedAccount(user)) return;
 
     if (!window.confirm(`Suspend ${user.fullName}'s account?`)) return;
 
@@ -448,8 +483,9 @@ export default function UserManagement() {
     }
   };
 
+  // Super Admin accounts cannot be reactivated through User Management.
   const handleReactivate = async (user: ManagedUser) => {
-    if (!accessToken || isProtectedSuperAdmin(user)) return;
+    if (!accessToken || isProtectedAccount(user)) return;
 
     if (!window.confirm(`Reactivate ${user.fullName}'s account?`)) return;
 
@@ -470,8 +506,9 @@ export default function UserManagement() {
     }
   };
 
+  // Super Admin accounts cannot be deleted.
   const handleDelete = async (user: ManagedUser) => {
-    if (!accessToken || isProtectedSuperAdmin(user)) return;
+    if (!accessToken || isProtectedAccount(user)) return;
 
     const confirmed = window.confirm(
       `Permanently delete ${user.fullName} (${user.email})? This cannot be undone. Accounts with hymn or review history may not be deletable.`,
@@ -615,9 +652,9 @@ export default function UserManagement() {
                   const assignment = getAssignment(user);
                   const isBusy = busyId === user.id;
                   const changed = isAssignmentChanged(user);
-                  const isProtected = isProtectedSuperAdmin(user);
+                  const isProtected = isProtectedAccount(user);
+                  const isOriginalProtected = isOriginalProtectedAccount(user);
 
-                  // These rules apply to every account except the protected email.
                   const canSuspend = !isProtected && user.status === 'ACTIVE';
 
                   const canReactivate =
@@ -646,7 +683,9 @@ export default function UserManagement() {
 
                         {isProtected && (
                           <small className="user-protected-label">
-                            Protected account
+                            {isOriginalProtected
+                              ? 'Original protected account'
+                              : 'Protected Super Admin'}
                           </small>
                         )}
                       </td>
@@ -690,8 +729,10 @@ export default function UserManagement() {
                       </td>
 
                       <td className="user-action-cell">
-                        {isProtected ? (
-                          <span className="user-action-placeholder">—</span>
+                        {isOriginalProtected ? (
+                          <span className="user-action-placeholder">
+                            Protected
+                          </span>
                         ) : user.status === 'PENDING' ? (
                           <button
                             type="button"

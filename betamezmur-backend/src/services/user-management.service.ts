@@ -2,9 +2,12 @@ import { pool } from '../config/database.js';
 import type { PoolClient } from 'pg';
 
 import type {
+  ApproveUserInput,
   ListUsersQuery,
   UpdateUserRoleInput,
 } from '../validators/user-management.validator.js';
+
+const PROTECTED_SUPER_ADMIN_EMAIL = 'juniorbek@21gmail.com';
 
 export interface ManagedUser {
   id: string;
@@ -303,8 +306,6 @@ async function saveRoleAndAssignments(
     throw new Error('Selected role does not exist.');
   }
 
-  // Remove previous assignments.
-  // Category assignments also cascade when the Minor Admin row is deleted.
   await client.query(
     `DELETE FROM language_admins
      WHERE user_id = $1`,
@@ -352,33 +353,90 @@ async function saveRoleAndAssignments(
 }
 
 // ======================================================
+// MANAGED USER LOOKUP AND PROTECTION
+// ======================================================
+
+interface ManagedAccount {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+}
+
+async function getManagedUser(
+  client: PoolClient,
+  userId: string,
+): Promise<ManagedAccount> {
+  const result = await client.query<ManagedAccount>(
+    `SELECT
+       u.id::text AS id,
+       u.email,
+       r.name AS role,
+       u.status
+     FROM users u
+     JOIN roles r ON r.id = u.role_id
+     WHERE u.id = $1
+     FOR UPDATE OF u`,
+    [userId],
+  );
+
+  if (result.rowCount !== 1) {
+    throw new Error('User not found.');
+  }
+
+  return result.rows[0];
+}
+
+function isProtectedSuperAdmin(user: ManagedAccount): boolean {
+  const normalizedEmail = user.email.trim().toLowerCase();
+
+  return (
+    user.role === 'SUPER_ADMIN' ||
+    normalizedEmail === PROTECTED_SUPER_ADMIN_EMAIL
+  );
+}
+
+function preventSuperAdminManagement(user: ManagedAccount): void {
+  if (isProtectedSuperAdmin(user)) {
+    throw new Error(
+      'Super Admin accounts are protected and cannot have their role changed, be suspended, reactivated, or deleted.',
+    );
+  }
+}
+
+function preventOriginalSuperAdminApproval(user: ManagedAccount): void {
+  if (user.email.trim().toLowerCase() === PROTECTED_SUPER_ADMIN_EMAIL) {
+    throw new Error(
+      'The original protected Super Admin account cannot be approved or modified through User Management.',
+    );
+  }
+}
+
+function preventSelfManagement(userId: string, actorUserId: string): void {
+  if (userId === actorUserId) {
+    throw new Error('You cannot suspend or delete your own account.');
+  }
+}
+
+// ======================================================
 // APPROVE PENDING USER
 // ======================================================
 
-export async function approvePendingUser(input: {
-  userId: string;
-  role: 'SUPER_ADMIN' | 'LANGUAGE_ADMIN' | 'MINOR_ADMIN';
-  languageIds: string[];
-  categoryIds?: string[];
-}): Promise<void> {
+export async function approvePendingUser(
+  input: {
+    userId: string;
+  } & ApproveUserInput,
+): Promise<void> {
   const client: PoolClient = await pool.connect();
 
   try {
     await client.query('BEGIN');
 
-    const userResult = await client.query(
-      `SELECT id, status
-       FROM users
-       WHERE id = $1
-       FOR UPDATE`,
-      [input.userId],
-    );
+    const user = await getManagedUser(client, input.userId);
 
-    if (userResult.rowCount !== 1) {
-      throw new Error('User not found.');
-    }
+    preventOriginalSuperAdminApproval(user);
 
-    if (userResult.rows[0].status !== 'PENDING') {
+    if (user.status !== 'PENDING') {
       throw new Error('Only pending users can be approved.');
     }
 
@@ -435,19 +493,11 @@ export async function updateUserRole(input: {
   try {
     await client.query('BEGIN');
 
-    const userResult = await client.query(
-      `SELECT id, status
-       FROM users
-       WHERE id = $1
-       FOR UPDATE`,
-      [input.userId],
-    );
+    const user = await getManagedUser(client, input.userId);
 
-    if (userResult.rowCount !== 1) {
-      throw new Error('User not found.');
-    }
+    preventSuperAdminManagement(user);
 
-    if (userResult.rows[0].status === 'PENDING') {
+    if (user.status === 'PENDING') {
       throw new Error(
         'Pending users must be approved before their role can be changed.',
       );
@@ -484,50 +534,6 @@ export async function updateUserRole(input: {
 }
 
 // ======================================================
-// SHARED ACCOUNT MANAGEMENT PROTECTION
-// ======================================================
-
-async function lockActiveSuperAdmins(client: PoolClient): Promise<number> {
-  const result = await client.query(
-    `SELECT u.id
-     FROM users u
-     JOIN roles r ON r.id = u.role_id
-     WHERE r.name = 'SUPER_ADMIN'
-       AND u.status = 'ACTIVE'
-     ORDER BY u.id
-     FOR UPDATE OF u`,
-  );
-
-  return result.rowCount ?? 0;
-}
-
-async function getManagedUser(
-  client: PoolClient,
-  userId: string,
-): Promise<{ id: string; role: string; status: string }> {
-  const result = await client.query(
-    `SELECT u.id, r.name AS role, u.status
-     FROM users u
-     JOIN roles r ON r.id = u.role_id
-     WHERE u.id = $1
-     FOR UPDATE OF u`,
-    [userId],
-  );
-
-  if (result.rowCount !== 1) {
-    throw new Error('User not found.');
-  }
-
-  return result.rows[0];
-}
-
-function preventSelfManagement(userId: string, actorUserId: string): void {
-  if (userId === actorUserId) {
-    throw new Error('You cannot suspend or delete your own account.');
-  }
-}
-
-// ======================================================
 // SUSPEND USER
 // ======================================================
 
@@ -542,8 +548,9 @@ export async function suspendUser(
   try {
     await client.query('BEGIN');
 
-    const activeSuperAdminCount = await lockActiveSuperAdmins(client);
     const user = await getManagedUser(client, userId);
+
+    preventSuperAdminManagement(user);
 
     if (user.status === 'PENDING') {
       throw new Error('Pending users cannot be suspended.');
@@ -551,14 +558,6 @@ export async function suspendUser(
 
     if (user.status === 'SUSPENDED') {
       throw new Error('This user is already suspended.');
-    }
-
-    if (
-      user.role === 'SUPER_ADMIN' &&
-      user.status === 'ACTIVE' &&
-      activeSuperAdminCount <= 1
-    ) {
-      throw new Error('The last active Super Admin cannot be suspended.');
     }
 
     await client.query(
@@ -591,7 +590,9 @@ export async function reactivateUser(
   try {
     await client.query('BEGIN');
 
-    await getManagedUser(client, userId);
+    const user = await getManagedUser(client, userId);
+
+    preventSuperAdminManagement(user);
 
     const result = await client.query(
       `UPDATE users
@@ -631,16 +632,9 @@ export async function deleteUser(
   try {
     await client.query('BEGIN');
 
-    const activeSuperAdminCount = await lockActiveSuperAdmins(client);
     const user = await getManagedUser(client, userId);
 
-    if (
-      user.role === 'SUPER_ADMIN' &&
-      user.status === 'ACTIVE' &&
-      activeSuperAdminCount <= 1
-    ) {
-      throw new Error('The last active Super Admin cannot be deleted.');
-    }
+    preventSuperAdminManagement(user);
 
     // Preserve hymn authorship, deletion history,
     // translation history, and invitation records.
