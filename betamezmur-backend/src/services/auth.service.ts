@@ -326,14 +326,22 @@ export async function loginUser(input: {
            ORDER BY l.name
          ) AS languages
        FROM languages l
-       WHERE r.name = 'LANGUAGE_ADMIN'
+       WHERE r.name IN ('LANGUAGE_ADMIN', 'MINOR_ADMIN')
+         AND l.is_active = TRUE
+         AND l.code IN ('am', 'om')
          AND (
-           l.code = 'en'
-           OR EXISTS (
+           EXISTS (
              SELECT 1
              FROM language_admins la
              WHERE la.user_id = u.id
                AND la.language_id = l.id
+           )
+           OR
+           EXISTS (
+             SELECT 1
+             FROM minor_admins ma
+             WHERE ma.user_id = u.id
+               AND ma.language_id = l.id
            )
          )
      ) AS language_data ON TRUE
@@ -469,14 +477,22 @@ export async function refreshUserSession(
                  ORDER BY l.name
                ) AS languages
              FROM languages l
-             WHERE r.name = 'LANGUAGE_ADMIN'
+             WHERE r.name IN ('LANGUAGE_ADMIN', 'MINOR_ADMIN')
+               AND l.is_active = TRUE
+               AND l.code IN ('am', 'om')
                AND (
-                 l.code = 'en'
-                 OR EXISTS (
+                 EXISTS (
                    SELECT 1
                    FROM language_admins la
                    WHERE la.user_id = u.id
                      AND la.language_id = l.id
+                 )
+                 OR
+                 EXISTS (
+                   SELECT 1
+                   FROM minor_admins ma
+                   WHERE ma.user_id = u.id
+                     AND ma.language_id = l.id
                  )
                )
            ) AS language_data ON TRUE
