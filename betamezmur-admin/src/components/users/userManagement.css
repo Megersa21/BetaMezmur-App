@@ -1,0 +1,961 @@
+/* ======================================================
+   USER MANAGEMENT — BETA MEZMUR ADMIN
+====================================================== */
+
+.user-management-page {
+  width: 100%;
+  min-height: 100%;
+  padding: 28px;
+  color: #302b38;
+  background: #f8f7fa;
+  box-sizing: border-box;
+}
+
+.user-management-page *,
+.user-management-page *::before,
+.user-management-page *::after {
+  box-sizing: border-box;
+}
+
+/* ======================================================
+   HEADER
+====================================================== */
+
+.user-management-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+.user-management-header h1 {
+  margin: 0;
+  color: #302b38;
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.6px;
+}
+
+.user-management-header p {
+  margin: 7px 0 0;
+  color: #81798b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ======================================================
+   BUTTONS
+====================================================== */
+
+.user-management-page button {
+  min-height: 38px;
+  padding: 9px 13px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #9781b4;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.user-management-page button:hover:not(:disabled) {
+  background: #80699f;
+  box-shadow: 0 3px 9px rgba(110, 83, 145, 0.15);
+  transform: translateY(-1px);
+}
+
+.user-management-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.user-management-page .user-refresh-button {
+  min-height: 40px;
+  padding: 9px 16px;
+  border-color: #e1d9eb;
+  background: #ffffff;
+  color: #68557f;
+}
+
+.user-management-page .user-refresh-button:hover:not(:disabled) {
+  border-color: #b9a6cf;
+  background: #f7f3fb;
+  box-shadow: none;
+}
+
+/* ======================================================
+   FEEDBACK
+====================================================== */
+
+.user-feedback {
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.user-feedback-error {
+  border: 1px solid #f1cccc;
+  background: #fff5f5;
+  color: #a83f45;
+}
+
+.user-feedback-success {
+  border: 1px solid #cce8d5;
+  background: #f1faf4;
+  color: #287b48;
+}
+
+/* ======================================================
+   FILTERS
+====================================================== */
+
+.user-management-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 190px 190px;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 17px;
+  border: 1px solid #ebe7f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.user-management-page input:not([type='checkbox']),
+.user-management-page select {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #e1dbe9;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff;
+  color: #38313f;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.user-management-page input:focus,
+.user-management-page select:focus {
+  border-color: #9781b4;
+  box-shadow: 0 0 0 3px rgba(151, 129, 180, 0.13);
+}
+
+.user-management-page select:disabled {
+  background: #f5f3f7;
+  color: #9991a3;
+  cursor: not-allowed;
+}
+
+/* ======================================================
+   LOADING AND EMPTY STATES
+====================================================== */
+
+.user-management-loading,
+.user-empty-state {
+  padding: 42px 22px;
+  border: 1px solid #ebe7f0;
+  border-radius: 13px;
+  background: #ffffff;
+  color: #81798b;
+  text-align: center;
+  font-size: 13px;
+}
+
+.user-empty-state {
+  border-style: dashed;
+  border-color: #d9d0e3;
+}
+
+.user-empty-state h2 {
+  margin: 0;
+  color: #494052;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.user-empty-state p {
+  margin: 8px 0 0;
+  color: #898193;
+  font-size: 13px;
+}
+
+/* ======================================================
+   SIX-COLUMN USER TABLE
+====================================================== */
+
+.user-table-container {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #ebe7f0;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(48, 36, 65, 0.035);
+}
+
+.user-management-table {
+  width: 100%;
+  min-width: 1050px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.user-management-table th {
+  padding: 15px 13px;
+  border-bottom: 1px solid #eae5ef;
+  background: #f6f3f9;
+  color: #655873;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.user-management-table td {
+  padding: 16px 13px;
+  border-bottom: 1px solid #f0edf3;
+  color: #514a5b;
+  font-size: 12px;
+  line-height: 1.6;
+  vertical-align: middle;
+}
+
+.user-management-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.user-management-table tbody tr:hover {
+  background: #fcfbfd;
+}
+
+/* ======================================================
+   USER IDENTITY
+====================================================== */
+
+.user-identity-cell {
+  min-width: 190px;
+}
+
+.user-identity-cell strong {
+  display: block;
+  color: #38313f;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.user-identity-cell > span {
+  display: block;
+  margin-top: 3px;
+  color: #756d80;
+  overflow-wrap: anywhere;
+}
+
+.user-identity-cell small {
+  display: block;
+  margin-top: 6px;
+  color: #a09aaa;
+  font-size: 10px;
+}
+
+/* ======================================================
+   STATUS BADGES
+====================================================== */
+
+.user-management-table .status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.status-pending {
+  background: #fff5df;
+  color: #9b690c;
+}
+
+.status-active {
+  background: #e9f7ee;
+  color: #267a47;
+}
+
+.status-suspended {
+  background: #fff0f0;
+  color: #b43f45;
+}
+
+.status-inactive {
+  background: #f0edf3;
+  color: #71677d;
+}
+
+/* ======================================================
+   PROTECTED ORIGINAL SUPER ADMIN
+====================================================== */
+
+.user-protected-label {
+  display: block;
+  margin-top: 7px;
+  color: #705b89;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.user-action-placeholder {
+  color: #9b93a5;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ======================================================
+   ROLE CELL
+====================================================== */
+
+.user-role-cell {
+  min-width: 155px;
+}
+
+.user-role-cell > span {
+  display: block;
+  color: #443b50;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.user-management-page .user-change-role-button {
+  display: block;
+  min-height: 31px;
+  margin-top: 7px;
+  padding: 6px 10px;
+  border: 1px solid #e4dced;
+  background: #f7f3fb;
+  color: #705b89;
+  font-size: 10px;
+}
+
+.user-management-page .user-change-role-button:hover:not(:disabled) {
+  border-color: #c8b6db;
+  background: #eee7f5;
+  box-shadow: none;
+}
+
+.user-unsaved-label {
+  display: block;
+  margin-top: 6px;
+  color: #a16c16;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+/* ======================================================
+   SEPARATE ACTION COLUMNS
+====================================================== */
+
+.user-action-cell {
+  min-width: 115px;
+  white-space: nowrap;
+}
+
+.user-management-page .user-primary-action {
+  border-color: #9781b4;
+  background: #9781b4;
+  color: #ffffff;
+}
+
+.user-management-page .user-primary-action:hover:not(:disabled) {
+  background: #80699f;
+}
+
+.user-management-page .user-secondary-action {
+  border-color: #e6ddef;
+  background: #f3eff8;
+  color: #66517e;
+}
+
+.user-management-page .user-secondary-action:hover:not(:disabled) {
+  border-color: #d4c5e2;
+  background: #eae2f2;
+  color: #55416c;
+  box-shadow: none;
+}
+
+.user-management-page .user-delete-action {
+  border-color: #f0d5d5;
+  background: #fff4f4;
+  color: #ad4545;
+}
+
+.user-management-page .user-delete-action:hover:not(:disabled) {
+  border-color: #e9bcbc;
+  background: #ffeaea;
+  color: #963838;
+  box-shadow: none;
+}
+
+/* ======================================================
+   PAGINATION
+====================================================== */
+
+.user-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 13px 15px;
+  border: 1px solid #ebe7f0;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.user-pagination > span {
+  color: #81798b;
+  font-size: 12px;
+}
+
+.user-pagination > div {
+  display: flex;
+  gap: 8px;
+}
+
+.user-management-page .user-pagination button {
+  min-height: 36px;
+  padding: 7px 13px;
+  border: 1px solid #e4dced;
+  background: #f7f3fb;
+  color: #68557f;
+  font-size: 11px;
+}
+
+.user-management-page .user-pagination button:hover:not(:disabled) {
+  background: #eee7f5;
+  box-shadow: none;
+}
+
+/* ======================================================
+   ROLE ASSIGNMENT MODAL
+====================================================== */
+
+.user-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 24px;
+  background: rgba(34, 27, 43, 0.52);
+  backdrop-filter: blur(3px);
+}
+
+.user-role-modal {
+  width: 100%;
+  max-width: 490px;
+  max-height: min(90vh, 760px);
+  overflow-y: auto;
+  border: 1px solid #e9e2f0;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 18px 55px rgba(35, 25, 48, 0.22);
+  animation: user-modal-appear 0.18s ease-out;
+}
+
+@keyframes user-modal-appear {
+  from {
+    opacity: 0;
+    transform: translateY(9px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.user-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  border-bottom: 1px solid #eee9f3;
+}
+
+.user-modal-header h2 {
+  margin: 0;
+  color: #38313f;
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.user-modal-header p {
+  margin: 6px 0 0;
+  color: #81798b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.user-management-page .user-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34px;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid #eee8f4;
+  border-radius: 8px;
+  background: #faf8fc;
+  color: #71677d;
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.user-management-page .user-modal-close:hover:not(:disabled) {
+  background: #f0eaf6;
+  box-shadow: none;
+}
+
+.user-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 21px 22px;
+}
+
+.user-modal-body > label {
+  margin-top: 5px;
+  color: #655873;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.user-modal-body > select {
+  min-height: 42px;
+  font-size: 13px;
+}
+
+.user-modal-hint {
+  margin: 7px 0 0;
+  padding: 12px;
+  border: 1px solid #eae2f2;
+  border-radius: 9px;
+  background: #faf8fc;
+  color: #776b84;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* ======================================================
+   CATEGORY SELECTION
+====================================================== */
+
+.user-modal-category-section {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid #eae2f2;
+  border-radius: 10px;
+  background: #faf8fc;
+}
+
+.user-modal-category-section h3 {
+  margin: 0 0 10px;
+  color: #514361;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.user-modal-category-section > p {
+  margin: 0;
+  color: #92899c;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.user-modal-category-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.user-modal-category-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  border-radius: 7px;
+  color: #665d70;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.user-modal-category-list label:hover {
+  background: #f0eaf6;
+}
+
+.user-modal-category-list input[type='checkbox'] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #9781b4;
+  cursor: pointer;
+}
+
+.user-modal-category-list span {
+  overflow-wrap: anywhere;
+}
+
+.user-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 15px 22px 20px;
+  border-top: 1px solid #eee9f3;
+}
+
+.user-modal-footer .user-secondary-action {
+  border-color: #e6ddef;
+  background: #f3eff8;
+  color: #66517e;
+}
+
+.user-modal-footer .user-primary-action {
+  background: #9781b4;
+  color: #ffffff;
+}
+
+/* ======================================================
+   ACCESSIBILITY
+====================================================== */
+
+.user-management-page button:focus-visible,
+.user-management-page input:focus-visible,
+.user-management-page select:focus-visible {
+  outline: 2px solid #9781b4;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-management-page *,
+  .user-management-page *::before,
+  .user-management-page *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  .user-role-modal {
+    animation: none;
+  }
+}
+
+/* ======================================================
+   TABLET
+====================================================== */
+
+@media (max-width: 1000px) {
+  .user-management-page {
+    padding: 22px;
+  }
+
+  .user-management-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .user-management-filters input {
+    grid-column: 1 / -1;
+  }
+
+  .user-management-table {
+    min-width: 1050px;
+  }
+}
+
+/* ======================================================
+   PHONE — CARD-STYLE USER ROWS
+====================================================== */
+
+@media (max-width: 600px) {
+  .user-management-page {
+    padding: 15px;
+  }
+
+  .user-management-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .user-management-header h1 {
+    font-size: 22px;
+  }
+
+  .user-management-header p {
+    font-size: 13px;
+  }
+
+  .user-management-header .user-refresh-button {
+    width: 100%;
+  }
+
+  .user-management-filters {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 13px;
+  }
+
+  .user-management-filters input {
+    grid-column: auto;
+  }
+
+  /* Convert the desktop table into mobile user cards. */
+
+  .user-table-container {
+    overflow: visible;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .user-management-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border: none;
+  }
+
+  .user-management-table thead {
+    display: none;
+  }
+
+  .user-management-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .user-management-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 5px 14px;
+    border: 1px solid #ebe5f1;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 2px 7px rgba(48, 36, 65, 0.035);
+  }
+
+  .user-management-table tbody tr:hover {
+    background: #ffffff;
+  }
+
+  .user-management-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    padding: 12px 0;
+    border-bottom: 1px solid #f0edf3;
+    font-size: 12px;
+    text-align: right;
+  }
+
+  .user-management-table tbody td:last-child {
+    border-bottom: none;
+  }
+
+  .user-management-table tbody td::before {
+    flex: 0 0 112px;
+    color: #81798b;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.25px;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .user-management-table tbody td:nth-child(1) {
+    display: block;
+    padding: 15px 0;
+  }
+
+  .user-management-table tbody td:nth-child(1)::before {
+    display: none;
+  }
+
+  .user-management-table tbody td:nth-child(2)::before {
+    content: 'Status';
+  }
+
+  .user-management-table tbody td:nth-child(3)::before {
+    content: 'Role';
+  }
+
+  .user-management-table tbody td:nth-child(4)::before {
+    content: 'Approve';
+  }
+
+  .user-management-table tbody td:nth-child(5)::before {
+    content: 'Suspend / Reactivate';
+    flex-basis: 112px;
+  }
+
+  .user-management-table tbody td:nth-child(6)::before {
+    content: 'Delete';
+  }
+
+  .user-identity-cell {
+    min-width: 0;
+  }
+
+  .user-identity-cell strong {
+    font-size: 14px;
+  }
+
+  .user-identity-cell > span {
+    font-size: 12px;
+  }
+
+  .user-identity-cell small {
+    font-size: 10px;
+  }
+
+  .user-management-table .status-badge {
+    margin-left: auto;
+  }
+
+  .user-role-cell {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+  }
+
+  .user-role-cell > span {
+    text-align: right;
+  }
+
+  .user-role-cell .user-change-role-button,
+  .user-role-cell .user-primary-action {
+    margin-top: 5px;
+  }
+
+  .user-role-cell .user-unsaved-label {
+    width: 100%;
+    text-align: right;
+  }
+
+  .user-action-cell {
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .user-action-cell > button {
+    min-width: 105px;
+  }
+
+  .user-action-placeholder {
+    text-align: right;
+  }
+
+  /* Pagination */
+
+  .user-pagination {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 13px;
+  }
+
+  .user-pagination > div {
+    width: 100%;
+  }
+
+  .user-pagination button {
+    flex: 1;
+  }
+
+  /* Role modal */
+
+  .user-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .user-role-modal {
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .user-modal-header,
+  .user-modal-body {
+    padding-right: 17px;
+    padding-left: 17px;
+  }
+
+  .user-modal-footer {
+    padding-right: 17px;
+    padding-left: 17px;
+  }
+
+  .user-modal-footer button {
+    flex: 1;
+  }
+}
+
+/* ======================================================
+   VERY SMALL PHONES
+====================================================== */
+
+@media (max-width: 360px) {
+  .user-management-page {
+    padding: 10px;
+  }
+
+  .user-management-table tbody tr {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+
+  .user-management-table tbody td::before {
+    flex-basis: 88px;
+    font-size: 9px;
+  }
+
+  .user-management-page button {
+    font-size: 11px;
+  }
+
+  .user-action-cell > button {
+    min-width: 95px;
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+}
