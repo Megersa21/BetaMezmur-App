@@ -2,9 +2,11 @@ import type { Request, Response, NextFunction } from 'express';
 
 import {
   getActiveLanguages,
+  getAllLanguages,
   getActiveLanguageById,
   createLanguage as createLanguageService,
   updateLanguageById as updateLanguageService,
+  updateLanguageStatusById as updateLanguageStatusService,
 } from '../services/language.service.js';
 
 import {
@@ -12,6 +14,7 @@ import {
   getLanguageParamsSchema,
   createLanguageSchema,
   updateLanguageSchema,
+  updateLanguageStatusSchema,
 } from '../validators/language.validator.js';
 
 export async function listLanguages(
@@ -36,6 +39,35 @@ export async function listLanguages(
     res.status(200).json({
       success: true,
       message: 'Languages retrieved successfully.',
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function listAllLanguages(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validation = listLanguagesSchema.safeParse(req.query);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid pagination parameters.',
+        errors: validation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const result = await getAllLanguages(validation.data);
+
+    res.status(200).json({
+      success: true,
+      message: 'All languages retrieved successfully.',
       ...result,
     });
   } catch (error) {
@@ -182,6 +214,59 @@ export async function updateLanguage(
       return;
     }
 
+    next(error);
+  }
+}
+
+export async function updateLanguageStatus(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const paramsValidation = getLanguageParamsSchema.safeParse(req.params);
+
+    if (!paramsValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid language ID.',
+        errors: paramsValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const bodyValidation = updateLanguageStatusSchema.safeParse(req.body);
+
+    if (!bodyValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid language status.',
+        errors: bodyValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const language = await updateLanguageStatusService(
+      paramsValidation.data.id,
+      bodyValidation.data,
+    );
+
+    if (!language) {
+      res.status(404).json({
+        success: false,
+        message: 'Language not found.',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: language.isActive
+        ? 'Language activated successfully.'
+        : 'Language deactivated successfully.',
+      data: language,
+    });
+  } catch (error) {
     next(error);
   }
 }

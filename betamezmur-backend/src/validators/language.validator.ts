@@ -67,6 +67,12 @@ export const updateLanguageSchema = z
     },
   );
 
+export const updateLanguageStatusSchema = z.object({
+  isActive: z.boolean({
+    message: 'Language status must be true or false.',
+  }),
+});
+
 export type ListLanguagesQuery = z.infer<typeof listLanguagesSchema>;
 
 export type GetLanguageParams = z.infer<typeof getLanguageParamsSchema>;
@@ -74,3 +80,7 @@ export type GetLanguageParams = z.infer<typeof getLanguageParamsSchema>;
 export type CreateLanguageInput = z.infer<typeof createLanguageSchema>;
 
 export type UpdateLanguageInput = z.infer<typeof updateLanguageSchema>;
+
+export type UpdateLanguageStatusInput = z.infer<
+  typeof updateLanguageStatusSchema
+>;
