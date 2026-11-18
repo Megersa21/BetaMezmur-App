@@ -16,6 +16,7 @@ import './styles/category-form.css';
 import './styles/responsive.css';
 import { useAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
+import UserManagement from './components/users/UserManagement';
 import {
   categoriesApi,
   languagesApi,
@@ -94,6 +95,44 @@ const statusMap: Record<AdminHymnStatus, HymnStatus> = {
   REJECTED: 'Rejected',
 };
 
+/**
+ * Converts a backend language into one of the app's supported hymn languages.
+ * English is intentionally not included because it is currently an
+ * admin-interface language, not a hymn-content language.
+ */
+function resolveHymnLanguage(language: {
+  name: string;
+  code: string;
+}): Language | null {
+  const code = language.code.trim().toLowerCase();
+  const name = language.name.trim().toLowerCase();
+
+  if (code === 'om' || name.includes('oromo') || name.includes('afaan')) {
+    return 'Afaan Oromoo';
+  }
+
+  if (code === 'am' || name.includes('amharic')) {
+    return 'Amharic';
+  }
+
+  return null;
+}
+
+/**
+ * A non-Super Admin must have exactly one supported hymn-language assignment.
+ * An empty assignment, multiple assignments, or an unsupported language
+ * must not silently grant access to a default language.
+ */
+function getAssignedHymnLanguage(
+  languages: { name: string; code: string }[],
+): Language | null {
+  if (languages.length !== 1) {
+    return null;
+  }
+
+  return resolveHymnLanguage(languages[0]);
+}
+
 function getStatusLabel(
   status: HymnStatus,
   t: (key: TranslationKey) => string,
@@ -106,11 +145,13 @@ function getStatusLabel(
 function App() {
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
   const { user, accessToken, isLoading, logout } = useAuth();
+
   const [authPath, setAuthPath] = useState(() => window.location.pathname);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetToken, setResetToken] = useState(
     () => new URLSearchParams(window.location.search).get('token') ?? '',
   );
+
   useEffect(() => {
     function handlePopState() {
       setAuthPath(window.location.pathname);
@@ -129,7 +170,7 @@ function App() {
     setAuthPath(path);
     setShowForgotPassword(false);
   }
-  const [language] = useState<Language>('Afaan Oromoo');
+
   const [activePage, setActivePage] = useState<Page>('Dashboard');
   const [categories, setCategories] = useState<Category[]>([]);
   const [adminCategories, setAdminCategories] = useState<AdminCategory[]>([]);
@@ -244,7 +285,7 @@ function App() {
     };
   }, [user, accessToken]);
 
-  // Load up to 100 hymns from the backend for admin pages.
+  // Load hymns from the backend.
   useEffect(() => {
     if (!user || !accessToken) {
       setHymnsLoading(false);
@@ -276,26 +317,31 @@ function App() {
               ? 'Language Admin'
               : 'Minor Admin';
 
-        const mappedHymns: Hymn[] = result.data.map((item) => {
-          const languageName = item.languageName.toLowerCase();
+        const mappedHymns: Hymn[] = result.data.flatMap((item) => {
+          const hymnLanguage = resolveHymnLanguage({
+            name: item.languageName,
+            code: '',
+          });
 
-          const hymnLanguage: Language =
-            languageName.includes('oromo') || languageName.includes('afaan')
-              ? 'Afaan Oromoo'
-              : 'Amharic';
+          // Do not incorrectly treat an unsupported language as Amharic.
+          if (!hymnLanguage) {
+            return [];
+          }
 
-          return {
-            id: item.hymnId,
-            title: item.title,
-            language: hymnLanguage,
-            category: '—',
-            lyrics: item.lyrics,
-            source: '',
-            permissionConfirmed: false,
-            status: statusMap[item.status],
-            createdBy:
-              item.createdBy === currentUser.id ? currentRole : 'Unknown',
-          };
+          return [
+            {
+              id: item.hymnId,
+              title: item.title,
+              language: hymnLanguage,
+              category: '—',
+              lyrics: item.lyrics,
+              source: '',
+              permissionConfirmed: false,
+              status: statusMap[item.status],
+              createdBy:
+                item.createdBy === currentUser.id ? currentRole : 'Unknown',
+            },
+          ];
         });
 
         setHymns(mappedHymns);
@@ -368,12 +414,24 @@ function App() {
 
     return <LoginPage onForgotPassword={() => setShowForgotPassword(true)} />;
   }
+
   const role: Role =
     user.role === 'SUPER_ADMIN'
       ? 'Super Admin'
       : user.role === 'LANGUAGE_ADMIN'
         ? 'Language Admin'
         : 'Minor Admin';
+
+  // Super Admin can manage both hymn languages.
+  // Every other admin must have exactly one assigned hymn language.
+  const assignedHymnLanguage = getAssignedHymnLanguage(user.languages);
+
+  const hasHymnLanguageAssignment =
+    role === 'Super Admin' || assignedHymnLanguage !== null;
+
+  // This fallback is only for components that require a Language value.
+  // Access is separately blocked when a non-Super Admin has no valid assignment.
+  const language: Language = assignedHymnLanguage ?? 'Afaan Oromoo';
 
   const menuItems: { name: Page; icon: string }[] = [
     { name: 'Dashboard', icon: '▦' },
@@ -382,7 +440,7 @@ function App() {
       ? [{ name: 'Categories' as Page, icon: '▤' }]
       : []),
 
-    { name: 'Manage Hymns', icon: '' },
+    { name: 'Manage Hymns', icon: '📖' },
 
     ...(role === 'Super Admin'
       ? [
@@ -402,7 +460,6 @@ function App() {
 
   function navigate(page: Page) {
     setActivePage(page);
-
     setShowCategoryForm(false);
     setShowHymnForm(false);
     setEditingHymn(null);
@@ -503,7 +560,6 @@ function App() {
         });
       }
 
-      // Reload the latest categories from the backend.
       const result = await categoriesApi.listAdminCategories(accessToken, {
         page: 1,
         limit: 100,
@@ -547,7 +603,9 @@ function App() {
   function canEditHymn(hymn: Hymn) {
     if (role === 'Super Admin') return true;
 
-    if (hymn.language !== language) return false;
+    if (!assignedHymnLanguage) return false;
+
+    if (hymn.language !== assignedHymnLanguage) return false;
 
     if (role === 'Language Admin') return true;
 
@@ -571,6 +629,18 @@ function App() {
   }
 
   function saveHymn(values: HymnValues) {
+    if (
+      role !== 'Super Admin' &&
+      (!assignedHymnLanguage || values.language !== assignedHymnLanguage)
+    ) {
+      setHymnsError(
+        'You can only manage hymns in your assigned language. Contact the Super Admin if your assignment is incorrect.',
+      );
+      return;
+    }
+
+    setHymnsError('');
+
     if (!editingHymn) {
       setHymns((previous) => [
         {
@@ -861,6 +931,30 @@ function App() {
                         <option value="am">አማርኛ</option>
                         <option value="om">Afaan Oromoo</option>
                       </select>
+                      <div className="mobile-account-section">
+                        <div className="mobile-account-info">
+                          <div className="mobile-account-avatar">
+                            {user.fullName.charAt(0).toUpperCase()}
+                          </div>
+
+                          <div>
+                            <strong>{user.fullName}</strong>
+                            <span>{t(roleKeys[role])}</span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="mobile-logout-button"
+                          onClick={() => {
+                            setIsMoreMenuOpen(false);
+                            void handleLogout();
+                          }}
+                          disabled={isLoggingOut}
+                        >
+                          {isLoggingOut ? 'Logging out...' : 'Logout'}
+                        </button>
+                      </div>
                     </label>
                   </div>
                 </>
@@ -895,6 +989,16 @@ function App() {
           </p>
         )}
 
+        {!hasHymnLanguageAssignment && (
+          <div className="content-card" role="alert">
+            <p className="form-error">
+              Your account must have exactly one valid hymn language assigned
+              (Amharic or Afaan Oromoo). Hymn management is unavailable until
+              the Super Admin corrects your language assignment.
+            </p>
+          </div>
+        )}
+
         {hymnsLoading && (
           <p className="form-hint">Loading hymns from the server...</p>
         )}
@@ -904,6 +1008,7 @@ function App() {
             {hymnsError}
           </p>
         )}
+
         {activePage === 'Categories' && categoriesLoading && (
           <p className="form-hint">Loading categories from the server...</p>
         )}
@@ -918,6 +1023,7 @@ function App() {
           <Dashboard
             role={role}
             language={language}
+            hasHymnLanguageAssignment={hasHymnLanguageAssignment}
             categoriesCount={categories.length}
             hymns={hymns}
             onNavigate={navigate}
@@ -950,7 +1056,18 @@ function App() {
           ))}
 
         {activePage === 'Manage Hymns' &&
-          (showHymnForm ? (
+          (!hasHymnLanguageAssignment ? (
+            <section className="page-content">
+              <div className="content-card">
+                <h2>{t('manageHymns')}</h2>
+                <p className="form-error">
+                  Hymn management is disabled because your account does not have
+                  exactly one valid assigned hymn language. Please contact the
+                  Super Admin.
+                </p>
+              </div>
+            </section>
+          ) : showHymnForm ? (
             <HymnForm
               key={editingHymn?.id ?? 'new-hymn'}
               role={role}
@@ -982,10 +1099,15 @@ function App() {
           <ApprovalRequests hymns={hymns} onDecision={handleApprovalDecision} />
         )}
 
+        {activePage === 'User Management' && role === 'Super Admin' && (
+          <UserManagement />
+        )}
+
         {activePage !== 'Dashboard' &&
           activePage !== 'Categories' &&
           activePage !== 'Manage Hymns' &&
-          activePage !== 'Approval Requests' && (
+          activePage !== 'Approval Requests' &&
+          activePage !== 'User Management' && (
             <PlaceholderPage
               page={activePage}
               role={role}
@@ -1000,12 +1122,14 @@ function App() {
 function Dashboard({
   role,
   language,
+  hasHymnLanguageAssignment,
   categoriesCount,
   hymns,
   onNavigate,
 }: {
   role: Role;
   language: Language;
+  hasHymnLanguageAssignment: boolean;
   categoriesCount: number;
   hymns: Hymn[];
   onNavigate: (page: Page) => void;
@@ -1017,7 +1141,9 @@ function Dashboard({
 
   const visibleHymns = isSuperAdmin
     ? hymns
-    : hymns.filter((hymn) => hymn.language === language);
+    : hasHymnLanguageAssignment
+      ? hymns.filter((hymn) => hymn.language === language)
+      : [];
 
   const stats = isSuperAdmin
     ? [
@@ -1099,7 +1225,9 @@ function Dashboard({
           <p>
             {isSuperAdmin
               ? t('overseeContent')
-              : t('manageLanguageContent', { language })}
+              : hasHymnLanguageAssignment
+                ? t('manageLanguageContent', { language })
+                : 'Your hymn-language assignment is missing or invalid.'}
           </p>
         </div>
         <div className="welcome-icon" aria-hidden="true">
@@ -1299,7 +1427,6 @@ function CategoryForm({
   );
 
   const [oromoName, setOromoName] = useState(initialCategory?.oromoName ?? '');
-
   const [error, setError] = useState('');
 
   const isEditing = initialCategory !== null;
@@ -1415,7 +1542,6 @@ function HymnForm({
   );
 
   const [lyrics, setLyrics] = useState(initialHymn?.lyrics ?? '');
-
   const [source, setSource] = useState(initialHymn?.source ?? '');
 
   const [permissionConfirmed, setPermissionConfirmed] = useState(

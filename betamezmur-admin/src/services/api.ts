@@ -20,6 +20,11 @@ export type AuthUser = {
   email: string;
   role: 'SUPER_ADMIN' | 'LANGUAGE_ADMIN' | 'MINOR_ADMIN';
   status: 'ACTIVE';
+  languages: {
+    id: string;
+    name: string;
+    code: string;
+  }[];
 };
 
 export type AuthData = {
@@ -28,12 +33,14 @@ export type AuthData = {
   expiresIn: number;
   user: AuthUser;
 };
+
 export type AdminRegistrationData = {
   id: string;
   fullName: string;
   email: string;
   status: 'PENDING';
 };
+
 export type PaginatedResponse<T> = {
   data: T[];
   pagination: {
@@ -489,6 +496,10 @@ export type ManagedUser = {
     name: string;
     code: string;
   }[];
+  categories: {
+    id: string;
+    name: string;
+  }[];
 };
 
 export type UserFilters = {
@@ -497,6 +508,17 @@ export type UserFilters = {
   q?: string;
   role?: ManagedUserRole;
   status?: ManagedUserStatus;
+};
+export type ApproveUserInput = {
+  role: ManagedUserRole;
+  languageIds: string[];
+  categoryIds: string[];
+};
+
+export type UpdateUserRoleInput = {
+  role: ManagedUserRole;
+  languageIds: string[];
+  categoryIds: string[];
 };
 
 // ======================================================
@@ -547,5 +569,75 @@ export const usersApi = {
       data: response.data,
       pagination: response.pagination,
     };
+  },
+
+  async approveUser(
+    accessToken: string,
+    userId: string,
+    input: ApproveUserInput,
+  ): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/admin/users/${encodeURIComponent(userId)}/approve`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  async updateUserRole(
+    accessToken: string,
+    userId: string,
+    input: UpdateUserRoleInput,
+  ): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/admin/users/${encodeURIComponent(userId)}/role`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  async suspendUser(accessToken: string, userId: string): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/admin/users/${encodeURIComponent(userId)}/suspend`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+  },
+
+  async reactivateUser(accessToken: string, userId: string): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/admin/users/${encodeURIComponent(userId)}/reactivate`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+  },
+
+  async deleteUser(accessToken: string, userId: string): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/admin/users/${encodeURIComponent(userId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
   },
 };
