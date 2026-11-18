@@ -47,6 +47,8 @@ type Page =
 
 type Hymn = {
   id: string | number;
+  translationId?: string;
+  revisionId?: string;
   title: string;
   language: Language;
   category: string;
@@ -334,6 +336,8 @@ function App() {
           return [
             {
               id: item.hymnId,
+              translationId: item.translationId,
+              revisionId: item.revisionId,
               title: item.title,
               language: hymnLanguage,
               category: '—',
@@ -681,48 +685,53 @@ function App() {
     setShowHymnForm(false);
   }
 
-  function handleApprovalDecision(id: string | number, approved: boolean) {
-    setHymns((previous) => {
-      const submitted = previous.find((hymn) => hymn.id === id);
+  async function handleApprovalDecision(
+    id: string | number,
+    approved: boolean,
+  ) {
+    if (!accessToken) {
+      setHymnsError('Your session has expired. Please log in again.');
+      return;
+    }
 
-      if (!submitted) return previous;
+    const submitted = hymns.find((hymn) => hymn.id === id);
 
-      if (submitted.revisionOf !== undefined) {
-        if (approved) {
-          return previous
-            .map((hymn) =>
-              hymn.id === submitted.revisionOf
-                ? {
-                    ...hymn,
-                    title: submitted.title,
-                    language: submitted.language,
-                    category: submitted.category,
-                    lyrics: submitted.lyrics,
-                    source: submitted.source,
-                    permissionConfirmed: submitted.permissionConfirmed,
-                    status: 'Published' as HymnStatus,
-                  }
-                : hymn,
-            )
-            .filter((hymn) => hymn.id !== id);
-        }
+    if (!submitted) return;
 
-        return previous.map((hymn) =>
-          hymn.id === id ? { ...hymn, status: 'Draft' as HymnStatus } : hymn,
+    setHymnsError('');
+
+    try {
+      if (approved) {
+        await hymnsApi.approveRevision(
+          accessToken,
+          submitted.translationId!,
+          submitted.revisionId!,
+        );
+      } else {
+        await hymnsApi.rejectRevision(
+          accessToken,
+          submitted.translationId!,
+          submitted.revisionId!,
         );
       }
 
-      return previous.map((hymn) =>
-        hymn.id === id
-          ? {
-              ...hymn,
-              status: approved
-                ? ('Published' as HymnStatus)
-                : ('Draft' as HymnStatus),
-            }
-          : hymn,
+      setHymns((previous) =>
+        previous.map((hymn) =>
+          hymn.id === id
+            ? {
+                ...hymn,
+                status: approved ? 'Published' : 'Rejected',
+              }
+            : hymn,
+        ),
       );
-    });
+    } catch (error) {
+      setHymnsError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to process the approval decision.',
+      );
+    }
   }
 
   function changeInterfaceLanguage(value: string) {

@@ -575,6 +575,41 @@ export const hymnsApi = {
       pagination: response.pagination,
     };
   },
+  async approveRevision(
+    accessToken: string,
+    translationId: string,
+    revisionId: string,
+    reviewNotes?: string,
+  ): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/hymns/translations/${encodeURIComponent(translationId)}/revisions/${encodeURIComponent(revisionId)}/approve`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ reviewNotes }),
+      },
+    );
+  },
+
+  async rejectRevision(
+    accessToken: string,
+    translationId: string,
+    revisionId: string,
+    reviewNotes?: string,
+  ): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/hymns/translations/${encodeURIComponent(translationId)}/revisions/${encodeURIComponent(revisionId)}/reject`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ reviewNotes }),
+      },
+    );
+  },
 };
 
 // ======================================================
