@@ -6,6 +6,7 @@ import type { PoolClient } from 'pg';
 import { pool } from '../config/database.js';
 
 const SALT_ROUNDS = 12;
+
 const ACCESS_TOKEN_EXPIRES_IN = (process.env.JWT_ACCESS_EXPIRES_IN ||
   '15m') as SignOptions['expiresIn'];
 
@@ -13,11 +14,18 @@ const REFRESH_TOKEN_EXPIRES_DAYS = Number(
   process.env.REFRESH_TOKEN_EXPIRES_DAYS || 30,
 );
 
+export interface AuthLanguage {
+  id: string;
+  name: string;
+  code: string;
+}
+
 export interface AuthUser {
   id: string;
   fullName: string;
   email: string;
   role: string;
+  languages: AuthLanguage[];
 }
 
 export interface AuthTokens {
@@ -100,12 +108,14 @@ function mapUser(row: {
   full_name: string;
   email: string;
   role: string;
+  languages?: AuthLanguage[] | null;
 }): AuthUser {
   return {
     id: row.id,
     fullName: row.full_name,
     email: row.email,
     role: row.role,
+    languages: row.languages ?? [],
   };
 }
 
@@ -137,6 +147,7 @@ async function insertRefreshSession(
 
   return String(result.rows[0].id);
 }
+
 export async function registerUser(input: {
   fullName: string;
   email: string;
@@ -294,14 +305,39 @@ export async function loginUser(input: {
 
   const result = await pool.query(
     `SELECT
-       u.id,
+       u.id::text AS id,
        u.full_name,
        u.email,
        u.password_hash,
        u.status,
-       r.name AS role
+       r.name AS role,
+       COALESCE(language_data.languages, '[]'::json) AS languages
      FROM users u
      INNER JOIN roles r ON r.id = u.role_id
+
+     LEFT JOIN LATERAL (
+       SELECT
+         json_agg(
+           json_build_object(
+             'id', l.id::text,
+             'name', l.name,
+             'code', l.code
+           )
+           ORDER BY l.name
+         ) AS languages
+       FROM languages l
+       WHERE r.name = 'LANGUAGE_ADMIN'
+         AND (
+           l.code = 'en'
+           OR EXISTS (
+             SELECT 1
+             FROM language_admins la
+             WHERE la.user_id = u.id
+               AND la.language_id = l.id
+           )
+         )
+     ) AS language_data ON TRUE
+
      WHERE u.email = $1`,
     [email],
   );
@@ -388,7 +424,6 @@ export async function refreshUserSession(
       const session = sessionResult.rows[0];
 
       if (session.revoked_at) {
-        // A rotated token was reused. Revoke every session in its family.
         await client.query(
           `UPDATE refresh_token_sessions
            SET revoked_at = COALESCE(revoked_at, NOW()),
@@ -414,13 +449,38 @@ export async function refreshUserSession(
       } else {
         const userResult = await client.query(
           `SELECT
-             u.id,
+             u.id::text AS id,
              u.full_name,
              u.email,
              u.status,
-             r.name AS role
+             r.name AS role,
+             COALESCE(language_data.languages, '[]'::json) AS languages
            FROM users u
            INNER JOIN roles r ON r.id = u.role_id
+
+           LEFT JOIN LATERAL (
+             SELECT
+               json_agg(
+                 json_build_object(
+                   'id', l.id::text,
+                   'name', l.name,
+                   'code', l.code
+                 )
+                 ORDER BY l.name
+               ) AS languages
+             FROM languages l
+             WHERE r.name = 'LANGUAGE_ADMIN'
+               AND (
+                 l.code = 'en'
+                 OR EXISTS (
+                   SELECT 1
+                   FROM language_admins la
+                   WHERE la.user_id = u.id
+                     AND la.language_id = l.id
+                 )
+               )
+           ) AS language_data ON TRUE
+
            WHERE u.id = $1
            FOR UPDATE OF u`,
           [session.user_id],
