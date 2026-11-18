@@ -28,6 +28,7 @@ import {
 import ForgotPasswordPage from './auth/ForgotPasswordPage';
 import ResetPasswordPage from './auth/ResetPasswordPage';
 import RegistrationPage from './auth/RegistrationPage';
+import LanguageManagement from './components/languages/LanguageManagement';
 
 type Role = 'Super Admin' | 'Language Admin' | 'Minor Admin';
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published' | 'Rejected';
@@ -39,6 +40,7 @@ type Page =
   | 'Approval Requests'
   | 'User Management'
   | 'Archived Hymns'
+  | 'Language Management'
   | 'Audit Logs'
   | 'Notifications'
   | 'Settings';
@@ -64,6 +66,7 @@ const pageKeys: Record<Page, TranslationKey> = {
   'Manage Hymns': 'manageHymns',
   'Approval Requests': 'approvalRequests',
   'User Management': 'userManagement',
+  'Language Management': 'languageManagement',
   'Archived Hymns': 'archivedHymns',
   'Audit Logs': 'auditLogs',
   Notifications: 'notifications',
@@ -446,6 +449,7 @@ function App() {
       ? [
           { name: 'Approval Requests' as Page, icon: '✓' },
           { name: 'User Management' as Page, icon: '♙' },
+          { name: 'Language Management' as Page, icon: '🌐' },
         ]
       : []),
 
@@ -1102,12 +1106,16 @@ function App() {
         {activePage === 'User Management' && role === 'Super Admin' && (
           <UserManagement />
         )}
+        {activePage === 'Language Management' && role === 'Super Admin' && (
+          <LanguageManagement />
+        )}
 
         {activePage !== 'Dashboard' &&
           activePage !== 'Categories' &&
           activePage !== 'Manage Hymns' &&
           activePage !== 'Approval Requests' &&
-          activePage !== 'User Management' && (
+          activePage !== 'User Management' &&
+          activePage !== 'Language Management' && (
             <PlaceholderPage
               page={activePage}
               role={role}
