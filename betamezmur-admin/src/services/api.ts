@@ -277,7 +277,12 @@ export const authApi = {
 // LANGUAGES API
 // ======================================================
 
+// ======================================================
+// LANGUAGES API
+// ======================================================
+
 export const languagesApi = {
+  // Public: retrieve active languages only.
   async listLanguages(): Promise<Language[]> {
     const response = await request<
       ApiResponse<Language[]> & {
@@ -286,6 +291,107 @@ export const languagesApi = {
     >('/languages', {
       method: 'GET',
     });
+
+    return response.data;
+  },
+
+  // Super Admin: retrieve all languages, including inactive ones.
+  async listAllLanguages(
+    accessToken: string,
+    filters: {
+      page?: number;
+      limit?: number;
+    } = {},
+  ): Promise<PaginatedResponse<Language>> {
+    const params = new URLSearchParams();
+
+    if (filters.page !== undefined) {
+      params.set('page', String(filters.page));
+    }
+
+    if (filters.limit !== undefined) {
+      params.set('limit', String(filters.limit));
+    }
+
+    const query = params.toString();
+
+    const response = await request<
+      ApiResponse<Language[]> & {
+        pagination: PaginatedResponse<Language>['pagination'];
+      }
+    >(`/languages/admin${query ? `?${query}` : ''}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return {
+      data: response.data,
+      pagination: response.pagination,
+    };
+  },
+
+  // Super Admin: create a language.
+  async createLanguage(
+    accessToken: string,
+    input: {
+      name: string;
+      nativeName: string;
+      code: string;
+    },
+  ): Promise<Language> {
+    const response = await request<ApiResponse<Language>>('/languages', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(input),
+    });
+
+    return response.data;
+  },
+
+  // Super Admin: update language information.
+  async updateLanguage(
+    accessToken: string,
+    languageId: string,
+    input: {
+      name?: string;
+      nativeName?: string;
+      code?: string;
+    },
+  ): Promise<Language> {
+    const response = await request<ApiResponse<Language>>(
+      `/languages/${encodeURIComponent(languageId)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(input),
+      },
+    );
+
+    return response.data;
+  },
+
+  // Super Admin: activate or deactivate a language.
+  async updateLanguageStatus(
+    accessToken: string,
+    languageId: string,
+    isActive: boolean,
+  ): Promise<Language> {
+    const response = await request<ApiResponse<Language>>(
+      `/languages/${encodeURIComponent(languageId)}/status`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ isActive }),
+      },
+    );
 
     return response.data;
   },
