@@ -1,0 +1,204 @@
+﻿
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\middleware\authorize.middleware.ts
+LINE: 17
+CODE: export function authorize(...allowedRoles: UserRole[]) {
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\middleware\language-access.middleware.ts
+LINE: 25
+CODE: export function requireLanguageAccess(paramName = 'languageId') {
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\middleware\language-access.middleware.ts
+LINE: 88
+CODE: export function requireTranslationLanguageAccess(paramName = 'translationId') {
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\admin-invitation.routes.ts
+LINE: 23
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\admin-invitation.routes.ts
+LINE: 31
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\admin-invitation.routes.ts
+LINE: 42
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\category.routes.ts
+LINE: 17
+CODE: import { requireLanguageAccess } from '../middleware/language-access.middleware.js';
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\category.routes.ts
+LINE: 30
+CODE: authorize('SUPER_ADMIN', 'ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\category.routes.ts
+LINE: 42
+CODE: authorize('SUPER_ADMIN', 'ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\category.routes.ts
+LINE: 49
+CODE: authorize('SUPER_ADMIN', 'ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\category.routes.ts
+LINE: 57
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\category.routes.ts
+LINE: 58
+CODE: requireLanguageAccess('languageId'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\category.routes.ts
+LINE: 65
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\category.routes.ts
+LINE: 66
+CODE: requireLanguageAccess('languageId'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn-category.routes.ts
+LINE: 21
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn-category.routes.ts
+LINE: 29
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 23
+CODE: requireLanguageAccess,
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 24
+CODE: requireTranslationLanguageAccess,
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 51
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 52
+CODE: requireLanguageAccess('languageId'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 60
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 68
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 69
+CODE: requireTranslationLanguageAccess('translationId'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 77
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 78
+CODE: requireTranslationLanguageAccess('translationId'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 86
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 87
+CODE: requireTranslationLanguageAccess('translationId'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 95
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 96
+CODE: requireTranslationLanguageAccess('translationId'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 104
+CODE: authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 105
+CODE: requireTranslationLanguageAccess('translationId'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 113
+CODE: authorize('SUPER_ADMIN', 'ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\hymn.routes.ts
+LINE: 121
+CODE: authorize('SUPER_ADMIN', 'ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\language.routes.ts
+LINE: 24
+CODE: authorize('SUPER_ADMIN', 'ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\language.routes.ts
+LINE: 31
+CODE: authorize('SUPER_ADMIN', 'ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\language.routes.ts
+LINE: 38
+CODE: authorize('SUPER_ADMIN', 'ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\language.routes.ts
+LINE: 45
+CODE: authorize('SUPER_ADMIN', 'ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\user-management.routes.ts
+LINE: 21
+CODE: router.get('/', authorize('SUPER_ADMIN', 'ADMIN'), getUsers);
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\user-management.routes.ts
+LINE: 24
+CODE: router.patch('/:id/approve', authorize('SUPER_ADMIN'), approveUser);
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\user-management.routes.ts
+LINE: 25
+CODE: router.patch('/:id/role', authorize('SUPER_ADMIN'), changeUserRole);
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\user-management.routes.ts
+LINE: 28
+CODE: router.patch('/:id/suspend', authorize('SUPER_ADMIN'), suspendManagedUser);
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\user-management.routes.ts
+LINE: 32
+CODE: authorize('SUPER_ADMIN'),
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\routes\user-management.routes.ts
+LINE: 37
+CODE: router.delete('/:id', authorize('SUPER_ADMIN'), deleteManagedUser);
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\services\admin-invitation.service.ts
+LINE: 337
+CODE: invitation.role === 'LANGUAGE_ADMIN' ? 'language_admins' : 'minor_admins';
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\services\auth.service.ts
+LINE: 342
+CODE: FROM minor_admins ma
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\services\auth.service.ts
+LINE: 493
+CODE: FROM minor_admins ma
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\services\user-management.service.ts
+LINE: 138
+CODE: FROM minor_admins
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\services\user-management.service.ts
+LINE: 153
+CODE: FROM minor_admin_categories mca
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\services\user-management.service.ts
+LINE: 315
+CODE: `DELETE FROM minor_admins
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\services\user-management.service.ts
+LINE: 338
+CODE: `INSERT INTO minor_admins (user_id, language_id)
+
+FILE: C:\Users\Junior\Downloads\Flutter App\betamezmur\betamezmur-backend\src\services\user-management.service.ts
+LINE: 345
+CODE: `INSERT INTO minor_admin_categories
