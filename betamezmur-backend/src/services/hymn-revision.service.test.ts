@@ -117,6 +117,7 @@ async function runTests(): Promise<void> {
     await submitTranslationRevision(
       first.translationId,
       second.revisionId,
+      testUserId,
       testPool,
     );
 
@@ -202,6 +203,7 @@ async function runTests(): Promise<void> {
     await submitTranslationRevision(
       first.translationId,
       third.revisionId,
+      testUserId,
       testPool,
     );
 
@@ -384,6 +386,7 @@ async function runTests(): Promise<void> {
     // TEST 11: Verify revision history while hymn is deleted.
     const history = await getTranslationRevisionHistory(
       first.translationId,
+      testUserId,
       testPool,
     );
 
@@ -452,6 +455,7 @@ async function runTests(): Promise<void> {
     // TEST 14: Verify revision history after restoration.
     const finalHistory = await getTranslationRevisionHistory(
       first.translationId,
+      testUserId,
       testPool,
     );
 

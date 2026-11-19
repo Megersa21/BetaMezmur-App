@@ -19,17 +19,16 @@ import {
   createTranslationRevisionSchema,
   reviewRevisionSchema,
   listAdminHymnsQuerySchema,
+  listPublishedHymnsQuerySchema,
+  searchPublishedHymnsQuerySchema,
 } from '../validators/hymn.validator.js';
+
 import {
   getPublishedHymnsByLanguage,
   getPublishedHymnById,
   searchPublishedHymnsByLanguage,
   getAdminHymns,
 } from '../services/hymn-query.service.js';
-import {
-  listPublishedHymnsQuerySchema,
-  searchPublishedHymnsQuerySchema,
-} from '../validators/hymn.validator.js';
 
 // ======================================================
 // CREATE HYMN WITH INITIAL TRANSLATION
@@ -231,6 +230,7 @@ export async function getPublishedHymnsByLanguageController(
     next(error);
   }
 }
+
 // ======================================================
 // SEARCH PUBLISHED HYMNS BY LANGUAGE
 // ======================================================
@@ -289,6 +289,7 @@ export async function searchPublishedHymnsController(
     next(error);
   }
 }
+
 // ======================================================
 // GET INDIVIDUAL PUBLISHED HYMN
 // ======================================================
@@ -377,6 +378,7 @@ export async function submitTranslationRevision(
     const result = await submitTranslationRevisionService(
       validation.data.translationId,
       validation.data.revisionId,
+      req.user.id,
     );
 
     res.status(200).json({
@@ -461,6 +463,7 @@ export async function approveTranslationRevision(
     next(error);
   }
 }
+
 // ======================================================
 // REJECT TRANSLATION REVISION
 // ======================================================
@@ -525,24 +528,39 @@ export async function rejectTranslationRevision(
     next(error);
   }
 }
+
+// ======================================================
+// GET TRANSLATION REVISION HISTORY
+// ======================================================
+
 export async function getTranslationRevisionHistoryController(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
     const params = getTranslationParamsSchema.safeParse(req.params);
 
     if (!params.success) {
       res.status(400).json({
         success: false,
         message: 'Invalid translation ID.',
+        errors: params.error.flatten().fieldErrors,
       });
       return;
     }
 
     const revisions = await getTranslationRevisionHistory(
       params.data.translationId,
+      req.user.id,
     );
 
     res.status(200).json({
@@ -550,9 +568,18 @@ export async function getTranslationRevisionHistoryController(
       data: revisions,
     });
   } catch (error) {
+    if (error instanceof HymnRevisionError) {
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
     next(error);
   }
 }
+
 // ======================================================
 // LIST ADMIN HYMNS
 // ======================================================

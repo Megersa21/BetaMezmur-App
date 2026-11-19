@@ -3,24 +3,12 @@ import { pool } from '../config/database.js';
 
 async function isLanguageAssigned(
   userId: string,
-  role: string,
   languageId: string,
 ): Promise<boolean> {
-  const assignmentTable =
-    role === 'LANGUAGE_ADMIN'
-      ? 'language_admins'
-      : role === 'MINOR_ADMIN'
-        ? 'minor_admins'
-        : null;
-
-  if (!assignmentTable) {
-    return false;
-  }
-
   const result = await pool.query(
     `SELECT EXISTS (
        SELECT 1
-       FROM ${assignmentTable}
+       FROM language_admins
        WHERE user_id = $1
          AND language_id = $2
      ) AS is_assigned`,
@@ -28,6 +16,10 @@ async function isLanguageAssigned(
   );
 
   return result.rows[0].is_assigned === true;
+}
+
+function hasGlobalLanguageAccess(role: string): boolean {
+  return role === 'SUPER_ADMIN' || role === 'ADMIN';
 }
 
 export function requireLanguageAccess(paramName = 'languageId') {
@@ -71,16 +63,12 @@ export function requireLanguageAccess(paramName = 'languageId') {
         return;
       }
 
-      if (req.user.role === 'SUPER_ADMIN') {
+      if (hasGlobalLanguageAccess(req.user.role)) {
         next();
         return;
       }
 
-      const isAssigned = await isLanguageAssigned(
-        req.user.id,
-        req.user.role,
-        languageId,
-      );
+      const isAssigned = await isLanguageAssigned(req.user.id, languageId);
 
       if (isAssigned) {
         next();
@@ -144,14 +132,13 @@ export function requireTranslationLanguageAccess(paramName = 'translationId') {
         return;
       }
 
-      if (req.user.role === 'SUPER_ADMIN') {
+      if (hasGlobalLanguageAccess(req.user.role)) {
         next();
         return;
       }
 
       const isAssigned = await isLanguageAssigned(
         req.user.id,
-        req.user.role,
         String(result.rows[0].language_id),
       );
 

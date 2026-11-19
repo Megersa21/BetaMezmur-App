@@ -558,6 +558,7 @@ export async function createTranslationRevision(
 export async function submitTranslationRevision(
   translationId: string,
   revisionId: string,
+  submittedBy: string,
   db: DatabasePool = pool,
 ): Promise<{
   translationId: string;
@@ -566,6 +567,7 @@ export async function submitTranslationRevision(
 }> {
   validatePositiveId(translationId, 'translation ID');
   validatePositiveId(revisionId, 'revision ID');
+  validatePositiveId(submittedBy, 'submitter ID');
 
   const client = await db.connect();
   let transactionStarted = false;
@@ -577,6 +579,22 @@ export async function submitTranslationRevision(
     const translation = await lockTranslationContext(client, translationId, {
       deletedHymnMessage: 'Cannot submit a revision for a deleted hymn.',
     });
+    const submitterResult = await client.query(
+      `
+    SELECT id
+    FROM users
+    WHERE id = $1
+      AND status = 'ACTIVE'
+    FOR SHARE;
+  `,
+      [submittedBy],
+    );
+
+    if (submitterResult.rowCount === 0) {
+      throw new HymnRevisionError(
+        'The submitter does not exist or is inactive.',
+      );
+    }
 
     if (translation.current_revision_id !== revisionId) {
       throw new HymnRevisionError(
@@ -1023,9 +1041,27 @@ export async function rejectTranslationRevision(
  */
 export async function getTranslationRevisionHistory(
   translationId: string,
+  requestedBy: string,
   db: DatabasePool = pool,
 ): Promise<TranslationRevisionHistoryItem[]> {
   validatePositiveId(translationId, 'translation ID');
+  validatePositiveId(requestedBy, 'requesting user ID');
+
+  const userResult = await db.query(
+    `
+    SELECT id
+    FROM users
+    WHERE id = $1
+      AND status = 'ACTIVE';
+  `,
+    [requestedBy],
+  );
+
+  if (userResult.rowCount === 0) {
+    throw new HymnRevisionError(
+      'The requesting user does not exist or is inactive.',
+    );
+  }
 
   const result = await db.query<TranslationRevisionHistoryItem>(
     `
