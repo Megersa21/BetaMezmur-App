@@ -196,7 +196,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
           ),
         ),
       );
-
+      debugPrint('REGISTRATION: Navigating to /welcome');
       context.go('/welcome');
     } catch (_) {
       if (!mounted) return;
