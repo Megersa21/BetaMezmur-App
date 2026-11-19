@@ -27,6 +27,7 @@ export interface PaginatedPublishedHymns {
     hasPreviousPage: boolean;
   };
 }
+
 export async function getPublishedHymnsByLanguage(
   languageId: string,
   query: ListPublishedHymnsQuery,
@@ -117,6 +118,7 @@ export async function getPublishedHymnsByLanguage(
     },
   };
 }
+
 export async function getPublishedHymnById(
   hymnId: string,
   languageId: string,
@@ -281,6 +283,7 @@ export async function searchPublishedHymnsByLanguage(
     },
   };
 }
+
 export async function getPublishedHymnsByCategoryAndLanguage(
   categoryId: string,
   languageId: string,
@@ -377,6 +380,7 @@ export interface ListAdminHymnsQuery {
   q?: string;
   status?: 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
   languageId?: string;
+  archived?: boolean;
 }
 
 export interface AdminHymn {
@@ -394,6 +398,9 @@ export interface AdminHymn {
   updatedAt: Date;
   publishedRevisionId: string | null;
   isPublished: boolean;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  deletionReason?: string | null;
 }
 
 export interface PaginatedAdminHymns {
@@ -419,15 +426,40 @@ export async function getAdminHymns(
   const values: unknown[] = [userId, userRole];
 
   const conditions: string[] = [
-    'hymn.deleted_at IS NULL',
+    query.archived ? 'hymn.deleted_at IS NOT NULL' : 'hymn.deleted_at IS NULL',
+
     'language.is_active = TRUE',
+
     `(
+      -- Super Admin and Admin have global access.
       $2 IN ('SUPER_ADMIN', 'ADMIN')
-      OR EXISTS (
-        SELECT 1
-        FROM language_admins AS assignment
-        WHERE assignment.user_id = $1
-          AND assignment.language_id = translation.language_id
+
+      -- Language Admin: assigned languages only.
+      OR (
+        $2 = 'LANGUAGE_ADMIN'
+        AND EXISTS (
+          SELECT 1
+          FROM language_admins AS assignment
+          WHERE assignment.user_id = $1
+            AND assignment.language_id = translation.language_id
+        )
+      )
+
+      -- Minor Admin: assigned categories within assigned languages only.
+      OR (
+        $2 = 'MINOR_ADMIN'
+        AND EXISTS (
+          SELECT 1
+          FROM minor_admin_categories AS assignment
+          INNER JOIN hymn_categories AS hymn_category
+            ON hymn_category.category_id = assignment.category_id
+            AND hymn_category.hymn_id = hymn.id
+          INNER JOIN categories AS category
+            ON category.id = assignment.category_id
+            AND category.is_active = TRUE
+          WHERE assignment.user_id = $1
+            AND assignment.language_id = translation.language_id
+        )
       )
     )`,
   ];
@@ -484,6 +516,9 @@ export async function getAdminHymns(
       updated_at: Date;
       published_revision_id: string | null;
       is_published: boolean;
+      deleted_at?: Date | null;
+      deleted_by?: string | null;
+      deletion_reason?: string | null;
     }>(
       `
         SELECT
@@ -500,7 +535,10 @@ export async function getAdminHymns(
           revision.created_at,
           revision.updated_at,
           translation.published_revision_id,
-          revision.is_published
+          revision.is_published,
+          hymn.deleted_at,
+          hymn.deleted_by,
+          hymn.deletion_reason
         ${baseQuery}
         ORDER BY revision.updated_at DESC, hymn.id DESC
         LIMIT $${limitPosition}
@@ -534,6 +572,9 @@ export async function getAdminHymns(
       updatedAt: row.updated_at,
       publishedRevisionId: row.published_revision_id,
       isPublished: row.is_published,
+      deletedAt: row.deleted_at ?? null,
+      deletedBy: row.deleted_by ?? null,
+      deletionReason: row.deletion_reason ?? null,
     })),
     pagination: {
       page,
