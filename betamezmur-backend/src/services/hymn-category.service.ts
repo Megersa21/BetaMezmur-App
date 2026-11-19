@@ -1,13 +1,8 @@
 import { Pool, type PoolClient } from 'pg';
 
 import { pool } from '../config/database.js';
+import type { UserRole } from '../middleware/authorize.middleware.js';
 import { recordContentSyncChange } from './content-sync-log.service.js';
-
-type UserRole =
-  | 'SUPER_ADMIN'
-  | 'LANGUAGE_ADMIN'
-  | 'MINOR_ADMIN'
-  | 'ORDINARY_USER';
 
 interface CategoryManager {
   userId: string;

@@ -410,18 +410,19 @@ export interface PaginatedAdminHymns {
 
 export async function getAdminHymns(
   userId: string,
-  userRole: 'SUPER_ADMIN' | 'LANGUAGE_ADMIN' | 'MINOR_ADMIN',
+  userRole: 'SUPER_ADMIN' | 'ADMIN' | 'LANGUAGE_ADMIN' | 'MINOR_ADMIN',
   query: ListAdminHymnsQuery,
 ): Promise<PaginatedAdminHymns> {
   const { page, limit, q, status, languageId } = query;
   const offset = (page - 1) * limit;
 
   const values: unknown[] = [userId, userRole];
+
   const conditions: string[] = [
     'hymn.deleted_at IS NULL',
     'language.is_active = TRUE',
     `(
-      $2 = 'SUPER_ADMIN'
+      $2 IN ('SUPER_ADMIN', 'ADMIN')
       OR EXISTS (
         SELECT 1
         FROM language_admins AS assignment

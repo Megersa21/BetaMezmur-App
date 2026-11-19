@@ -584,6 +584,7 @@ export async function listAdminHymnsController(
 
     const allowedRoles = [
       'SUPER_ADMIN',
+      'ADMIN',
       'LANGUAGE_ADMIN',
       'MINOR_ADMIN',
     ] as const;
