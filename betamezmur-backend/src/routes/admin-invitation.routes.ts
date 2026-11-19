@@ -16,30 +16,30 @@ import { invitationAcceptRateLimiter } from '../middleware/auth-rate-limit.middl
 
 const router = Router();
 
-// Only Super Admins and Language Admins can list invitations.
+// Super Admin, Admin and Language Admin can list invitations.
 router.get(
   '/',
   authenticate,
-  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
   getInvitations,
 );
 
-// Only Super Admins and Language Admins can create invitations.
+// Super Admin, Admin and Language Admin can create invitations.
 router.post(
   '/',
   authenticate,
-  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
   createInvitation,
 );
 
 // Invitees can accept invitations without logging in.
 router.post('/accept', invitationAcceptRateLimiter, acceptInvitation);
 
-// Only Super Admins and Language Admins can revoke invitations.
+// Super Admin, Admin and Language Admin can revoke invitations.
 router.delete(
   '/:id',
   authenticate,
-  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
   revokeInvitation,
 );
 

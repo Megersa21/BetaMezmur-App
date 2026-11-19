@@ -2,12 +2,14 @@ import type { Request, Response, NextFunction } from 'express';
 
 export type UserRole =
   | 'SUPER_ADMIN'
+  | 'ADMIN'
   | 'LANGUAGE_ADMIN'
   | 'MINOR_ADMIN'
   | 'ORDINARY_USER';
 
 const ADMIN_ROLES: UserRole[] = [
   'SUPER_ADMIN',
+  'ADMIN',
   'LANGUAGE_ADMIN',
   'MINOR_ADMIN',
 ];
@@ -24,12 +26,10 @@ export function authorize(...allowedRoles: UserRole[]) {
 
     const userRole = req.user.role as UserRole;
 
-    // Super admins can access all administrative operations.
     const isSuperAdminAccess =
       userRole === 'SUPER_ADMIN' &&
       allowedRoles.some((role) => ADMIN_ROLES.includes(role));
 
-    // Check the explicitly permitted roles.
     const hasAllowedRole = allowedRoles.includes(userRole);
 
     if (!hasAllowedRole && !isSuperAdminAccess) {

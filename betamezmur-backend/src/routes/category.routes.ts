@@ -23,26 +23,38 @@ router.get('/', listCategories);
 router.get('/slug/:slug', getCategoryBySlugController);
 router.get('/:id', getCategory);
 
-// Super Admin routes
+// Super Admin and Admin routes
 router.get(
   '/admin/all',
   authenticate,
-  authorize('SUPER_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN'),
   listAllCategories,
 );
+
 router.get(
   '/:categoryId/languages/:languageId/hymns',
   getCategoryPublishedHymns,
 );
-router.post('/', authenticate, authorize('SUPER_ADMIN'), createCategory);
 
-router.patch('/:id', authenticate, authorize('SUPER_ADMIN'), updateCategory);
+router.post(
+  '/',
+  authenticate,
+  authorize('SUPER_ADMIN', 'ADMIN'),
+  createCategory,
+);
 
-// Super Admin and assigned Language Admin routes
+router.patch(
+  '/:id',
+  authenticate,
+  authorize('SUPER_ADMIN', 'ADMIN'),
+  updateCategory,
+);
+
+// Super Admin, Admin and assigned Language Admin routes
 router.post(
   '/:id/languages/:languageId/translations',
   authenticate,
-  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
   requireLanguageAccess('languageId'),
   createCategoryTranslation,
 );
@@ -50,7 +62,7 @@ router.post(
 router.patch(
   '/:id/languages/:languageId/translations',
   authenticate,
-  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
   requireLanguageAccess('languageId'),
   updateCategoryTranslationController,
 );

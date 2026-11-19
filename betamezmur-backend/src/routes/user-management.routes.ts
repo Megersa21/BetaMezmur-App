@@ -14,24 +14,26 @@ import { authorize } from '../middleware/authorize.middleware.js';
 
 const router = Router();
 
-// Only authenticated Super Admins can manage users.
+// All user-management routes require authentication.
 router.use(authenticate);
-router.use(authorize('SUPER_ADMIN'));
 
-// GET /api/admin/users
-router.get('/', getUsers);
+// Both Super Admin and Admin can view users.
+router.get('/', authorize('SUPER_ADMIN', 'ADMIN'), getUsers);
 
-// Pending-user approval
-router.patch('/:id/approve', approveUser);
+// Only Super Admin can approve users and assign roles.
+router.patch('/:id/approve', authorize('SUPER_ADMIN'), approveUser);
+router.patch('/:id/role', authorize('SUPER_ADMIN'), changeUserRole);
 
-// Role, language and category assignments
-router.patch('/:id/role', changeUserRole);
+// Only Super Admin can manage account status.
+router.patch('/:id/suspend', authorize('SUPER_ADMIN'), suspendManagedUser);
 
-// Account status
-router.patch('/:id/suspend', suspendManagedUser);
-router.patch('/:id/reactivate', reactivateManagedUser);
+router.patch(
+  '/:id/reactivate',
+  authorize('SUPER_ADMIN'),
+  reactivateManagedUser,
+);
 
-// Account deletion
-router.delete('/:id', deleteManagedUser);
+// Only Super Admin can delete users.
+router.delete('/:id', authorize('SUPER_ADMIN'), deleteManagedUser);
 
 export default router;

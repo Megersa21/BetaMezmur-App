@@ -17,19 +17,34 @@ const router = Router();
 // Public routes
 router.get('/', listLanguages);
 
-// Super Admin routes
-router.get('/admin', authenticate, authorize('SUPER_ADMIN'), listAllLanguages);
+// Super Admin and Admin routes
+router.get(
+  '/admin',
+  authenticate,
+  authorize('SUPER_ADMIN', 'ADMIN'),
+  listAllLanguages,
+);
 
-router.post('/', authenticate, authorize('SUPER_ADMIN'), createLanguage);
+router.post(
+  '/',
+  authenticate,
+  authorize('SUPER_ADMIN', 'ADMIN'),
+  createLanguage,
+);
 
 router.patch(
   '/:id/status',
   authenticate,
-  authorize('SUPER_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN'),
   updateLanguageStatus,
 );
 
-router.patch('/:id', authenticate, authorize('SUPER_ADMIN'), updateLanguage);
+router.patch(
+  '/:id',
+  authenticate,
+  authorize('SUPER_ADMIN', 'ADMIN'),
+  updateLanguage,
+);
 
 // Public route for an active language
 router.get('/:id', getLanguageById);

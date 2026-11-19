@@ -14,19 +14,19 @@ const router = Router();
 // Public: retrieve categories assigned to a hymn.
 router.get('/:hymnId/categories', getHymnCategoriesController);
 
-// Super Admin and Language Admin: assign multiple categories.
+// Super Admin, Admin and Language Admin: assign categories.
 router.post(
   '/:hymnId/categories',
   authenticate,
-  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
   assignHymnCategories,
 );
 
-// Super Admin and Language Admin: remove one category.
+// Super Admin, Admin and Language Admin: remove categories.
 router.delete(
   '/:hymnId/categories/:categoryId',
   authenticate,
-  authorize('SUPER_ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
   removeHymnCategory,
 );
 
