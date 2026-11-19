@@ -87,7 +87,7 @@ async function lockAndAuthorizeHymn(
     throw new HymnCategoryError('Hymn not found.', 404);
   }
 
-  if (manager.role === 'SUPER_ADMIN') {
+  if (manager.role === 'SUPER_ADMIN' || manager.role === 'ADMIN') {
     return;
   }
 
