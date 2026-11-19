@@ -4,6 +4,7 @@ import { pool } from '../config/database.js';
 import { checkDuplicateLyrics } from './hymn-duplicate.service.js';
 import { generateLyricsHash } from '../utils/lyrics.util.js';
 import { recordContentSyncChange } from './content-sync-log.service.js';
+import { createNotification } from './notification.service.js';
 // ======================================================
 // TYPES AND INTERFACES
 // ======================================================
@@ -607,13 +608,19 @@ export async function submitTranslationRevision(
       status: string;
       is_current_submission: boolean;
       is_published: boolean;
+      title: string;
+      revision_number: number;
+      created_by: string;
     }>(
       `
         SELECT
           id,
           status,
           is_current_submission,
-          is_published
+          is_published,
+          title,
+          revision_number,
+          created_by::TEXT AS created_by
         FROM hymn_translation_revisions
         WHERE id = $1
           AND translation_id = $2
@@ -657,6 +664,32 @@ export async function submitTranslationRevision(
       `,
       [translationId],
     );
+
+    const reviewerResult = await client.query<{ id: string }>(
+      `
+        SELECT DISTINCT u.id
+        FROM users u
+        INNER JOIN roles r ON r.id = u.role_id
+        LEFT JOIN language_admins la ON la.user_id = u.id AND la.language_id = $1
+        WHERE u.status = 'ACTIVE'
+          AND (r.name IN ('SUPER_ADMIN', 'ADMIN') OR la.language_id IS NOT NULL)
+          AND u.id != $2
+      `,
+      [translation.language_id, submittedBy],
+    );
+
+    for (const reviewer of reviewerResult.rows) {
+      await createNotification(
+        {
+          userId: reviewer.id,
+          type: 'REVISION_SUBMITTED',
+          title: 'New Hymn Revision Submitted',
+          message: `A new revision for translation #${translationId} has been submitted for review.`,
+          metadata: { translationId, revisionId, submittedBy },
+        },
+        client,
+      );
+    }
 
     await client.query('COMMIT');
     transactionStarted = false;
@@ -742,6 +775,8 @@ export async function approveTranslationRevision(
       title: string;
       lyrics: string;
       lyrics_hash: string;
+      revision_number: number;
+      created_by: string;
     }>(
       `
         SELECT
@@ -751,7 +786,9 @@ export async function approveTranslationRevision(
           is_published,
           title,
           lyrics,
-          lyrics_hash
+          lyrics_hash,
+          revision_number,
+          created_by::TEXT AS created_by
         FROM hymn_translation_revisions
         WHERE id = $1
           AND translation_id = $2
@@ -836,6 +873,20 @@ export async function approveTranslationRevision(
       languageId: translation.language_id,
       operation: 'UPSERT',
     });
+
+    if (revision.created_by && revision.created_by !== reviewedBy) {
+      await createNotification(
+        {
+          userId: revision.created_by,
+          type: 'REVISION_APPROVED',
+          title: 'Hymn Revision Approved',
+          message: `Your revision #${revision.revision_number} ("${revision.title}") has been approved and published.`,
+          metadata: { translationId, revisionId, reviewedBy, reviewNotes: reviewNotes ?? null },
+        },
+        client,
+      );
+    }
+
     await client.query('COMMIT');
     transactionStarted = false;
 
@@ -918,13 +969,19 @@ export async function rejectTranslationRevision(
       status: string;
       is_current_submission: boolean;
       is_published: boolean;
+      title: string;
+      revision_number: number;
+      created_by: string;
     }>(
       `
         SELECT
           id,
           status,
           is_current_submission,
-          is_published
+          is_published,
+          title,
+          revision_number,
+          created_by::TEXT AS created_by
         FROM hymn_translation_revisions
         WHERE id = $1
           AND translation_id = $2
@@ -1009,6 +1066,19 @@ export async function rejectTranslationRevision(
           WHERE id = $1;
         `,
         [translationId, reviewedBy, reviewNotes ?? null],
+      );
+    }
+
+    if (revision.created_by && revision.created_by !== reviewedBy) {
+      await createNotification(
+        {
+          userId: revision.created_by,
+          type: 'REVISION_REJECTED',
+          title: 'Hymn Revision Rejected',
+          message: `Your revision #${revision.revision_number} ("${revision.title}") was rejected.${reviewNotes ? ` Reason: ${reviewNotes}` : ''}`,
+          metadata: { translationId, revisionId, reviewedBy, reviewNotes: reviewNotes ?? null },
+        },
+        client,
       );
     }
 

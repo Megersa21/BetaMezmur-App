@@ -68,8 +68,10 @@ async function runTests(): Promise<void> {
 
     // Find active Amharic language.
     const languageResult = await testPool.query<{ id: string }>(
-      `SELECT id FROM languages
-       WHERE code = 'am' AND is_active = TRUE
+      `SELECT id
+       FROM languages
+       WHERE code = 'am'
+         AND is_active = TRUE
        LIMIT 1`,
     );
 
@@ -151,8 +153,12 @@ async function runTests(): Promise<void> {
       reviewed_at: Date | null;
       review_notes: string | null;
     }>(
-      `SELECT status, is_current_submission, is_published,
-              reviewed_by, reviewed_at, review_notes
+      `SELECT status,
+              is_current_submission,
+              is_published,
+              reviewed_by,
+              reviewed_at,
+              review_notes
        FROM hymn_translation_revisions
        WHERE id = $1`,
       [second.revisionId],
@@ -223,7 +229,9 @@ async function runTests(): Promise<void> {
       is_current_submission: boolean;
       is_published: boolean;
     }>(
-      `SELECT status, is_current_submission, is_published
+      `SELECT status,
+              is_current_submission,
+              is_published
        FROM hymn_translation_revisions
        WHERE id = $1`,
       [third.revisionId],
@@ -254,8 +262,14 @@ async function runTests(): Promise<void> {
       reviewed_at: Date | null;
       review_notes: string | null;
     }>(
-      `SELECT title, lyrics, current_revision_id, published_revision_id,
-              status, reviewed_by, reviewed_at, review_notes
+      `SELECT title,
+              lyrics,
+              current_revision_id,
+              published_revision_id,
+              status,
+              reviewed_by,
+              reviewed_at,
+              review_notes
        FROM hymn_translations
        WHERE id = $1`,
       [first.translationId],
@@ -325,7 +339,9 @@ async function runTests(): Promise<void> {
       deleted_by: string | null;
       deletion_reason: string | null;
     }>(
-      `SELECT deleted_at, deleted_by, deletion_reason
+      `SELECT deleted_at,
+              deleted_by,
+              deletion_reason
        FROM hymns
        WHERE id = $1`,
       [first.hymnId],
@@ -413,7 +429,9 @@ async function runTests(): Promise<void> {
       deleted_by: string | null;
       deletion_reason: string | null;
     }>(
-      `SELECT deleted_at, deleted_by, deletion_reason
+      `SELECT deleted_at,
+              deleted_by,
+              deletion_reason
        FROM hymns
        WHERE id = $1`,
       [first.hymnId],
@@ -488,6 +506,7 @@ async function runTests(): Promise<void> {
   } finally {
     try {
       if (createdHymnIds.length > 0) {
+        // Remove revision pointers before deleting revision records.
         await testPool.query(
           `UPDATE hymn_translations
            SET current_revision_id = NULL,
