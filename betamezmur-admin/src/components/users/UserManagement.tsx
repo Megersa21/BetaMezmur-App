@@ -6,6 +6,7 @@ import {
   categoriesApi,
   type ManagedUser,
   type ManagedUserRole,
+  type AssignableManagedUserRole,
   type ManagedUserStatus,
   type Language,
   type AdminCategory,
@@ -14,17 +15,18 @@ import {
 import './UserManagement.css';
 
 type UserAssignment = {
-  role: ManagedUserRole;
+  role: AssignableManagedUserRole;
   languageIds: string[];
   categoryIds: string[];
 };
 
-const PROTECTED_SUPER_ADMIN_EMAIL = 'juniorbek@21gmail.com';
+const PROTECTED_SUPER_ADMIN_EMAIL = 'juniorbek21@gmail.com';
 const PAGE_SIZE = 20;
 const FEEDBACK_DURATION = 5000;
 
 const roleLabels: Record<ManagedUserRole, string> = {
   SUPER_ADMIN: 'Super Admin',
+  ADMIN: 'Admin',
   LANGUAGE_ADMIN: 'Language Admin',
   MINOR_ADMIN: 'Minor Admin',
   ORDINARY_USER: 'Ordinary User',
@@ -37,7 +39,6 @@ const statusLabels: Record<ManagedUserStatus, string> = {
   INACTIVE: 'Inactive',
 };
 
-// Identify the original protected account.
 function isOriginalProtectedAccount(user: ManagedUser): boolean {
   return (
     user.email.trim().toLowerCase() ===
@@ -45,7 +46,7 @@ function isOriginalProtectedAccount(user: ManagedUser): boolean {
   );
 }
 
-// Every Super Admin account is protected from role and account actions.
+// Every Super Admin account is protected.
 function isProtectedAccount(user: ManagedUser): boolean {
   return isOriginalProtectedAccount(user) || user.role === 'SUPER_ADMIN';
 }
@@ -58,8 +59,11 @@ function getUserAssignment(user: ManagedUser): UserAssignment {
     ? user.languages.find((item) => item.code === 'am' || item.code === 'om')
     : undefined;
 
+  const role: AssignableManagedUserRole =
+    user.role === 'SUPER_ADMIN' ? 'ADMIN' : user.role;
+
   return {
-    role: user.role,
+    role,
     languageIds: language ? [language.id] : [],
     categoryIds:
       user.role === 'MINOR_ADMIN'
@@ -79,7 +83,9 @@ function sameAssignment(a: UserAssignment, b: UserAssignment): boolean {
 }
 
 export default function UserManagement() {
-  const { accessToken } = useAuth();
+  const { accessToken, user } = useAuth();
+
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [languages, setLanguages] = useState<Language[]>([]);
@@ -124,14 +130,12 @@ export default function UserManagement() {
       setSuccess('');
     }, FEEDBACK_DURATION);
 
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
+    return () => window.clearTimeout(timeoutId);
   }, [error, success]);
 
-  // Load languages and categories.
+  // Load languages and categories for Super Admin role assignment.
   useEffect(() => {
-    if (!accessToken) {
+    if (!accessToken || !isSuperAdmin) {
       setReferenceDataLoading(false);
       return;
     }
@@ -189,7 +193,7 @@ export default function UserManagement() {
     return () => {
       cancelled = true;
     };
-  }, [accessToken]);
+  }, [accessToken, isSuperAdmin]);
 
   // Load users and synchronize assignments with server data.
   useEffect(() => {
@@ -224,9 +228,9 @@ export default function UserManagement() {
           setAssignments((current) => {
             const next = { ...current };
 
-            response.data.forEach((user) => {
-              if (!next[user.id]) {
-                next[user.id] = getUserAssignment(user);
+            response.data.forEach((managedUser) => {
+              if (!next[managedUser.id]) {
+                next[managedUser.id] = getUserAssignment(managedUser);
               }
             });
 
@@ -257,19 +261,19 @@ export default function UserManagement() {
     setRefreshKey((current) => current + 1);
   };
 
-  const getAssignment = (user: ManagedUser) =>
-    assignments[user.id] ?? getUserAssignment(user);
+  const getAssignment = (managedUser: ManagedUser) =>
+    assignments[managedUser.id] ?? getUserAssignment(managedUser);
 
-  const isAssignmentChanged = (user: ManagedUser) =>
-    !sameAssignment(getAssignment(user), getUserAssignment(user));
+  const isAssignmentChanged = (managedUser: ManagedUser) =>
+    !sameAssignment(getAssignment(managedUser), getUserAssignment(managedUser));
 
-  // Super Admin accounts cannot open the role editor.
-  const openRoleEditor = (user: ManagedUser) => {
-    if (isProtectedAccount(user)) return;
+  // Only Super Admin can open the role editor.
+  const openRoleEditor = (managedUser: ManagedUser) => {
+    if (!isSuperAdmin || isProtectedAccount(managedUser)) return;
 
-    const current = getAssignment(user);
+    const current = getAssignment(managedUser);
 
-    setEditingUser(user);
+    setEditingUser(managedUser);
     setDraftAssignment({
       role: current.role,
       languageIds: [...current.languageIds],
@@ -284,7 +288,7 @@ export default function UserManagement() {
     setDraftAssignment(null);
   };
 
-  const handleDraftRoleChange = (role: ManagedUserRole) => {
+  const handleDraftRoleChange = (role: AssignableManagedUserRole) => {
     setDraftAssignment({
       role,
       languageIds: [],
@@ -373,7 +377,7 @@ export default function UserManagement() {
   };
 
   const confirmRoleEditor = () => {
-    if (!editingUser || !draftAssignment) return;
+    if (!isSuperAdmin || !editingUser || !draftAssignment) return;
     if (isProtectedAccount(editingUser)) return;
 
     const validationError = validateAssignment(draftAssignment);
@@ -394,20 +398,12 @@ export default function UserManagement() {
     setSuccess('Role selection updated. Save it to apply the change.');
   };
 
-  // Approve pending registrations or save a permitted role change.
-  const saveUserAssignment = async (user: ManagedUser) => {
-    if (!accessToken || isOriginalProtectedAccount(user)) return;
+  // Only Super Admin can approve registrations or change roles.
+  const saveUserAssignment = async (managedUser: ManagedUser) => {
+    if (!isSuperAdmin || !accessToken) return;
+    if (isProtectedAccount(managedUser)) return;
 
-    // Existing Super Admins cannot have their role or assignments changed.
-    // A pending Super Admin can still be approved without changing its role.
-    if (user.role === 'SUPER_ADMIN' && user.status !== 'PENDING') return;
-
-    const assignment = getAssignment(user);
-
-    if (user.role === 'SUPER_ADMIN' && assignment.role !== 'SUPER_ADMIN') {
-      setError('Super Admin accounts cannot have their role changed.');
-      return;
-    }
+    const assignment = getAssignment(managedUser);
 
     const validationError = validateAssignment(assignment);
 
@@ -417,13 +413,13 @@ export default function UserManagement() {
       return;
     }
 
-    setBusyId(user.id);
+    setBusyId(managedUser.id);
     setError('');
     setSuccess('');
 
     try {
-      if (user.status === 'PENDING') {
-        await usersApi.approveUser(accessToken, user.id, {
+      if (managedUser.status === 'PENDING') {
+        await usersApi.approveUser(accessToken, managedUser.id, {
           role: assignment.role,
           languageIds: assignment.languageIds,
           categoryIds: assignment.categoryIds,
@@ -431,9 +427,7 @@ export default function UserManagement() {
 
         setSuccess('Registration approved successfully.');
       } else {
-        if (isProtectedAccount(user)) return;
-
-        await usersApi.updateUserRole(accessToken, user.id, {
+        await usersApi.updateUserRole(accessToken, managedUser.id, {
           role: assignment.role,
           languageIds: assignment.languageIds,
           categoryIds: assignment.categoryIds,
@@ -444,7 +438,7 @@ export default function UserManagement() {
 
       setAssignments((current) => {
         const next = { ...current };
-        delete next[user.id];
+        delete next[managedUser.id];
         return next;
       });
 
@@ -453,7 +447,7 @@ export default function UserManagement() {
       setError(
         err instanceof Error
           ? err.message
-          : user.status === 'PENDING'
+          : managedUser.status === 'PENDING'
             ? 'Failed to approve registration.'
             : 'Failed to update user role.',
       );
@@ -462,18 +456,18 @@ export default function UserManagement() {
     }
   };
 
-  // Super Admin accounts cannot be suspended.
-  const handleSuspend = async (user: ManagedUser) => {
-    if (!accessToken || isProtectedAccount(user)) return;
+  const handleSuspend = async (managedUser: ManagedUser) => {
+    if (!isSuperAdmin || !accessToken) return;
+    if (isProtectedAccount(managedUser)) return;
 
-    if (!window.confirm(`Suspend ${user.fullName}'s account?`)) return;
+    if (!window.confirm(`Suspend ${managedUser.fullName}'s account?`)) return;
 
-    setBusyId(user.id);
+    setBusyId(managedUser.id);
     setError('');
     setSuccess('');
 
     try {
-      await usersApi.suspendUser(accessToken, user.id);
+      await usersApi.suspendUser(accessToken, managedUser.id);
       setSuccess('User account suspended successfully.');
       refreshUsers();
     } catch (err) {
@@ -483,18 +477,20 @@ export default function UserManagement() {
     }
   };
 
-  // Super Admin accounts cannot be reactivated through User Management.
-  const handleReactivate = async (user: ManagedUser) => {
-    if (!accessToken || isProtectedAccount(user)) return;
+  const handleReactivate = async (managedUser: ManagedUser) => {
+    if (!isSuperAdmin || !accessToken) return;
+    if (isProtectedAccount(managedUser)) return;
 
-    if (!window.confirm(`Reactivate ${user.fullName}'s account?`)) return;
+    if (!window.confirm(`Reactivate ${managedUser.fullName}'s account?`)) {
+      return;
+    }
 
-    setBusyId(user.id);
+    setBusyId(managedUser.id);
     setError('');
     setSuccess('');
 
     try {
-      await usersApi.reactivateUser(accessToken, user.id);
+      await usersApi.reactivateUser(accessToken, managedUser.id);
       setSuccess('User account reactivated successfully.');
       refreshUsers();
     } catch (err) {
@@ -506,22 +502,22 @@ export default function UserManagement() {
     }
   };
 
-  // Super Admin accounts cannot be deleted.
-  const handleDelete = async (user: ManagedUser) => {
-    if (!accessToken || isProtectedAccount(user)) return;
+  const handleDelete = async (managedUser: ManagedUser) => {
+    if (!isSuperAdmin || !accessToken) return;
+    if (isProtectedAccount(managedUser)) return;
 
     const confirmed = window.confirm(
-      `Permanently delete ${user.fullName} (${user.email})? This cannot be undone. Accounts with hymn or review history may not be deletable.`,
+      `Permanently delete ${managedUser.fullName} (${managedUser.email})? This cannot be undone. Accounts with hymn or review history may not be deletable.`,
     );
 
     if (!confirmed) return;
 
-    setBusyId(user.id);
+    setBusyId(managedUser.id);
     setError('');
     setSuccess('');
 
     try {
-      await usersApi.deleteUser(accessToken, user.id);
+      await usersApi.deleteUser(accessToken, managedUser.id);
       setSuccess('User account deleted successfully.');
       refreshUsers();
     } catch (err) {
@@ -602,6 +598,7 @@ export default function UserManagement() {
         >
           <option value="ALL">All Roles</option>
           <option value="SUPER_ADMIN">Super Admin</option>
+          <option value="ADMIN">Admin</option>
           <option value="LANGUAGE_ADMIN">Language Admin</option>
           <option value="MINOR_ADMIN">Minor Admin</option>
           <option value="ORDINARY_USER">Ordinary User</option>
@@ -648,37 +645,42 @@ export default function UserManagement() {
               </thead>
 
               <tbody>
-                {users.map((user) => {
-                  const assignment = getAssignment(user);
-                  const isBusy = busyId === user.id;
-                  const changed = isAssignmentChanged(user);
-                  const isProtected = isProtectedAccount(user);
-                  const isOriginalProtected = isOriginalProtectedAccount(user);
+                {users.map((managedUser) => {
+                  const assignment = getAssignment(managedUser);
+                  const isBusy = busyId === managedUser.id;
+                  const changed = isAssignmentChanged(managedUser);
+                  const isProtected = isProtectedAccount(managedUser);
+                  const isOriginalProtected =
+                    isOriginalProtectedAccount(managedUser);
 
-                  const canSuspend = !isProtected && user.status === 'ACTIVE';
+                  const canManage = isSuperAdmin && !isProtected;
+
+                  const canSuspend =
+                    canManage && managedUser.status === 'ACTIVE';
 
                   const canReactivate =
-                    !isProtected &&
-                    (user.status === 'SUSPENDED' || user.status === 'INACTIVE');
+                    canManage &&
+                    (managedUser.status === 'SUSPENDED' ||
+                      managedUser.status === 'INACTIVE');
 
-                  const canDelete = !isProtected;
+                  const canDelete = canManage;
 
                   return (
-                    <tr key={user.id}>
+                    <tr key={managedUser.id}>
                       <td className="user-identity-cell">
-                        <strong>{user.fullName}</strong>
-                        <span>{user.email}</span>
+                        <strong>{managedUser.fullName}</strong>
+                        <span>{managedUser.email}</span>
                         <small>
                           Registered:{' '}
-                          {new Date(user.createdAt).toLocaleDateString()}
+                          {new Date(managedUser.createdAt).toLocaleDateString()}
                         </small>
                       </td>
 
                       <td>
                         <span
-                          className={`status-badge status-${user.status.toLowerCase()}`}
+                          className={`status-badge status-${managedUser.status.toLowerCase()}`}
                         >
-                          {statusLabels[user.status]}
+                          {statusLabels[managedUser.status]}
                         </span>
 
                         {isProtected && (
@@ -697,12 +699,12 @@ export default function UserManagement() {
                           <small className="user-protected-label">
                             Role locked
                           </small>
-                        ) : (
+                        ) : isSuperAdmin ? (
                           <>
                             <button
                               type="button"
                               className="user-change-role-button"
-                              onClick={() => openRoleEditor(user)}
+                              onClick={() => openRoleEditor(managedUser)}
                               disabled={isBusy}
                             >
                               Change role
@@ -718,30 +720,44 @@ export default function UserManagement() {
                                   type="button"
                                   className="user-primary-action"
                                   disabled={isBusy}
-                                  onClick={() => void saveUserAssignment(user)}
+                                  onClick={() =>
+                                    void saveUserAssignment(managedUser)
+                                  }
                                 >
                                   {isBusy ? 'Saving...' : 'Save role'}
                                 </button>
                               </>
                             )}
                           </>
+                        ) : (
+                          <small className="user-protected-label">
+                            View only
+                          </small>
                         )}
                       </td>
 
                       <td className="user-action-cell">
-                        {isOriginalProtected ? (
+                        {isProtected ? (
                           <span className="user-action-placeholder">
                             Protected
                           </span>
-                        ) : user.status === 'PENDING' ? (
-                          <button
-                            type="button"
-                            className="user-primary-action"
-                            disabled={isBusy}
-                            onClick={() => void saveUserAssignment(user)}
-                          >
-                            {isBusy ? 'Approving...' : 'Approve'}
-                          </button>
+                        ) : managedUser.status === 'PENDING' ? (
+                          isSuperAdmin ? (
+                            <button
+                              type="button"
+                              className="user-primary-action"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void saveUserAssignment(managedUser)
+                              }
+                            >
+                              {isBusy ? 'Approving...' : 'Approve'}
+                            </button>
+                          ) : (
+                            <span className="user-action-placeholder">
+                              Pending review
+                            </span>
+                          )
                         ) : (
                           <span className="user-action-placeholder">—</span>
                         )}
@@ -753,7 +769,7 @@ export default function UserManagement() {
                             type="button"
                             className="user-secondary-action"
                             disabled={isBusy}
-                            onClick={() => void handleSuspend(user)}
+                            onClick={() => void handleSuspend(managedUser)}
                           >
                             {isBusy ? 'Please wait...' : 'Suspend'}
                           </button>
@@ -762,13 +778,17 @@ export default function UserManagement() {
                             type="button"
                             className="user-secondary-action"
                             disabled={isBusy}
-                            onClick={() => void handleReactivate(user)}
+                            onClick={() => void handleReactivate(managedUser)}
                           >
                             {isBusy ? 'Please wait...' : 'Reactivate'}
                           </button>
                         ) : (
                           <span className="user-action-placeholder">
-                            {isProtected ? 'Protected' : '—'}
+                            {isProtected
+                              ? 'Protected'
+                              : isSuperAdmin
+                                ? '—'
+                                : 'View only'}
                           </span>
                         )}
                       </td>
@@ -779,13 +799,13 @@ export default function UserManagement() {
                             type="button"
                             className="user-delete-action"
                             disabled={isBusy}
-                            onClick={() => void handleDelete(user)}
+                            onClick={() => void handleDelete(managedUser)}
                           >
                             {isBusy ? 'Deleting...' : 'Delete'}
                           </button>
                         ) : (
                           <span className="user-action-placeholder">
-                            Protected
+                            {isProtected ? 'Protected' : 'View only'}
                           </span>
                         )}
                       </td>
@@ -824,12 +844,14 @@ export default function UserManagement() {
         </>
       )}
 
-      {editingUser && draftAssignment && (
+      {editingUser && draftAssignment && isSuperAdmin && (
         <div
           className="user-modal-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeRoleEditor();
+            if (event.target === event.currentTarget) {
+              closeRoleEditor();
+            }
           }}
         >
           <section
@@ -863,10 +885,12 @@ export default function UserManagement() {
                 id="managed-user-role"
                 value={draftAssignment.role}
                 onChange={(event) =>
-                  handleDraftRoleChange(event.target.value as ManagedUserRole)
+                  handleDraftRoleChange(
+                    event.target.value as AssignableManagedUserRole,
+                  )
                 }
               >
-                <option value="SUPER_ADMIN">Super Admin</option>
+                <option value="ADMIN">Admin</option>
                 <option value="LANGUAGE_ADMIN">Language Admin</option>
                 <option value="MINOR_ADMIN">Minor Admin</option>
                 <option value="ORDINARY_USER">Ordinary User</option>
@@ -939,8 +963,7 @@ export default function UserManagement() {
                 </div>
               )}
 
-              {(draftAssignment.role === 'SUPER_ADMIN' ||
-                draftAssignment.role === 'ORDINARY_USER') && (
+              {draftAssignment.role === 'ORDINARY_USER' && (
                 <p className="user-modal-hint">
                   This role does not require a language or category assignment.
                   Any previous assignments will be cleared when saved.

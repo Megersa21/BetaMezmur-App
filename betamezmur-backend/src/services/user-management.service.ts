@@ -6,8 +6,7 @@ import type {
   ListUsersQuery,
   UpdateUserRoleInput,
 } from '../validators/user-management.validator.js';
-
-const PROTECTED_SUPER_ADMIN_EMAIL = 'juniorbek@21gmail.com';
+const PROTECTED_SUPER_ADMIN_EMAIL = 'juniorbek21@gmail.com';
 
 export interface ManagedUser {
   id: string;

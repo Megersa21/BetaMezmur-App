@@ -6,11 +6,11 @@ import { z } from 'zod';
 
 const managedRoleSchema = z.enum([
   'SUPER_ADMIN',
+  'ADMIN',
   'LANGUAGE_ADMIN',
   'MINOR_ADMIN',
   'ORDINARY_USER',
 ]);
-
 const languageIdSchema = z.string().regex(/^[1-9]\d*$/, {
   message: 'Language ID must be a positive integer.',
 });
@@ -47,7 +47,7 @@ const validateRoleAssignments = (
     context.addIssue({
       code: z.ZodIssueCode.custom,
       message:
-        'Super Admins and Ordinary Users cannot receive language assignments.',
+        'Super Admins, Admins, and Ordinary Users cannot receive language assignments.',
       path: ['languageIds'],
     });
   }
