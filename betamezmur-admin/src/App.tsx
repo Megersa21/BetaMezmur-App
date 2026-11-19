@@ -30,7 +30,7 @@ import ResetPasswordPage from './auth/ResetPasswordPage';
 import RegistrationPage from './auth/RegistrationPage';
 import LanguageManagement from './components/languages/LanguageManagement';
 
-type Role = 'Super Admin' | 'Language Admin' | 'Minor Admin';
+type Role = 'Super Admin' | 'Admin' | 'Language Admin' | 'Minor Admin';
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published' | 'Rejected';
 
 type Page =
@@ -77,12 +77,14 @@ const pageKeys: Record<Page, TranslationKey> = {
 
 const roleKeys: Record<Role, TranslationKey> = {
   'Super Admin': 'superAdmin',
+  Admin: 'userManagement',
   'Language Admin': 'languageAdmin',
   'Minor Admin': 'minorAdmin',
 };
 
 const roleDescriptionKeys: Record<Role, TranslationKey> = {
   'Super Admin': 'fullApplicationControl',
+  Admin: 'userManagementDescription',
   'Language Admin': 'languageContentManager',
   'Minor Admin': 'hymnContributor',
 };
@@ -100,11 +102,6 @@ const statusMap: Record<AdminHymnStatus, HymnStatus> = {
   REJECTED: 'Rejected',
 };
 
-/**
- * Converts a backend language into one of the app's supported hymn languages.
- * English is intentionally not included because it is currently an
- * admin-interface language, not a hymn-content language.
- */
 function resolveHymnLanguage(language: {
   name: string;
   code: string;
@@ -123,11 +120,6 @@ function resolveHymnLanguage(language: {
   return null;
 }
 
-/**
- * A non-Super Admin must have exactly one supported hymn-language assignment.
- * An empty assignment, multiple assignments, or an unsupported language
- * must not silently grant access to a default language.
- */
 function getAssignedHymnLanguage(
   languages: { name: string; code: string }[],
 ): Language | null {
@@ -198,7 +190,8 @@ function App() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
 
-  // Load languages and categories from the backend.
+  const isGlobalAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+
   useEffect(() => {
     if (!user || !accessToken) {
       setCategories([]);
@@ -222,7 +215,7 @@ function App() {
         const languageList = await languagesApi.listLanguages();
 
         const categoryList =
-          currentUser.role === 'SUPER_ADMIN'
+          currentUser.role === 'SUPER_ADMIN' || currentUser.role === 'ADMIN'
             ? (
                 await categoriesApi.listAdminCategories(token, {
                   page: 1,
@@ -265,7 +258,9 @@ function App() {
 
         setAvailableLanguages(languageList);
         setAdminCategories(
-          currentUser.role === 'SUPER_ADMIN' ? categoryList : [],
+          currentUser.role === 'SUPER_ADMIN' || currentUser.role === 'ADMIN'
+            ? categoryList
+            : [],
         );
         setCategories(mappedCategories);
       } catch (error) {
@@ -290,7 +285,6 @@ function App() {
     };
   }, [user, accessToken]);
 
-  // Load hymns from the backend.
   useEffect(() => {
     if (!user || !accessToken) {
       setHymnsLoading(false);
@@ -318,9 +312,11 @@ function App() {
         const currentRole: Role =
           currentUser.role === 'SUPER_ADMIN'
             ? 'Super Admin'
-            : currentUser.role === 'LANGUAGE_ADMIN'
-              ? 'Language Admin'
-              : 'Minor Admin';
+            : currentUser.role === 'ADMIN'
+              ? 'Admin'
+              : currentUser.role === 'LANGUAGE_ADMIN'
+                ? 'Language Admin'
+                : 'Minor Admin';
 
         const mappedHymns: Hymn[] = result.data.flatMap((item) => {
           const hymnLanguage = resolveHymnLanguage({
@@ -328,7 +324,6 @@ function App() {
             code: '',
           });
 
-          // Do not incorrectly treat an unsupported language as Amharic.
           if (!hymnLanguage) {
             return [];
           }
@@ -425,44 +420,50 @@ function App() {
   const role: Role =
     user.role === 'SUPER_ADMIN'
       ? 'Super Admin'
-      : user.role === 'LANGUAGE_ADMIN'
-        ? 'Language Admin'
-        : 'Minor Admin';
+      : user.role === 'ADMIN'
+        ? 'Admin'
+        : user.role === 'LANGUAGE_ADMIN'
+          ? 'Language Admin'
+          : 'Minor Admin';
 
-  // Super Admin can manage both hymn languages.
-  // Every other admin must have exactly one assigned hymn language.
   const assignedHymnLanguage = getAssignedHymnLanguage(user.languages);
 
   const hasHymnLanguageAssignment =
-    role === 'Super Admin' || assignedHymnLanguage !== null;
+    role === 'Super Admin' || role === 'Admin' || assignedHymnLanguage !== null;
 
-  // This fallback is only for components that require a Language value.
-  // Access is separately blocked when a non-Super Admin has no valid assignment.
   const language: Language = assignedHymnLanguage ?? 'Afaan Oromoo';
 
   const menuItems: { name: Page; icon: string }[] = [
     { name: 'Dashboard', icon: '▦' },
 
-    ...(role === 'Super Admin'
-      ? [{ name: 'Categories' as Page, icon: '▤' }]
+    ...(isGlobalAdmin ? [{ name: 'Categories' as Page, icon: '▤' }] : []),
+
+    ...(role === 'Super Admin' ||
+    role === 'Admin' ||
+    role === 'Language Admin' ||
+    role === 'Minor Admin'
+      ? [{ name: 'Manage Hymns' as Page, icon: '📖' }]
       : []),
 
-    { name: 'Manage Hymns', icon: '📖' },
-
-    ...(role === 'Super Admin'
+    ...(isGlobalAdmin
       ? [
           { name: 'Approval Requests' as Page, icon: '✓' },
-          { name: 'User Management' as Page, icon: '♙' },
           { name: 'Language Management' as Page, icon: '🌐' },
         ]
       : []),
 
-    { name: 'Archived Hymns', icon: '▣' },
+    ...(isGlobalAdmin ? [{ name: 'User Management' as Page, icon: '♙' }] : []),
 
-    ...(role === 'Super Admin'
-      ? [{ name: 'Audit Logs' as Page, icon: '◷' }]
+    ...(role === 'Super Admin' ||
+    role === 'Admin' ||
+    role === 'Language Admin' ||
+    role === 'Minor Admin'
+      ? [{ name: 'Archived Hymns' as Page, icon: '▣' }]
       : []),
 
+    ...(isGlobalAdmin ? [{ name: 'Audit Logs' as Page, icon: '◷' }] : []),
+
+    { name: 'Notifications', icon: '♧' },
     { name: 'Settings', icon: '⚙' },
   ];
 
@@ -609,7 +610,7 @@ function App() {
   }
 
   function canEditHymn(hymn: Hymn) {
-    if (role === 'Super Admin') return true;
+    if (role === 'Super Admin' || role === 'Admin') return true;
 
     if (!assignedHymnLanguage) return false;
 
@@ -639,6 +640,7 @@ function App() {
   function saveHymn(values: HymnValues) {
     if (
       role !== 'Super Admin' &&
+      role !== 'Admin' &&
       (!assignedHymnLanguage || values.language !== assignedHymnLanguage)
     ) {
       setHymnsError(
@@ -789,7 +791,7 @@ function App() {
               <span className="nav-icon">{item.icon}</span>
               <span>{t(pageKeys[item.name])}</span>
 
-              {item.name === 'Approval Requests' && role === 'Super Admin' && (
+              {item.name === 'Approval Requests' && isGlobalAdmin && (
                 <span className="nav-count">
                   {
                     hymns.filter((hymn) => hymn.status === 'Pending Approval')
@@ -1044,7 +1046,7 @@ function App() {
         )}
 
         {activePage === 'Categories' &&
-          role === 'Super Admin' &&
+          isGlobalAdmin &&
           (showCategoryForm ? (
             <CategoryForm
               initialCategory={editingCategory}
@@ -1108,29 +1110,33 @@ function App() {
             />
           ))}
 
-        {activePage === 'Approval Requests' && role === 'Super Admin' && (
+        {activePage === 'Approval Requests' && isGlobalAdmin && (
           <ApprovalRequests hymns={hymns} onDecision={handleApprovalDecision} />
         )}
 
-        {activePage === 'User Management' && role === 'Super Admin' && (
+        {activePage === 'User Management' && isGlobalAdmin && (
           <UserManagement />
         )}
-        {activePage === 'Language Management' && role === 'Super Admin' && (
+
+        {activePage === 'Language Management' && isGlobalAdmin && (
           <LanguageManagement />
         )}
 
-        {activePage !== 'Dashboard' &&
-          activePage !== 'Categories' &&
-          activePage !== 'Manage Hymns' &&
-          activePage !== 'Approval Requests' &&
-          activePage !== 'User Management' &&
-          activePage !== 'Language Management' && (
-            <PlaceholderPage
-              page={activePage}
-              role={role}
-              language={language}
-            />
-          )}
+        {activePage === 'Archived Hymns' && isGlobalAdmin && (
+          <PlaceholderPage page={activePage} role={role} language={language} />
+        )}
+
+        {activePage === 'Audit Logs' && isGlobalAdmin && (
+          <PlaceholderPage page={activePage} role={role} language={language} />
+        )}
+
+        {activePage === 'Notifications' && (
+          <PlaceholderPage page={activePage} role={role} language={language} />
+        )}
+
+        {activePage === 'Settings' && (
+          <PlaceholderPage page={activePage} role={role} language={language} />
+        )}
       </main>
     </div>
   );
@@ -1154,15 +1160,16 @@ function Dashboard({
   const { t } = useLanguage();
 
   const isSuperAdmin = role === 'Super Admin';
+  const isGlobalAdmin = isSuperAdmin || role === 'Admin';
   const isMinorAdmin = role === 'Minor Admin';
 
-  const visibleHymns = isSuperAdmin
+  const visibleHymns = isGlobalAdmin
     ? hymns
     : hasHymnLanguageAssignment
       ? hymns.filter((hymn) => hymn.language === language)
       : [];
 
-  const stats = isSuperAdmin
+  const stats = isGlobalAdmin
     ? [
         {
           title: t('totalCategories'),
@@ -1240,7 +1247,7 @@ function Dashboard({
             {t('welcomeBack')}, {t(roleKeys[role])}!
           </h2>
           <p>
-            {isSuperAdmin
+            {isGlobalAdmin
               ? t('overseeContent')
               : hasHymnLanguageAssignment
                 ? t('manageLanguageContent', { language })
@@ -1278,7 +1285,7 @@ function Dashboard({
         ))}
       </div>
 
-      {isSuperAdmin && (
+      {isGlobalAdmin && (
         <div className="dashboard-lower-grid">
           <div className="content-card">
             <div className="section-heading">
@@ -1541,7 +1548,7 @@ function HymnForm({
 
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(
     initialHymn?.language ??
-      (role === 'Super Admin' ? 'Afaan Oromoo' : language),
+      (role === 'Super Admin' || role === 'Admin' ? 'Afaan Oromoo' : language),
   );
 
   const initialCategory = categories.find(
@@ -1656,7 +1663,7 @@ function HymnForm({
               <select
                 id="hymn-language"
                 value={selectedLanguage}
-                disabled={role !== 'Super Admin'}
+                disabled={role !== 'Super Admin' && role !== 'Admin'}
                 onChange={(event) =>
                   setSelectedLanguage(event.target.value as Language)
                 }
@@ -1764,10 +1771,11 @@ function ManageHymns({
 }) {
   const { t } = useLanguage();
 
-  const visibleHymns =
-    role === 'Super Admin'
-      ? hymns
-      : hymns.filter((hymn) => hymn.language === language);
+  const isGlobalAdmin = role === 'Super Admin' || role === 'Admin';
+
+  const visibleHymns = isGlobalAdmin
+    ? hymns
+    : hymns.filter((hymn) => hymn.language === language);
 
   return (
     <section className="page-content">
@@ -1775,7 +1783,7 @@ function ManageHymns({
         <div>
           <h2>{t('manageHymns')}</h2>
           <p>
-            {role === 'Super Admin'
+            {isGlobalAdmin
               ? t('manageBothLanguages')
               : t('manageLanguageHymns', { language })}
           </p>
@@ -1958,9 +1966,10 @@ function PlaceholderPage({
         <div className="placeholder-icon">✦</div>
         <h2>{t(pageKeys[page])}</h2>
         <p>
-          {page === 'Archived Hymns' && role === 'Super Admin'
+          {page === 'Archived Hymns' &&
+          (role === 'Super Admin' || role === 'Admin')
             ? `${t('archivedHymnsDescription')} (${t('manageBothLanguages')})`
-            : page === 'Archived Hymns' && role !== 'Super Admin'
+            : page === 'Archived Hymns'
               ? `${t('archivedHymnsDescription')} (${language})`
               : description
                 ? t(description)
