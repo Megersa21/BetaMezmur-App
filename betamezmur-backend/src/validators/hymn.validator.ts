@@ -9,6 +9,14 @@ export const getHymnLanguageParamsSchema = z.object({
     message: 'Language ID must be a positive integer.',
   }),
 });
+export const getCategoryLanguageParamsSchema = z.object({
+  categoryId: z.string().regex(/^[1-9]\d*$/, {
+    message: 'Category ID must be a positive integer.',
+  }),
+  languageId: z.string().regex(/^[1-9]\d*$/, {
+    message: 'Language ID must be a positive integer.',
+  }),
+});
 
 export const getHymnParamsSchema = z.object({
   hymnId: z.string().regex(/^[1-9]\d*$/, {
@@ -81,6 +89,10 @@ export const listAdminHymnsQuerySchema = z.object({
     .regex(/^[1-9]\d*$/, {
       message: 'Language ID must be a positive integer.',
     })
+    .optional(),
+
+  archived: z
+    .preprocess((val) => val === 'true' || val === true, z.boolean())
     .optional(),
 });
 
@@ -168,6 +180,9 @@ export type ListPublishedHymnsQuery = z.infer<
 
 export type SearchPublishedHymnsQuery = z.infer<
   typeof searchPublishedHymnsQuerySchema
+>;
+export type GetCategoryLanguageParams = z.infer<
+  typeof getCategoryLanguageParamsSchema
 >;
 
 export type ListAdminHymnsQuery = z.infer<typeof listAdminHymnsQuerySchema>;

@@ -11,6 +11,9 @@ import {
   getPublishedHymnByIdController,
   searchPublishedHymnsController,
   listAdminHymnsController,
+  deleteHymnController,
+  restoreHymnController,
+  getPublishedHymnsByCategoryController,
 } from '../controllers/hymn.controller.js';
 
 import { authenticate } from '../middleware/auth.middleware.js';
@@ -27,6 +30,11 @@ const router = Router();
 router.get(
   '/languages/:languageId/hymns',
   getPublishedHymnsByLanguageController,
+);
+
+router.get(
+  '/category/:categoryId/language/:languageId',
+  getPublishedHymnsByCategoryController,
 );
 
 router.get(
@@ -66,7 +74,7 @@ router.post(
 router.post(
   '/translations/:translationId/revisions/:revisionId/submit',
   authenticate,
-  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
   requireTranslationLanguageAccess('translationId'),
   submitTranslationRevision,
 );
@@ -96,6 +104,22 @@ router.post(
   authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
   requireTranslationLanguageAccess('translationId'),
   rejectTranslationRevision,
+);
+
+// Soft delete hymn
+router.delete(
+  '/:hymnId',
+  authenticate,
+  authorize('SUPER_ADMIN', 'ADMIN'),
+  deleteHymnController,
+);
+
+// Restore soft-deleted hymn
+router.post(
+  '/:hymnId/restore',
+  authenticate,
+  authorize('SUPER_ADMIN', 'ADMIN'),
+  restoreHymnController,
 );
 
 export default router;

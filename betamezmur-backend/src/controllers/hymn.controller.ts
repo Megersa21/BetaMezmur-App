@@ -6,6 +6,8 @@ import {
   submitTranslationRevision as submitTranslationRevisionService,
   approveTranslationRevision as approveTranslationRevisionService,
   rejectTranslationRevision as rejectTranslationRevisionService,
+  deleteHymn as deleteHymnService,
+  restoreHymn as restoreHymnService,
   getTranslationRevisionHistory,
   HymnRevisionError,
 } from '../services/hymn-revision.service.js';
@@ -13,11 +15,13 @@ import {
 import {
   getHymnLanguageParamsSchema,
   getHymnParamsSchema,
+  getCategoryLanguageParamsSchema,
   getTranslationParamsSchema,
   getRevisionParamsSchema,
   createHymnSchema,
   createTranslationRevisionSchema,
   reviewRevisionSchema,
+  deleteHymnSchema,
   listAdminHymnsQuerySchema,
   listPublishedHymnsQuerySchema,
   searchPublishedHymnsQuerySchema,
@@ -25,11 +29,11 @@ import {
 
 import {
   getPublishedHymnsByLanguage,
+  getPublishedHymnsByCategoryAndLanguage,
   getPublishedHymnById,
   searchPublishedHymnsByLanguage,
   getAdminHymns,
 } from '../services/hymn-query.service.js';
-
 // ======================================================
 // CREATE HYMN WITH INITIAL TRANSLATION
 // ======================================================
@@ -230,7 +234,68 @@ export async function getPublishedHymnsByLanguageController(
     next(error);
   }
 }
+// ======================================================
+// GET PUBLISHED HYMNS BY CATEGORY AND LANGUAGE
+// ======================================================
 
+export async function getPublishedHymnsByCategoryController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const paramsValidation = getCategoryLanguageParamsSchema.safeParse(
+      req.params,
+    );
+
+    if (!paramsValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid category or language ID.',
+        errors: paramsValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const queryValidation = listPublishedHymnsQuerySchema.safeParse(req.query);
+
+    if (!queryValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid pagination parameters.',
+        errors: queryValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const { categoryId, languageId } = paramsValidation.data;
+
+    if (
+      !Number.isSafeInteger(Number(categoryId)) ||
+      !Number.isSafeInteger(Number(languageId))
+    ) {
+      res.status(400).json({
+        success: false,
+        message: 'Category or language ID is outside the supported range.',
+      });
+      return;
+    }
+
+    const result = await getPublishedHymnsByCategoryAndLanguage(
+      categoryId,
+      languageId,
+      queryValidation.data,
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 // ======================================================
 // SEARCH PUBLISHED HYMNS BY LANGUAGE
 // ======================================================
@@ -639,6 +704,122 @@ export async function listAdminHymnsController(
       pagination: result.pagination,
     });
   } catch (error) {
+    next(error);
+  }
+}
+
+// ======================================================
+// DELETE HYMN (SOFT DELETE)
+// ======================================================
+
+export async function deleteHymnController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
+    const paramsValidation = getHymnParamsSchema.safeParse(req.params);
+
+    if (!paramsValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid hymn ID.',
+        errors: paramsValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const bodyValidation = deleteHymnSchema.safeParse(req.body);
+
+    if (!bodyValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid deletion information.',
+        errors: bodyValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const result = await deleteHymnService({
+      hymnId: paramsValidation.data.hymnId,
+      deletedBy: req.user.id,
+      deletionReason: bodyValidation.data.deletionReason,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Hymn soft-deleted successfully.',
+      data: result,
+    });
+  } catch (error) {
+    if (error instanceof HymnRevisionError) {
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+}
+
+// ======================================================
+// RESTORE SOFT-DELETED HYMN
+// ======================================================
+
+export async function restoreHymnController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
+    const paramsValidation = getHymnParamsSchema.safeParse(req.params);
+
+    if (!paramsValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid hymn ID.',
+        errors: paramsValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const result = await restoreHymnService({
+      hymnId: paramsValidation.data.hymnId,
+      restoredBy: req.user.id,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Hymn restored successfully.',
+      data: result,
+    });
+  } catch (error) {
+    if (error instanceof HymnRevisionError) {
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
     next(error);
   }
 }
