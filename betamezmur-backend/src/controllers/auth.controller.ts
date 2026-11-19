@@ -149,7 +149,12 @@ export async function adminLogin(
       userAgent: req.get('user-agent') || undefined,
     });
 
-    const allowedAdminRoles = ['SUPER_ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'];
+    const allowedAdminRoles = [
+      'SUPER_ADMIN',
+      'ADMIN',
+      'LANGUAGE_ADMIN',
+      'MINOR_ADMIN',
+    ];
 
     if (!allowedAdminRoles.includes(result.user.role)) {
       // Do not leave a refresh session active for a rejected login.

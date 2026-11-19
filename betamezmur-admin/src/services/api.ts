@@ -18,7 +18,7 @@ export type AuthUser = {
   id: string;
   fullName: string;
   email: string;
-  role: 'SUPER_ADMIN' | 'LANGUAGE_ADMIN' | 'MINOR_ADMIN';
+  role: 'SUPER_ADMIN' | 'ADMIN' | 'LANGUAGE_ADMIN' | 'MINOR_ADMIN';
   status: 'ACTIVE';
   languages: {
     id: string;
@@ -620,6 +620,13 @@ export type ManagedUserStatus = 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
 export type ManagedUserRole =
   | 'SUPER_ADMIN'
+  | 'ADMIN'
+  | 'LANGUAGE_ADMIN'
+  | 'MINOR_ADMIN'
+  | 'ORDINARY_USER';
+
+export type AssignableManagedUserRole =
+  | 'ADMIN'
   | 'LANGUAGE_ADMIN'
   | 'MINOR_ADMIN'
   | 'ORDINARY_USER';
@@ -651,13 +658,13 @@ export type UserFilters = {
   status?: ManagedUserStatus;
 };
 export type ApproveUserInput = {
-  role: ManagedUserRole;
+  role: AssignableManagedUserRole;
   languageIds: string[];
   categoryIds: string[];
 };
 
 export type UpdateUserRoleInput = {
-  role: ManagedUserRole;
+  role: AssignableManagedUserRole;
   languageIds: string[];
   categoryIds: string[];
 };
