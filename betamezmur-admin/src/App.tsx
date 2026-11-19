@@ -21,6 +21,7 @@ import {
   categoriesApi,
   languagesApi,
   hymnsApi,
+  notificationsApi,
   type AdminCategory,
   type AdminHymnStatus,
   type Language as ApiLanguage,
@@ -29,6 +30,9 @@ import ForgotPasswordPage from './auth/ForgotPasswordPage';
 import ResetPasswordPage from './auth/ResetPasswordPage';
 import RegistrationPage from './auth/RegistrationPage';
 import LanguageManagement from './components/languages/LanguageManagement';
+import NotificationsView from './components/notifications/NotificationsView';
+import SettingsView from './components/settings/SettingsView';
+import ArchivedHymnsView from './components/hymns/ArchivedHymnsView';
 
 type Role = 'Super Admin' | 'Admin' | 'Language Admin' | 'Minor Admin';
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published' | 'Rejected';
@@ -179,6 +183,7 @@ function App() {
   const [hymns, setHymns] = useState<Hymn[]>([]);
   const [hymnsLoading, setHymnsLoading] = useState(true);
   const [hymnsError, setHymnsError] = useState('');
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
 
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -285,6 +290,65 @@ function App() {
     };
   }, [user, accessToken]);
 
+  async function refreshHymns() {
+    if (!user || !accessToken) return;
+
+    setHymnsLoading(true);
+    setHymnsError('');
+
+    try {
+      const result = await hymnsApi.listAdminHymns(accessToken, {
+        page: 1,
+        limit: 100,
+      });
+
+      const currentRole: Role =
+        user.role === 'SUPER_ADMIN'
+          ? 'Super Admin'
+          : user.role === 'ADMIN'
+            ? 'Admin'
+            : user.role === 'LANGUAGE_ADMIN'
+              ? 'Language Admin'
+              : 'Minor Admin';
+
+      const mappedHymns: Hymn[] = result.data.flatMap((item) => {
+        const hymnLanguage = resolveHymnLanguage({
+          name: item.languageName,
+          code: '',
+        });
+
+        if (!hymnLanguage) {
+          return [];
+        }
+
+        return [
+          {
+            id: item.hymnId,
+            translationId: item.translationId,
+            revisionId: item.revisionId,
+            title: item.title,
+            language: hymnLanguage,
+            category: '—',
+            lyrics: item.lyrics,
+            source: '',
+            permissionConfirmed: false,
+            status: statusMap[item.status],
+            createdBy:
+              item.createdBy === user.id ? currentRole : 'Unknown',
+          },
+        ];
+      });
+
+      setHymns(mappedHymns);
+    } catch (error) {
+      setHymnsError(
+        error instanceof Error ? error.message : 'Unable to load hymns.',
+      );
+    } finally {
+      setHymnsLoading(false);
+    }
+  }
+
   useEffect(() => {
     if (!user || !accessToken) {
       setHymnsLoading(false);
@@ -292,79 +356,12 @@ function App() {
       return;
     }
 
-    let cancelled = false;
+    void refreshHymns();
 
-    const currentUser = user;
-    const token = accessToken;
-
-    async function loadHymns() {
-      setHymnsLoading(true);
-      setHymnsError('');
-
-      try {
-        const result = await hymnsApi.listAdminHymns(token, {
-          page: 1,
-          limit: 100,
-        });
-
-        if (cancelled) return;
-
-        const currentRole: Role =
-          currentUser.role === 'SUPER_ADMIN'
-            ? 'Super Admin'
-            : currentUser.role === 'ADMIN'
-              ? 'Admin'
-              : currentUser.role === 'LANGUAGE_ADMIN'
-                ? 'Language Admin'
-                : 'Minor Admin';
-
-        const mappedHymns: Hymn[] = result.data.flatMap((item) => {
-          const hymnLanguage = resolveHymnLanguage({
-            name: item.languageName,
-            code: '',
-          });
-
-          if (!hymnLanguage) {
-            return [];
-          }
-
-          return [
-            {
-              id: item.hymnId,
-              translationId: item.translationId,
-              revisionId: item.revisionId,
-              title: item.title,
-              language: hymnLanguage,
-              category: '—',
-              lyrics: item.lyrics,
-              source: '',
-              permissionConfirmed: false,
-              status: statusMap[item.status],
-              createdBy:
-                item.createdBy === currentUser.id ? currentRole : 'Unknown',
-            },
-          ];
-        });
-
-        setHymns(mappedHymns);
-      } catch (error) {
-        if (!cancelled) {
-          setHymnsError(
-            error instanceof Error ? error.message : 'Unable to load hymns.',
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setHymnsLoading(false);
-        }
-      }
-    }
-
-    void loadHymns();
-
-    return () => {
-      cancelled = true;
-    };
+    notificationsApi
+      .getUnreadCount(accessToken)
+      .then((count) => setUnreadNotificationsCount(count))
+      .catch(() => {});
   }, [user, accessToken]);
 
   async function handleLogout() {
@@ -637,7 +634,7 @@ function App() {
     setShowHymnForm(true);
   }
 
-  function saveHymn(values: HymnValues) {
+  async function saveHymn(values: HymnValues) {
     if (
       role !== 'Super Admin' &&
       role !== 'Admin' &&
@@ -649,42 +646,140 @@ function App() {
       return;
     }
 
-    setHymnsError('');
-
-    if (!editingHymn) {
-      setHymns((previous) => [
-        {
-          ...values,
-          id: Date.now(),
-          createdBy: role,
-        },
-        ...previous,
-      ]);
-    } else {
-      const isMinorPublishedEdit =
-        role === 'Minor Admin' && editingHymn.status === 'Published';
-
-      if (isMinorPublishedEdit) {
-        const revision: Hymn = {
-          ...values,
-          id: Date.now(),
-          createdBy: role,
-          status: 'Pending Approval',
-          revisionOf: editingHymn.id,
-        };
-
-        setHymns((previous) => [revision, ...previous]);
-      } else {
-        setHymns((previous) =>
-          previous.map((hymn) =>
-            hymn.id === editingHymn.id ? { ...hymn, ...values } : hymn,
-          ),
-        );
-      }
+    if (!accessToken) {
+      setHymnsError('Your session has expired. Please log in again.');
+      return;
     }
 
-    setEditingHymn(null);
-    setShowHymnForm(false);
+    setHymnsError('');
+    setHymnsLoading(true);
+
+    try {
+      const selectedLang = availableLanguages.find((l) => {
+        if (values.language === 'Amharic') return l.code.toLowerCase() === 'am';
+        if (values.language === 'Afaan Oromoo') return l.code.toLowerCase() === 'om';
+        return false;
+      });
+
+      if (!selectedLang) {
+        throw new Error(
+          `Language configuration for ${values.language} was not found on the server.`,
+        );
+      }
+
+      if (!editingHymn) {
+        // Create new hymn draft
+        const created = await hymnsApi.createHymn(accessToken, selectedLang.id, {
+          title: values.title,
+          lyrics: values.lyrics,
+        });
+
+        // If a category was chosen, find and assign it
+        const cat = adminCategories.find(
+          (c) =>
+            c.slug === values.category ||
+            c.translations.some((t) => t.name === values.category),
+        );
+        if (cat) {
+          try {
+            await hymnsApi.assignCategories(accessToken, created.hymnId, [cat.id]);
+          } catch {
+            // non-fatal category assignment
+          }
+        }
+
+        // If submitted for approval (or not draft)
+        if (values.status === 'Pending Approval' || role === 'Minor Admin') {
+          await hymnsApi.submitRevision(
+            accessToken,
+            created.translationId,
+            created.revisionId,
+          );
+        } else if (values.status === 'Published' && (role === 'Super Admin' || role === 'Admin' || role === 'Language Admin')) {
+          await hymnsApi.submitRevision(
+            accessToken,
+            created.translationId,
+            created.revisionId,
+          );
+          await hymnsApi.approveRevision(
+            accessToken,
+            created.translationId,
+            created.revisionId,
+            'Published by administrator.',
+          );
+        }
+      } else {
+        // Create revision for existing translation
+        if (!editingHymn.translationId) {
+          throw new Error('Translation identifier missing for the selected hymn.');
+        }
+
+        const newRevision = await hymnsApi.createRevision(
+          accessToken,
+          editingHymn.translationId,
+          {
+            title: values.title,
+            lyrics: values.lyrics,
+          },
+        );
+
+        if (values.status === 'Pending Approval' || role === 'Minor Admin') {
+          await hymnsApi.submitRevision(
+            accessToken,
+            editingHymn.translationId,
+            newRevision.revisionId,
+          );
+        } else if (values.status === 'Published' && (role === 'Super Admin' || role === 'Admin' || role === 'Language Admin')) {
+          await hymnsApi.submitRevision(
+            accessToken,
+            editingHymn.translationId,
+            newRevision.revisionId,
+          );
+          await hymnsApi.approveRevision(
+            accessToken,
+            editingHymn.translationId,
+            newRevision.revisionId,
+            'Published revision by administrator.',
+          );
+        }
+      }
+
+      await refreshHymns();
+      setEditingHymn(null);
+      setShowHymnForm(false);
+    } catch (error) {
+      setHymnsError(
+        error instanceof Error ? error.message : 'Unable to save the hymn.',
+      );
+    } finally {
+      setHymnsLoading(false);
+    }
+  }
+
+  async function handleDeleteHymn(hymn: Hymn) {
+    if (!accessToken) return;
+
+    const reason = window.prompt(
+      `Please provide a reason for archiving/deleting "${hymn.title}":`,
+      'Archived by administrator.',
+    );
+
+    if (reason === null) return;
+    const trimmedReason = reason.trim() || 'Archived by administrator.';
+
+    setHymnsLoading(true);
+    setHymnsError('');
+
+    try {
+      await hymnsApi.deleteHymn(accessToken, String(hymn.id), trimmedReason);
+      await refreshHymns();
+    } catch (error) {
+      setHymnsError(
+        error instanceof Error ? error.message : 'Unable to archive the hymn.',
+      );
+    } finally {
+      setHymnsLoading(false);
+    }
   }
 
   async function handleApprovalDecision(
@@ -700,7 +795,22 @@ function App() {
 
     if (!submitted) return;
 
+    let reviewNotes: string | undefined;
+
+    if (!approved) {
+      const promptResult = window.prompt(
+        'Please enter a reason or notes for rejecting this revision:',
+        'Requires correction or additional verification.',
+      );
+
+      if (promptResult === null) return;
+      reviewNotes = promptResult.trim() || 'Revision rejected by administrator.';
+    } else {
+      reviewNotes = 'Approved by administrator.';
+    }
+
     setHymnsError('');
+    setHymnsLoading(true);
 
     try {
       if (approved) {
@@ -708,31 +818,26 @@ function App() {
           accessToken,
           submitted.translationId!,
           submitted.revisionId!,
+          reviewNotes,
         );
       } else {
         await hymnsApi.rejectRevision(
           accessToken,
           submitted.translationId!,
           submitted.revisionId!,
+          reviewNotes,
         );
       }
 
-      setHymns((previous) =>
-        previous.map((hymn) =>
-          hymn.id === id
-            ? {
-                ...hymn,
-                status: approved ? 'Published' : 'Rejected',
-              }
-            : hymn,
-        ),
-      );
+      await refreshHymns();
     } catch (error) {
       setHymnsError(
         error instanceof Error
           ? error.message
           : 'Unable to process the approval decision.',
       );
+    } finally {
+      setHymnsLoading(false);
     }
   }
 
@@ -870,6 +975,7 @@ function App() {
               onClick={() => navigate('Notifications')}
               aria-label={t('notifications')}
               title={t('notifications')}
+              style={{ position: 'relative' }}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -885,7 +991,24 @@ function App() {
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
                 <path d="M10 21h4" />
               </svg>
-              <span className="notification-dot" />
+              {unreadNotificationsCount > 0 ? (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-4px',
+                    right: '-4px',
+                    backgroundColor: '#ef4444',
+                    color: '#fff',
+                    borderRadius: '10px',
+                    padding: '1px 5px',
+                    fontSize: '0.7rem',
+                    fontWeight: 'bold',
+                    lineHeight: '1',
+                  }}
+                >
+                  {unreadNotificationsCount}
+                </span>
+              ) : null}
             </button>
 
             <div className="mobile-more-container">
@@ -1106,6 +1229,7 @@ function App() {
                 setShowHymnForm(true);
               }}
               onEdit={openEditHymn}
+              onDelete={handleDeleteHymn}
               canEditHymn={canEditHymn}
             />
           ))}
@@ -1122,8 +1246,8 @@ function App() {
           <LanguageManagement />
         )}
 
-        {activePage === 'Archived Hymns' && isGlobalAdmin && (
-          <PlaceholderPage page={activePage} role={role} language={language} />
+        {activePage === 'Archived Hymns' && (
+          <ArchivedHymnsView onHymnRestored={refreshHymns} />
         )}
 
         {activePage === 'Audit Logs' && isGlobalAdmin && (
@@ -1131,11 +1255,11 @@ function App() {
         )}
 
         {activePage === 'Notifications' && (
-          <PlaceholderPage page={activePage} role={role} language={language} />
+          <NotificationsView onUnreadCountChange={setUnreadNotificationsCount} />
         )}
 
         {activePage === 'Settings' && (
-          <PlaceholderPage page={activePage} role={role} language={language} />
+          <SettingsView />
         )}
       </main>
     </div>
@@ -1759,6 +1883,7 @@ function ManageHymns({
   hymnsLoading,
   onAdd,
   onEdit,
+  onDelete,
   canEditHymn,
 }: {
   role: Role;
@@ -1767,6 +1892,7 @@ function ManageHymns({
   hymnsLoading: boolean;
   onAdd: () => void;
   onEdit: (hymn: Hymn) => void;
+  onDelete?: (hymn: Hymn) => void;
   canEditHymn: (hymn: Hymn) => boolean;
 }) {
   const { t } = useLanguage();
@@ -1842,17 +1968,29 @@ function ManageHymns({
                       </span>
                     </td>
                     <td>
-                      {canEditHymn(hymn) ? (
-                        <button
-                          type="button"
-                          className="secondary-button edit-hymn-button"
-                          onClick={() => onEdit(hymn)}
-                        >
-                          {t('edit')}
-                        </button>
-                      ) : (
-                        <span className="form-hint">{t('viewOnly')}</span>
-                      )}
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        {canEditHymn(hymn) ? (
+                          <button
+                            type="button"
+                            className="secondary-button edit-hymn-button"
+                            onClick={() => onEdit(hymn)}
+                          >
+                            {t('edit')}
+                          </button>
+                        ) : (
+                          <span className="form-hint">{t('viewOnly')}</span>
+                        )}
+                        {isGlobalAdmin && (
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            style={{ color: '#ef4444', borderColor: '#ef4444' }}
+                            onClick={() => onDelete?.(hymn)}
+                          >
+                            Archive
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))

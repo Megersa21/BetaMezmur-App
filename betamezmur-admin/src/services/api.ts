@@ -610,6 +610,211 @@ export const hymnsApi = {
       },
     );
   },
+
+  async createHymn(
+    accessToken: string,
+    languageId: string,
+    input: { title: string; lyrics: string },
+  ): Promise<{
+    hymnId: string;
+    translationId: string;
+    revisionId: string;
+    revisionNumber: number;
+    status: 'DRAFT';
+  }> {
+    const response = await request<
+      ApiResponse<{
+        hymnId: string;
+        translationId: string;
+        revisionId: string;
+        revisionNumber: number;
+        status: 'DRAFT';
+      }>
+    >(`/hymns/languages/${encodeURIComponent(languageId)}/hymns`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(input),
+    });
+
+    return response.data;
+  },
+
+  async createRevision(
+    accessToken: string,
+    translationId: string,
+    input: { title: string; lyrics: string },
+  ): Promise<{
+    translationId: string;
+    revisionId: string;
+    revisionNumber: number;
+    status: 'DRAFT';
+  }> {
+    const response = await request<
+      ApiResponse<{
+        translationId: string;
+        revisionId: string;
+        revisionNumber: number;
+        status: 'DRAFT';
+      }>
+    >(`/hymns/translations/${encodeURIComponent(translationId)}/revisions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(input),
+    });
+
+    return response.data;
+  },
+
+  async submitRevision(
+    accessToken: string,
+    translationId: string,
+    revisionId: string,
+  ): Promise<{
+    translationId: string;
+    revisionId: string;
+    status: 'PENDING';
+  }> {
+    const response = await request<
+      ApiResponse<{
+        translationId: string;
+        revisionId: string;
+        status: 'PENDING';
+      }>
+    >(
+      `/hymns/translations/${encodeURIComponent(translationId)}/revisions/${encodeURIComponent(revisionId)}/submit`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+
+    return response.data;
+  },
+
+  async deleteHymn(
+    accessToken: string,
+    hymnId: string,
+    deletionReason: string,
+  ): Promise<void> {
+    await request<ApiResponse<unknown>>(`/hymns/${encodeURIComponent(hymnId)}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ deletionReason }),
+    });
+  },
+
+  async restoreHymn(accessToken: string, hymnId: string): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/hymns/${encodeURIComponent(hymnId)}/restore`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+  },
+
+  async listArchivedHymns(
+    accessToken: string,
+    filters: AdminHymnFilters = {},
+  ): Promise<PaginatedResponse<AdminHymn>> {
+    const params = new URLSearchParams();
+
+    if (filters.page !== undefined) {
+      params.set('page', String(filters.page));
+    }
+
+    if (filters.limit !== undefined) {
+      params.set('limit', String(filters.limit));
+    }
+
+    if (filters.q) {
+      params.set('q', filters.q);
+    }
+
+    if (filters.status) {
+      params.set('status', filters.status);
+    }
+
+    if (filters.languageId) {
+      params.set('languageId', filters.languageId);
+    }
+
+    params.set('archived', 'true');
+
+    const query = params.toString();
+    const endpoint = `/hymns/admin?${query}`;
+
+    const response = await request<
+      ApiResponse<AdminHymn[]> & {
+        pagination: PaginatedResponse<AdminHymn>['pagination'];
+      }
+    >(endpoint, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return {
+      data: response.data,
+      pagination: response.pagination,
+    };
+  },
+
+  async assignCategories(
+    accessToken: string,
+    hymnId: string,
+    categoryIds: string[],
+  ): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/hymns/${encodeURIComponent(hymnId)}/categories`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ categoryIds }),
+      },
+    );
+  },
+
+  async getHymnCategories(hymnId: string): Promise<AdminCategory[]> {
+    const response = await request<ApiResponse<AdminCategory[]>>(
+      `/hymns/${encodeURIComponent(hymnId)}/categories`,
+      {
+        method: 'GET',
+      },
+    );
+
+    return response.data;
+  },
+
+  async getRevisionHistory(
+    accessToken: string,
+    translationId: string,
+  ): Promise<any[]> {
+    const response = await request<ApiResponse<any[]>>(
+      `/hymns/translations/${encodeURIComponent(translationId)}/revisions`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+
+    return response.data;
+  },
 };
 
 // ======================================================
@@ -787,5 +992,169 @@ export const usersApi = {
         },
       },
     );
+  },
+};
+
+// ======================================================
+// NOTIFICATIONS API
+// ======================================================
+
+export type NotificationType =
+  | 'REVISION_SUBMITTED'
+  | 'REVISION_APPROVED'
+  | 'REVISION_REJECTED'
+  | 'HYMN_DELETED'
+  | 'HYMN_RESTORED'
+  | 'ADMIN_INVITATION'
+  | 'SYSTEM';
+
+export type AdminNotification = {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  metadata: Record<string, unknown>;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+};
+
+export type NotificationFilters = {
+  page?: number;
+  limit?: number;
+  unreadOnly?: boolean;
+};
+
+export const notificationsApi = {
+  async listNotifications(
+    accessToken: string,
+    filters: NotificationFilters = {},
+  ): Promise<
+    PaginatedResponse<AdminNotification> & {
+      pagination: { unreadCount: number };
+    }
+  > {
+    const params = new URLSearchParams();
+
+    if (filters.page !== undefined) {
+      params.set('page', String(filters.page));
+    }
+
+    if (filters.limit !== undefined) {
+      params.set('limit', String(filters.limit));
+    }
+
+    if (filters.unreadOnly) {
+      params.set('unreadOnly', 'true');
+    }
+
+    const query = params.toString();
+    const endpoint = `/notifications${query ? `?${query}` : ''}`;
+
+    const response = await request<
+      ApiResponse<AdminNotification[]> & {
+        pagination: PaginatedResponse<AdminNotification>['pagination'] & {
+          unreadCount: number;
+        };
+      }
+    >(endpoint, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return {
+      data: response.data,
+      pagination: response.pagination,
+    };
+  },
+
+  async getUnreadCount(accessToken: string): Promise<number> {
+    const response = await request<
+      ApiResponse<{ unreadCount: number }>
+    >('/notifications/unread-count', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return response.data.unreadCount;
+  },
+
+  async markAsRead(
+    accessToken: string,
+    notificationId: string,
+  ): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/notifications/${encodeURIComponent(notificationId)}/read`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+  },
+
+  async markAllAsRead(accessToken: string): Promise<void> {
+    await request<ApiResponse<unknown>>('/notifications/read-all', {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+  },
+};
+
+// ======================================================
+// USER & ADMIN SETTINGS API
+// ======================================================
+
+export type UserSettings = {
+  userId: string;
+  interfaceLanguage: string;
+  emailNotifications: boolean;
+  pushNotifications: boolean;
+  theme: string;
+  preferences: Record<string, unknown>;
+  updatedAt: string;
+};
+
+export type UpdateUserSettingsInput = {
+  interfaceLanguage?: string;
+  emailNotifications?: boolean;
+  pushNotifications?: boolean;
+  theme?: string;
+  preferences?: Record<string, unknown>;
+};
+
+export const settingsApi = {
+  async getSettings(accessToken: string): Promise<UserSettings> {
+    const response = await request<ApiResponse<UserSettings>>('/settings', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return response.data;
+  },
+
+  async updateSettings(
+    accessToken: string,
+    input: UpdateUserSettingsInput,
+  ): Promise<UserSettings> {
+    const response = await request<ApiResponse<UserSettings>>('/settings', {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(input),
+    });
+
+    return response.data;
   },
 };
