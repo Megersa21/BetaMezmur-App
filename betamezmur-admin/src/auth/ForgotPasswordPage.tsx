@@ -72,14 +72,48 @@ export default function ForgotPasswordPage({ onBack }: { onBack: () => void }) {
     <div className="login-page">
       <header className="login-header">
         <a className="login-brand" href="/" aria-label="BetaMezmur home">
-          <span className="login-brand-icon">B</span>
+          <span className="login-brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M3 5.5C6.5 4.5 9.5 5.2 12 7.2V20C9.5 18 6.5 17.3 3 18.3V5.5Z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M21 5.5C17.5 4.5 14.5 5.2 12 7.2V20C14.5 18 17.5 17.3 21 18.3V5.5Z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
           <span>BetaMezmur</span>
         </a>
       </header>
 
       <main className="login-main">
         <section className="login-card">
-          <div className="login-emblem" aria-hidden="true" />
+          <div className="login-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M3 5.5C6.5 4.5 9.5 5.2 12 7.2V20C9.5 18 6.5 17.3 3 18.3V5.5Z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M21 5.5C17.5 4.5 14.5 5.2 12 7.2V20C14.5 18 17.5 17.3 21 18.3V5.5Z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
 
           <p className="login-subtitle">BetaMezmur Admin Portal</p>
           <h1>{text.title}</h1>
@@ -92,7 +126,10 @@ export default function ForgotPasswordPage({ onBack }: { onBack: () => void }) {
                 id="recovery-email"
                 type="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError('');
+                }}
                 placeholder={text.placeholder}
                 autoComplete="email"
                 required
