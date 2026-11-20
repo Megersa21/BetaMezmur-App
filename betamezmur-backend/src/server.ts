@@ -21,6 +21,7 @@ import userManagementRoutes from './routes/user-management.routes.js';
 import syncRoutes from './routes/sync.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
+import auditLogRoutes from './routes/audit-log.routes.js';
 
 dotenv.config();
 const app = express();
@@ -46,6 +47,7 @@ app.use(cookieParser());
 
 app.use('/api/admin/invitations', adminInvitationRoutes);
 app.use('/api/admin/users', userManagementRoutes);
+app.use('/api/admin/audit-logs', auditLogRoutes);
 
 // API and database health check
 app.get('/api/health', async (_req, res) => {
