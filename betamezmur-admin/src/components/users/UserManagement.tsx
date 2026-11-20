@@ -541,8 +541,10 @@ export default function UserManagement() {
     draftAssignment?.role === 'LANGUAGE_ADMIN' ||
     draftAssignment?.role === 'MINOR_ADMIN';
 
+  // Pagination visibility and navigation.
   const canGoPrevious = pagination?.hasPreviousPage ?? page > 1;
   const canGoNext = pagination?.hasNextPage ?? false;
+  const hasMultiplePages = (pagination?.totalPages ?? 0) > 1;
 
   return (
     <section className="user-management-page">
@@ -818,28 +820,39 @@ export default function UserManagement() {
 
           <div className="user-pagination">
             <span>
-              {pagination
-                ? `Page ${pagination.page} of ${pagination.totalPages} · ${pagination.totalItems} users`
-                : `Page ${page}`}
+              {pagination ? `${pagination.totalItems} users` : 'Users'}
             </span>
 
-            <div>
-              <button
-                type="button"
-                disabled={!canGoPrevious || loading}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-              >
-                Previous
-              </button>
+            {hasMultiplePages && (
+              <div>
+                {canGoPrevious && (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() =>
+                      setPage((current) => Math.max(1, current - 1))
+                    }
+                  >
+                    Previous
+                  </button>
+                )}
 
-              <button
-                type="button"
-                disabled={!canGoNext || loading}
-                onClick={() => setPage((current) => current + 1)}
-              >
-                Next
-              </button>
-            </div>
+                <span>
+                  Page {pagination?.page ?? page} of{' '}
+                  {pagination?.totalPages ?? 1}
+                </span>
+
+                {canGoNext && (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    Next
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}
