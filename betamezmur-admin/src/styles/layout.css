@@ -230,6 +230,39 @@
   top: 8px;
   right: 8px;
 }
+/* Dark / Light theme toggle */
+.theme-toggle-button {
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #eee9f2;
+  border-radius: 11px;
+  background: white;
+  color: #80649f;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.theme-toggle-button:hover {
+  background: #f1eff4;
+  border-color: #d8cce5;
+  transform: translateY(-1px);
+}
+
+.theme-toggle-button:focus-visible {
+  outline: 2px solid #9781b4;
+  outline-offset: 3px;
+}
+
+.theme-toggle-button svg {
+  display: block;
+}
 
 /* Page area */
 
