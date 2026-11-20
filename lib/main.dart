@@ -7,12 +7,16 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 
+import 'data/repositories/content_sync_provider.dart';
+
 import 'features/notes/data/local/app_database_provider.dart';
 import 'features/onboarding/data/auth_demo_provider.dart';
 import 'features/mezmur/data/daily_hymn_notification_provider.dart';
 import 'features/settings/daily_hymn_notification_service.dart';
+import 'data/repositories/content_repository_provider.dart';
 
 void main() {
+  debugPrint('BETA MEZMUR: main() started');
   runApp(const ProviderScope(child: BetaMezmurApp()));
 }
 
@@ -39,6 +43,8 @@ class _BetaMezmurAppState extends ConsumerState<BetaMezmurApp> {
   void initState() {
     super.initState();
 
+    debugPrint('BETA MEZMUR: initState() started');
+
     _authSubscription = ref.listenManual<UserAuthState>(authDemoProvider, (
       previous,
       next,
@@ -60,36 +66,65 @@ class _BetaMezmurAppState extends ConsumerState<BetaMezmurApp> {
       _syncDailyNotifications();
     });
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
 
-      _initializeAppServices();
+      debugPrint('BETA MEZMUR: POST FRAME CALLBACK STARTED');
+
+      await _initializeAppServices();
     });
   }
 
   Future<void> _initializeAppServices() async {
+    debugPrint('BETA MEZMUR: APP INITIALIZATION STARTED');
+
     // Initialize Notes database.
     try {
+      debugPrint('BETA MEZMUR: Initializing Notes database');
+
       ref.read(appDatabaseProvider);
+
+      debugPrint('BETA MEZMUR: Notes database provider initialized');
     } catch (error, stackTrace) {
       debugPrint('Notes database initialization failed: $error');
       debugPrintStack(stackTrace: stackTrace);
     }
 
+    // Synchronize hymn content with the backend.
+    // Existing local content remains available if synchronization fails.
+    try {
+      debugPrint('BETA MEZMUR: Starting hymn content synchronization');
+
+      await ref.read(contentSyncProvider.future);
+
+      debugPrint('BETA MEZMUR: Hymn content synchronization completed');
+      final counts = await ref
+          .read(contentRepositoryProvider)
+          .getContentCounts();
+
+      debugPrint('BETA MEZMUR LOCAL CONTENT COUNTS: $counts');
+    } catch (error, stackTrace) {
+      debugPrint('BETA MEZMUR: Hymn content synchronization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+
     // Load saved notification and language preferences.
+    debugPrint('BETA MEZMUR: Loading preferences');
+
     ref.read(dailyHymnNotificationProvider);
     ref.read(languageProvider);
 
     final service = DailyHymnNotificationService.instance;
 
     try {
+      debugPrint('BETA MEZMUR: Initializing notification service');
+
       await service.initialize(onNotificationTap: _handleNotificationTap);
 
       if (!mounted) return;
 
       _notificationServiceReady = true;
 
-      // Handle app launches caused by tapping a notification.
       final launchPayload = await service.getNotificationLaunchPayload();
 
       if (!mounted) return;
@@ -99,6 +134,8 @@ class _BetaMezmurAppState extends ConsumerState<BetaMezmurApp> {
       }
 
       await _syncDailyNotifications();
+
+      debugPrint('BETA MEZMUR: App services initialization completed');
     } catch (error, stackTrace) {
       debugPrint('Daily Hymn notification initialization failed: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -134,8 +171,10 @@ class _BetaMezmurAppState extends ConsumerState<BetaMezmurApp> {
     _authSubscription.close();
     _notificationSubscription.close();
     _languageSubscription.close();
+
     router.dispose();
     _routerRefresh.dispose();
+
     super.dispose();
   }
 
