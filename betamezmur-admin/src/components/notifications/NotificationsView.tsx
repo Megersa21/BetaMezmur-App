@@ -1,8 +1,5 @@
 import { useState, useEffect } from 'react';
-import {
-  notificationsApi,
-  type AdminNotification,
-} from '../../services/api';
+import { notificationsApi, type AdminNotification } from '../../services/api';
 import { useAuth } from '../../auth/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 
@@ -12,7 +9,7 @@ export default function NotificationsView({
   onUnreadCountChange?: (count: number) => void;
 }) {
   const { accessToken } = useAuth();
-  const { t } = useLanguage();
+  const { interfaceLanguage, t } = useLanguage();
 
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,7 +18,11 @@ export default function NotificationsView({
   const [unreadCount, setUnreadCount] = useState(0);
 
   async function loadNotifications() {
-    if (!accessToken) return;
+    if (!accessToken) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError('');
 
@@ -32,14 +33,13 @@ export default function NotificationsView({
       });
 
       setNotifications(response.data);
+
       const count = response.pagination.unreadCount ?? 0;
       setUnreadCount(count);
       onUnreadCountChange?.(count);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load notifications from the server.',
+        err instanceof Error ? err.message : t('notificationsLoadError'),
       );
     } finally {
       setLoading(false);
@@ -53,17 +53,27 @@ export default function NotificationsView({
   async function handleMarkAsRead(id: string) {
     if (!accessToken) return;
 
+    const notification = notifications.find((item) => item.id === id);
+    if (!notification || notification.isRead) return;
+
     try {
       await notificationsApi.markAsRead(accessToken, id);
+
       setNotifications((prev) =>
         prev.map((item) =>
-          item.id === id ? { ...item, isRead: true, readAt: new Date().toISOString() } : item,
+          item.id === id
+            ? { ...item, isRead: true, readAt: new Date().toISOString() }
+            : item,
         ),
       );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
-      onUnreadCountChange?.(Math.max(0, unreadCount - 1));
+
+      const nextCount = Math.max(0, unreadCount - 1);
+      setUnreadCount(nextCount);
+      onUnreadCountChange?.(nextCount);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to mark as read.');
+      setError(
+        err instanceof Error ? err.message : t('markNotificationReadError'),
+      );
     }
   }
 
@@ -72,13 +82,21 @@ export default function NotificationsView({
 
     try {
       await notificationsApi.markAllAsRead(accessToken);
+
       setNotifications((prev) =>
-        prev.map((item) => ({ ...item, isRead: true, readAt: new Date().toISOString() })),
+        prev.map((item) => ({
+          ...item,
+          isRead: true,
+          readAt: new Date().toISOString(),
+        })),
       );
+
       setUnreadCount(0);
       onUnreadCountChange?.(0);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to mark all as read.');
+      setError(
+        err instanceof Error ? err.message : t('markAllNotificationsReadError'),
+      );
     }
   }
 
@@ -101,6 +119,13 @@ export default function NotificationsView({
     }
   }
 
+  const dateLocale =
+    interfaceLanguage === 'am'
+      ? 'am-ET'
+      : interfaceLanguage === 'om'
+        ? 'om-ET'
+        : 'en-US';
+
   return (
     <section className="page-content">
       <div className="section-heading page-heading">
@@ -108,8 +133,12 @@ export default function NotificationsView({
           <h2>{t('notifications')}</h2>
           <p>
             {unreadCount > 0
-              ? `You have ${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}.`
-              : 'You are all caught up! No unread notifications.'}
+              ? unreadCount === 1
+                ? t('oneUnreadNotification')
+                : t('multipleUnreadNotifications', {
+                    count: String(unreadCount),
+                  })
+              : t('noUnreadNotificationsSummary')}
           </p>
         </div>
 
@@ -119,7 +148,7 @@ export default function NotificationsView({
             className="secondary-button"
             onClick={() => setUnreadOnly((prev) => !prev)}
           >
-            {unreadOnly ? 'Show All' : 'Show Unread Only'}
+            {unreadOnly ? t('showAllNotifications') : t('showUnreadOnly')}
           </button>
 
           {unreadCount > 0 && (
@@ -128,7 +157,7 @@ export default function NotificationsView({
               className="primary-button"
               onClick={handleMarkAllAsRead}
             >
-              Mark All as Read
+              {t('markAllAsRead')}
             </button>
           )}
         </div>
@@ -142,28 +171,53 @@ export default function NotificationsView({
 
       <div className="content-card">
         {loading ? (
-          <p className="form-hint">Loading notifications from server...</p>
+          <p className="form-hint">{t('loadingNotifications')}</p>
         ) : notifications.length === 0 ? (
           <p className="empty-state">
-            {unreadOnly ? 'No unread notifications.' : 'No notifications found.'}
+            {unreadOnly
+              ? t('noUnreadNotifications')
+              : t('noNotificationsFound')}
           </p>
         ) : (
-          <div className="notification-list" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div
+            className="notification-list"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
             {notifications.map((notif) => (
               <div
                 key={notif.id}
                 className="approval-item"
                 style={{
                   opacity: notif.isRead ? 0.75 : 1,
-                  borderLeft: notif.isRead ? '3px solid transparent' : '3px solid var(--primary, #0070f3)',
+                  borderLeft: notif.isRead
+                    ? '3px solid transparent'
+                    : '3px solid var(--primary, #0070f3)',
                   padding: '12px 16px',
-                  backgroundColor: notif.isRead ? 'inherit' : 'rgba(0, 112, 243, 0.04)',
+                  backgroundColor: notif.isRead
+                    ? 'inherit'
+                    : 'rgba(0, 112, 243, 0.04)',
                 }}
               >
                 <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '1.2rem' }}>{getNotificationIcon(notif.type)}</span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      marginBottom: '4px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <span aria-hidden="true" style={{ fontSize: '1.2rem' }}>
+                      {getNotificationIcon(notif.type)}
+                    </span>
+
                     <strong>{notif.title}</strong>
+
                     {!notif.isRead && (
                       <span
                         className="status"
@@ -175,13 +229,22 @@ export default function NotificationsView({
                           borderRadius: '10px',
                         }}
                       >
-                        New
+                        {t('newNotification')}
                       </span>
                     )}
                   </div>
-                  <p style={{ margin: '4px 0 6px 0', fontSize: '0.92rem' }}>{notif.message}</p>
+
+                  <p
+                    style={{
+                      margin: '4px 0 6px 0',
+                      fontSize: '0.92rem',
+                    }}
+                  >
+                    {notif.message}
+                  </p>
+
                   <small style={{ color: 'var(--text-muted, #888)' }}>
-                    {new Date(notif.createdAt).toLocaleString()}
+                    {new Date(notif.createdAt).toLocaleString(dateLocale)}
                   </small>
                 </div>
 
@@ -193,7 +256,7 @@ export default function NotificationsView({
                       style={{ fontSize: '0.8rem', padding: '4px 10px' }}
                       onClick={() => handleMarkAsRead(notif.id)}
                     >
-                      Mark as Read
+                      {t('markAsRead')}
                     </button>
                   </div>
                 )}

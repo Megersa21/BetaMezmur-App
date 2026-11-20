@@ -1,12 +1,13 @@
 import { useState, useEffect, type FormEvent } from 'react';
-import {
-  settingsApi,
-  type UserSettings,
-} from '../../services/api';
+import { settingsApi, type UserSettings } from '../../services/api';
 import { useAuth } from '../../auth/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 
-export default function SettingsView() {
+type SettingsViewProps = {
+  onThemeChange: (theme: 'light' | 'dark') => void;
+};
+
+export default function SettingsView({ onThemeChange }: SettingsViewProps) {
   const { accessToken, user } = useAuth();
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
 
@@ -19,10 +20,13 @@ export default function SettingsView() {
   const [selectedLanguage, setSelectedLanguage] = useState(interfaceLanguage);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [pushNotifications, setPushNotifications] = useState(true);
-  const [theme, setTheme] = useState('light');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken) {
+      setLoading(false);
+      return;
+    }
 
     let cancelled = false;
 
@@ -35,17 +39,18 @@ export default function SettingsView() {
         if (cancelled) return;
 
         setSettings(data);
-        setSelectedLanguage((data.interfaceLanguage as 'en' | 'am' | 'om') || interfaceLanguage);
+        setSelectedLanguage(
+          (data.interfaceLanguage as 'en' | 'am' | 'om') || interfaceLanguage,
+        );
         setEmailNotifications(data.emailNotifications);
         setPushNotifications(data.pushNotifications);
-        setTheme(data.theme || 'light');
+
+        const savedTheme = data.theme === 'dark' ? 'dark' : 'light';
+        setTheme(savedTheme);
+        onThemeChange(savedTheme);
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Failed to load settings from server.',
-          );
+          setError(err instanceof Error ? err.message : t('settingsLoadError'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -77,11 +82,14 @@ export default function SettingsView() {
 
       setSettings(updated);
       setInterfaceLanguage(selectedLanguage as 'en' | 'am' | 'om');
-      setSuccess('Settings successfully saved to the server.');
+
+      const savedTheme = updated.theme === 'dark' ? 'dark' : 'light';
+      setTheme(savedTheme);
+      onThemeChange(savedTheme);
+
+      setSuccess(t('settingsSaved'));
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to save settings.',
-      );
+      setError(err instanceof Error ? err.message : t('settingsSaveError'));
     } finally {
       setSaving(false);
     }
@@ -92,63 +100,80 @@ export default function SettingsView() {
       <div className="section-heading page-heading">
         <div>
           <h2>{t('settings')}</h2>
-          <p>Manage your account preferences, notification settings, and system configuration.</p>
+          <p>{t('settingsDescription')}</p>
         </div>
       </div>
 
       <div className="content-card" style={{ maxWidth: '700px' }}>
         {loading ? (
-          <p className="form-hint">Loading your settings from the server...</p>
+          <p className="form-hint">{t('loadingSettings')}</p>
         ) : (
           <form onSubmit={handleSubmit} className="category-form">
             <div className="section-heading" style={{ marginBottom: '16px' }}>
               <div>
-                <h3>Account Information</h3>
-                <p>Logged in as {user?.fullName} ({user?.email})</p>
+                <h3>{t('accountInformation')}</h3>
+                <p>
+                  {t('loggedInAs')} {user?.fullName} ({user?.email})
+                </p>
               </div>
             </div>
 
             <div className="hymn-field">
-              <label htmlFor="settings-language">Interface Language</label>
+              <label htmlFor="settings-language">
+                {t('interfaceLanguage')}
+              </label>
               <select
                 id="settings-language"
                 value={selectedLanguage}
-                onChange={(e) => setSelectedLanguage(e.target.value as 'en' | 'am' | 'om')}
+                onChange={(e) =>
+                  setSelectedLanguage(e.target.value as 'en' | 'am' | 'om')
+                }
               >
                 <option value="en">English</option>
                 <option value="am">አማርኛ (Amharic)</option>
                 <option value="om">Afaan Oromoo</option>
               </select>
-              <p className="form-hint">Controls the language used throughout the administration panel.</p>
+              <p className="form-hint">{t('interfaceLanguageDescription')}</p>
             </div>
 
             <div className="hymn-field">
-              <label htmlFor="settings-theme">Theme</label>
+              <label htmlFor="settings-theme">{t('theme')}</label>
               <select
                 id="settings-theme"
                 value={theme}
-                onChange={(e) => setTheme(e.target.value)}
+                onChange={(e) => {
+                  const nextTheme =
+                    e.target.value === 'dark' ? 'dark' : 'light';
+                  setTheme(nextTheme);
+                  onThemeChange(nextTheme);
+                }}
               >
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
+                <option value="light">{t('light')}</option>
+                <option value="dark">{t('dark')}</option>
               </select>
             </div>
 
-            <div style={{ marginTop: '20px', marginBottom: '20px' }}>
+            <div
+              className="settings-notification-options"
+              style={{ marginTop: '20px', marginBottom: '20px' }}
+            >
               <div className="section-heading" style={{ marginBottom: '12px' }}>
                 <div>
-                  <h3>Notification Preferences</h3>
-                  <p>Choose which notifications you wish to receive.</p>
+                  <h3>{t('notificationPreferences')}</h3>
+                  <p>{t('notificationPreferencesDescription')}</p>
                 </div>
               </div>
 
-              <label className="permission-checkbox" style={{ marginBottom: '12px' }}>
+              <label
+                className="permission-checkbox"
+                style={{ marginBottom: '12px' }}
+              >
                 <input
                   type="checkbox"
                   checked={emailNotifications}
                   onChange={(e) => setEmailNotifications(e.target.checked)}
                 />
-                <span>Email notifications for hymn submission reviews and approvals</span>
+                <span>{t('emailNotificationsDescription')}</span>
               </label>
 
               <label className="permission-checkbox">
@@ -157,15 +182,39 @@ export default function SettingsView() {
                   checked={pushNotifications}
                   onChange={(e) => setPushNotifications(e.target.checked)}
                 />
-                <span>In-app push notifications for content changes</span>
+                <span>{t('pushNotificationsDescription')}</span>
               </label>
             </div>
 
-            {error && <p className="form-error" role="alert">{error}</p>}
-            {success && <p className="form-hint" style={{ color: 'var(--success, #10b981)', fontWeight: 600 }}>{success}</p>}
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            {success && (
+              <p
+                className="form-hint"
+                style={{
+                  color: 'var(--success, #10b981)',
+                  fontWeight: 600,
+                }}
+                role="status"
+              >
+                {success}
+              </p>
+            )}
+
             {settings?.updatedAt && (
               <p className="form-hint" style={{ fontSize: '0.8rem' }}>
-                Last saved: {new Date(settings.updatedAt).toLocaleString()}
+                {t('lastSaved')}:{' '}
+                {new Date(settings.updatedAt).toLocaleString(
+                  interfaceLanguage === 'am'
+                    ? 'am-ET'
+                    : interfaceLanguage === 'om'
+                      ? 'om-ET'
+                      : 'en-US',
+                )}
               </p>
             )}
 
@@ -175,7 +224,7 @@ export default function SettingsView() {
                 className="primary-button"
                 disabled={saving}
               >
-                {saving ? 'Saving...' : 'Save Settings'}
+                {saving ? t('saving') : t('saveSettings')}
               </button>
             </div>
           </form>

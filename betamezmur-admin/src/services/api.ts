@@ -153,6 +153,9 @@ async function request<T>(
 ): Promise<T> {
   let response: Response;
 
+  const headers = new Headers(options.headers);
+  const hasAccessToken = headers.has('Authorization');
+
   try {
     response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
@@ -160,13 +163,17 @@ async function request<T>(
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        ...options.headers,
+        ...Object.fromEntries(headers.entries()),
       },
     });
   } catch {
     throw new Error(
       'Unable to connect to the server. Check your internet connection and try again.',
     );
+  }
+
+  if (response.status === 401 && hasAccessToken) {
+    window.dispatchEvent(new Event('betamezmur:session-expired'));
   }
 
   let result: unknown;
@@ -702,13 +709,16 @@ export const hymnsApi = {
     hymnId: string,
     deletionReason: string,
   ): Promise<void> {
-    await request<ApiResponse<unknown>>(`/hymns/${encodeURIComponent(hymnId)}`, {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
+    await request<ApiResponse<unknown>>(
+      `/hymns/${encodeURIComponent(hymnId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ deletionReason }),
       },
-      body: JSON.stringify({ deletionReason }),
-    });
+    );
   },
 
   async restoreHymn(accessToken: string, hymnId: string): Promise<void> {
@@ -1072,22 +1082,20 @@ export const notificationsApi = {
   },
 
   async getUnreadCount(accessToken: string): Promise<number> {
-    const response = await request<
-      ApiResponse<{ unreadCount: number }>
-    >('/notifications/unread-count', {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
+    const response = await request<ApiResponse<{ unreadCount: number }>>(
+      '/notifications/unread-count',
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
       },
-    });
+    );
 
     return response.data.unreadCount;
   },
 
-  async markAsRead(
-    accessToken: string,
-    notificationId: string,
-  ): Promise<void> {
+  async markAsRead(accessToken: string, notificationId: string): Promise<void> {
     await request<ApiResponse<unknown>>(
       `/notifications/${encodeURIComponent(notificationId)}/read`,
       {

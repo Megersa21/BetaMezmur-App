@@ -14,6 +14,7 @@ import './styles/dashboard.css';
 import './styles/categories.css';
 import './styles/category-form.css';
 import './styles/responsive.css';
+import './styles/theme.css';
 import { useAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import UserManagement from './components/users/UserManagement';
@@ -22,6 +23,7 @@ import {
   languagesApi,
   hymnsApi,
   notificationsApi,
+  settingsApi,
   type AdminCategory,
   type AdminHymnStatus,
   type Language as ApiLanguage,
@@ -146,6 +148,38 @@ function getStatusLabel(
 function App() {
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
   const { user, accessToken, isLoading, logout } = useAuth();
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    return localStorage.getItem('betamezmur-admin-theme') === 'dark'
+      ? 'dark'
+      : 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('betamezmur-admin-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (!user || !accessToken) return;
+
+    let cancelled = false;
+
+    settingsApi
+      .getSettings(accessToken)
+      .then((settings) => {
+        if (!cancelled) {
+          setTheme(settings.theme === 'dark' ? 'dark' : 'light');
+        }
+      })
+      .catch(() => {
+        // Keep the locally restored theme if settings cannot be loaded.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, accessToken]);
 
   const [authPath, setAuthPath] = useState(() => window.location.pathname);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
@@ -333,8 +367,7 @@ function App() {
             source: '',
             permissionConfirmed: false,
             status: statusMap[item.status],
-            createdBy:
-              item.createdBy === user.id ? currentRole : 'Unknown',
+            createdBy: item.createdBy === user.id ? currentRole : 'Unknown',
           },
         ];
       });
@@ -460,7 +493,6 @@ function App() {
 
     ...(isGlobalAdmin ? [{ name: 'Audit Logs' as Page, icon: '◷' }] : []),
 
-    { name: 'Notifications', icon: '♧' },
     { name: 'Settings', icon: '⚙' },
   ];
 
@@ -657,7 +689,8 @@ function App() {
     try {
       const selectedLang = availableLanguages.find((l) => {
         if (values.language === 'Amharic') return l.code.toLowerCase() === 'am';
-        if (values.language === 'Afaan Oromoo') return l.code.toLowerCase() === 'om';
+        if (values.language === 'Afaan Oromoo')
+          return l.code.toLowerCase() === 'om';
         return false;
       });
 
@@ -669,10 +702,14 @@ function App() {
 
       if (!editingHymn) {
         // Create new hymn draft
-        const created = await hymnsApi.createHymn(accessToken, selectedLang.id, {
-          title: values.title,
-          lyrics: values.lyrics,
-        });
+        const created = await hymnsApi.createHymn(
+          accessToken,
+          selectedLang.id,
+          {
+            title: values.title,
+            lyrics: values.lyrics,
+          },
+        );
 
         // If a category was chosen, find and assign it
         const cat = adminCategories.find(
@@ -682,7 +719,9 @@ function App() {
         );
         if (cat) {
           try {
-            await hymnsApi.assignCategories(accessToken, created.hymnId, [cat.id]);
+            await hymnsApi.assignCategories(accessToken, created.hymnId, [
+              cat.id,
+            ]);
           } catch {
             // non-fatal category assignment
           }
@@ -695,7 +734,12 @@ function App() {
             created.translationId,
             created.revisionId,
           );
-        } else if (values.status === 'Published' && (role === 'Super Admin' || role === 'Admin' || role === 'Language Admin')) {
+        } else if (
+          values.status === 'Published' &&
+          (role === 'Super Admin' ||
+            role === 'Admin' ||
+            role === 'Language Admin')
+        ) {
           await hymnsApi.submitRevision(
             accessToken,
             created.translationId,
@@ -711,7 +755,9 @@ function App() {
       } else {
         // Create revision for existing translation
         if (!editingHymn.translationId) {
-          throw new Error('Translation identifier missing for the selected hymn.');
+          throw new Error(
+            'Translation identifier missing for the selected hymn.',
+          );
         }
 
         const newRevision = await hymnsApi.createRevision(
@@ -729,7 +775,12 @@ function App() {
             editingHymn.translationId,
             newRevision.revisionId,
           );
-        } else if (values.status === 'Published' && (role === 'Super Admin' || role === 'Admin' || role === 'Language Admin')) {
+        } else if (
+          values.status === 'Published' &&
+          (role === 'Super Admin' ||
+            role === 'Admin' ||
+            role === 'Language Admin')
+        ) {
           await hymnsApi.submitRevision(
             accessToken,
             editingHymn.translationId,
@@ -804,7 +855,8 @@ function App() {
       );
 
       if (promptResult === null) return;
-      reviewNotes = promptResult.trim() || 'Revision rejected by administrator.';
+      reviewNotes =
+        promptResult.trim() || 'Revision rejected by administrator.';
     } else {
       reviewNotes = 'Approved by administrator.';
     }
@@ -1255,12 +1307,12 @@ function App() {
         )}
 
         {activePage === 'Notifications' && (
-          <NotificationsView onUnreadCountChange={setUnreadNotificationsCount} />
+          <NotificationsView
+            onUnreadCountChange={setUnreadNotificationsCount}
+          />
         )}
 
-        {activePage === 'Settings' && (
-          <SettingsView />
-        )}
+        {activePage === 'Settings' && <SettingsView onThemeChange={setTheme} />}
       </main>
     </div>
   );
@@ -1968,7 +2020,13 @@ function ManageHymns({
                       </span>
                     </td>
                     <td>
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: '8px',
+                          alignItems: 'center',
+                        }}
+                      >
                         {canEditHymn(hymn) ? (
                           <button
                             type="button"
