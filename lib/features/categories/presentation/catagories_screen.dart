@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
+import '../providers/content_categories_provider.dart';
+import '../../mezmur/providers/content_hymns_provider.dart';
 import '../../mezmur/domain/mock_hymns_data.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
@@ -38,31 +40,17 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     });
   }
 
-  List<HymnItem> _searchHymns(String query) {
-    final normalizedQuery = query.trim().toLowerCase();
-
-    if (normalizedQuery.isEmpty) {
-      return MockHymnsData.hymns;
-    }
-
-    return MockHymnsData.hymns.where((hymn) {
-      return hymn.amharicTitle.toLowerCase().contains(normalizedQuery) ||
-          hymn.oromoTitle.toLowerCase().contains(normalizedQuery) ||
-          hymn.amharicLyrics.toLowerCase().contains(normalizedQuery) ||
-          hymn.oromoLyrics.toLowerCase().contains(normalizedQuery);
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
+    final languageCode = isOromo ? 'om' : 'am';
 
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    final searchResults = _searchHymns(_searchQuery);
-    final hasSearchQuery = _searchQuery.trim().isNotEmpty;
+    final categoriesAsync = ref.watch(contentCategoriesProvider);
+    final countsAsync = ref.watch(contentCategoryCountsProvider(languageCode));
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -155,36 +143,70 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     fillColor: colors.surfaceContainerLow,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(
-                        color: colors.outline.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(
-                        color: colors.outline.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: colors.primary, width: 1.5),
                     ),
                   ),
                 ),
               ),
             Expanded(
-              child: hasSearchQuery
-                  ? _buildSearchResults(
+              child: categoriesAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, stackTrace) => _buildMessage(
+                  icon: Icons.error_outline_rounded,
+                  title: isOromo ? 'Dogoggorri uumame' : 'ስህተት ተፈጥሯል',
+                  description: isOromo
+                      ? 'Ramaddiiwwan fe’uun hin danda’amne.'
+                      : 'ምድቦችን መጫን አልተቻለም።',
+                  colors: colors,
+                  action: () => ref.invalidate(contentCategoriesProvider),
+                  actionLabel: isOromo ? 'Irra deebi’i' : 'እንደገና ሞክር',
+                ),
+                data: (categories) {
+                  if (categories.isEmpty) {
+                    return _buildMessage(
+                      icon: Icons.library_music_outlined,
+                      title: isOromo ? 'Ramaddii hin jiru' : 'ምንም ምድብ የለም',
+                      description: isOromo
+                          ? 'Ammaaf ramaddiin hin jiru.'
+                          : 'በአሁኑ ጊዜ ምንም ምድብ የለም።',
+                      colors: colors,
+                    );
+                  }
+
+                  if (_searchQuery.trim().isNotEmpty) {
+                    return _buildSearchResults(
                       context: context,
-                      hymns: searchResults,
+                      categories: categories,
+                      languageCode: languageCode,
                       isOromo: isOromo,
                       colors: colors,
-                    )
-                  : _buildCategoriesList(
+                    );
+                  }
+
+                  return countsAsync.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (error, stackTrace) => _buildMessage(
+                      icon: Icons.error_outline_rounded,
+                      title: isOromo ? 'Dogoggorri uumame' : 'ስህተት ተፈጥሯል',
+                      description: isOromo
+                          ? 'Lakkoofsa faarfannaa argachuun hin danda’amne.'
+                          : 'የመዝሙር ብዛትን ማግኘት አልተቻለም።',
+                      colors: colors,
+                      action: () => ref.invalidate(
+                        contentCategoryCountsProvider(languageCode),
+                      ),
+                      actionLabel: isOromo ? 'Irra deebi’i' : 'እንደገና ሞክር',
+                    ),
+                    data: (counts) => _buildCategoriesList(
                       context: context,
+                      categories: categories,
+                      counts: counts,
                       isOromo: isOromo,
                       colors: colors,
                     ),
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -194,24 +216,23 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
   Widget _buildCategoriesList({
     required BuildContext context,
+    required List<CategoryItem> categories,
+    required Map<String, int> counts,
     required bool isOromo,
     required ColorScheme colors,
   }) {
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-      itemCount: MockHymnsData.categories.length,
+      itemCount: categories.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
-        final category = MockHymnsData.categories[index];
-
+        final category = categories[index];
         final name = isOromo ? category.oromoName : category.amharicName;
-
         final desc = isOromo
             ? category.oromoDescription
             : category.amharicDescription;
-
-        final hymnsInCategory = MockHymnsData.getHymnsForCategory(category.id);
+        final hymnCount = counts[category.id] ?? 0;
 
         return Material(
           color: colors.surfaceContainerLow,
@@ -281,8 +302,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                         const SizedBox(height: 5),
                         Text(
                           isOromo
-                              ? '${hymnsInCategory.length} Faarfannaa'
-                              : '${hymnsInCategory.length} መዝሙራት',
+                              ? '$hymnCount Faarfannaa'
+                              : '$hymnCount መዝሙራት',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -304,131 +325,180 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
   Widget _buildSearchResults({
     required BuildContext context,
-    required List<HymnItem> hymns,
+    required List<CategoryItem> categories,
+    required String languageCode,
     required bool isOromo,
     required ColorScheme colors,
   }) {
-    if (hymns.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.search_off_rounded, size: 64, color: colors.primary),
-              const SizedBox(height: 16),
-              Text(
-                isOromo ? 'Bu’aan hin argamne' : 'ምንም ውጤት አልተገኘም',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colors.onSurface,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                isOromo ? 'Jechoota biraa yaali.' : 'ሌላ ቃል በመጠቀም ይፈልጉ።',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    final query = _searchQuery.trim().toLowerCase();
 
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      itemCount: hymns.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final hymn = hymns[index];
-        final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
-        final category = MockHymnsData.getCategory(hymn.categoryId);
+      children: [
+        for (final category in categories)
+          Consumer(
+            builder: (context, ref, child) {
+              final hymnsAsync = ref.watch(contentHymnsProvider(category.id));
 
-        final categoryName = category == null
-            ? ''
-            : isOromo
-            ? category.oromoName
-            : category.amharicName;
+              return hymnsAsync.when(
+                loading: () => const SizedBox.shrink(),
+                error: (_, _) => const SizedBox.shrink(),
+                data: (hymns) {
+                  final results = hymns.where((hymn) {
+                    final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
+                    final lyrics = isOromo
+                        ? hymn.oromoLyrics
+                        : hymn.amharicLyrics;
 
-        return Material(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () {
-              context.push('/hymn/${hymn.id}');
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: colors.outline.withValues(alpha: 0.25),
-                  width: 0.8,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        '${hymn.hymnNumber}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: colors.primary,
+                    return title.toLowerCase().contains(query) ||
+                        lyrics.toLowerCase().contains(query);
+                  }).toList();
+
+                  return Column(
+                    children: [
+                      for (final hymn in results)
+                        _buildHymnSearchTile(
+                          context: context,
+                          hymn: hymn,
+                          category: category,
+                          isOromo: isOromo,
+                          colors: colors,
                         ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _buildHymnSearchTile({
+    required BuildContext context,
+    required HymnItem hymn,
+    required CategoryItem category,
+    required bool isOromo,
+    required ColorScheme colors,
+  }) {
+    final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
+    final categoryName = isOromo ? category.oromoName : category.amharicName;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => context.push('/hymn/${hymn.id}'),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: colors.outline.withValues(alpha: 0.25),
+                width: 0.8,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      '${hymn.hymnNumber}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: colors.primary,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: colors.onSurface,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            height: 1.35,
-                          ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.onSurface,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
                         ),
-                        const SizedBox(height: 5),
-                        Text(
-                          categoryName,
-                          style: TextStyle(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        categoryName,
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 12,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 15,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
+                ),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 15,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
             ),
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMessage({
+    required IconData icon,
+    required String title,
+    required String description,
+    required ColorScheme colors,
+    VoidCallback? action,
+    String? actionLabel,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 64, color: colors.primary),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+            ),
+            if (action != null) ...[
+              const SizedBox(height: 16),
+              TextButton(onPressed: action, child: Text(actionLabel ?? '')),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
