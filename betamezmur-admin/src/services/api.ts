@@ -483,6 +483,18 @@ export const categoriesApi = {
     return response.data;
   },
 
+  async deleteCategory(accessToken: string, categoryId: string): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/categories/${encodeURIComponent(categoryId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+  },
+
   async createCategoryTranslation(
     accessToken: string,
     categoryId: string,

@@ -6,12 +6,16 @@ type CategoriesProps = {
   categories: Category[];
   onAdd: () => void;
   onEdit: (category: Category) => void;
+  onDelete: (category: Category) => void;
+  canDelete: boolean;
 };
 
 export default function Categories({
   categories,
   onAdd,
   onEdit,
+  onDelete,
+  canDelete,
 }: CategoriesProps) {
   const { interfaceLanguage, t } = useLanguage();
 
@@ -41,13 +45,25 @@ export default function Categories({
             <div className="category-item" key={category.id}>
               <CategoryCard category={category} language={categoryLanguage} />
 
-              <button
-                type="button"
-                className="secondary-button category-edit-button"
-                onClick={() => onEdit(category)}
-              >
-                {t('edit')}
-              </button>
+              <div className="category-actions">
+                <button
+                  type="button"
+                  className="secondary-button category-edit-button"
+                  onClick={() => onEdit(category)}
+                >
+                  {t('edit')}
+                </button>
+
+                {canDelete && (
+                  <button
+                    type="button"
+                    className="danger-button category-delete-button"
+                    onClick={() => onDelete(category)}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
             </div>
           ))
         ) : (
