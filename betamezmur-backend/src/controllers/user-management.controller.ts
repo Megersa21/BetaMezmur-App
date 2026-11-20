@@ -9,12 +9,35 @@ import {
   deleteUser,
 } from '../services/user-management.service.js';
 
+import type { AuditContext } from '../services/audit-log.service.js';
+
 import {
   listUsersSchema,
   getUserParamsSchema,
   approveUserSchema,
   updateUserRoleSchema,
 } from '../validators/user-management.validator.js';
+
+// ======================================================
+// AUTHENTICATED AUDIT CONTEXT
+// ======================================================
+
+function getAuditContext(req: Request): AuditContext | null {
+  if (!req.user) {
+    return null;
+  }
+
+  return {
+    actor: {
+      id: req.user.id,
+      fullName: req.user.fullName,
+      email: req.user.email,
+      role: req.user.role,
+    },
+    ipAddress: req.ip || null,
+    userAgent: req.get('user-agent') || null,
+  };
+}
 
 // ======================================================
 // LIST USERS
@@ -82,9 +105,20 @@ export async function approveUser(
       return;
     }
 
+    const auditContext = getAuditContext(req);
+
+    if (!auditContext) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
     await approvePendingUser({
       userId: paramsValidation.data.id,
       ...bodyValidation.data,
+      auditContext,
     });
 
     res.status(200).json({
@@ -128,9 +162,20 @@ export async function changeUserRole(
       return;
     }
 
+    const auditContext = getAuditContext(req);
+
+    if (!auditContext) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
     await updateUserRole({
       userId: paramsValidation.data.id,
       ...bodyValidation.data,
+      auditContext,
     });
 
     res.status(200).json({
@@ -162,9 +207,10 @@ export async function suspendManagedUser(
       });
       return;
     }
-    const actorId = req.user?.id;
 
-    if (!actorId) {
+    const auditContext = getAuditContext(req);
+
+    if (!auditContext) {
       res.status(401).json({
         success: false,
         message: 'Authentication required.',
@@ -172,7 +218,7 @@ export async function suspendManagedUser(
       return;
     }
 
-    await suspendUser(validation.data.id, actorId);
+    await suspendUser(validation.data.id, auditContext);
 
     res.status(200).json({
       success: true,
@@ -203,9 +249,10 @@ export async function reactivateManagedUser(
       });
       return;
     }
-    const actorId = req.user?.id;
 
-    if (!actorId) {
+    const auditContext = getAuditContext(req);
+
+    if (!auditContext) {
       res.status(401).json({
         success: false,
         message: 'Authentication required.',
@@ -213,7 +260,7 @@ export async function reactivateManagedUser(
       return;
     }
 
-    await reactivateUser(validation.data.id, actorId);
+    await reactivateUser(validation.data.id, auditContext);
 
     res.status(200).json({
       success: true,
@@ -244,9 +291,10 @@ export async function deleteManagedUser(
       });
       return;
     }
-    const actorId = req.user?.id;
 
-    if (!actorId) {
+    const auditContext = getAuditContext(req);
+
+    if (!auditContext) {
       res.status(401).json({
         success: false,
         message: 'Authentication required.',
@@ -254,7 +302,7 @@ export async function deleteManagedUser(
       return;
     }
 
-    await deleteUser(validation.data.id, actorId);
+    await deleteUser(validation.data.id, auditContext);
 
     res.status(200).json({
       success: true,

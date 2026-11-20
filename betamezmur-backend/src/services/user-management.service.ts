@@ -1,11 +1,14 @@
 import { pool } from '../config/database.js';
 import type { PoolClient } from 'pg';
 
+import { writeAuditLog, type AuditContext } from './audit-log.service.js';
+
 import type {
   ApproveUserInput,
   ListUsersQuery,
   UpdateUserRoleInput,
 } from '../validators/user-management.validator.js';
+
 const PROTECTED_SUPER_ADMIN_EMAIL = 'juniorbek21@gmail.com';
 
 export interface ManagedUser {
@@ -357,6 +360,7 @@ async function saveRoleAndAssignments(
 
 interface ManagedAccount {
   id: string;
+  fullName: string;
   email: string;
   role: string;
   status: string;
@@ -369,6 +373,7 @@ async function getManagedUser(
   const result = await client.query<ManagedAccount>(
     `SELECT
        u.id::text AS id,
+       u.full_name AS "fullName",
        u.email,
        r.name AS role,
        u.status
@@ -424,6 +429,7 @@ function preventSelfManagement(userId: string, actorUserId: string): void {
 export async function approvePendingUser(
   input: {
     userId: string;
+    auditContext: AuditContext;
   } & ApproveUserInput,
 ): Promise<void> {
   const client: PoolClient = await pool.connect();
@@ -468,6 +474,19 @@ export async function approvePendingUser(
       [input.userId],
     );
 
+    await writeAuditLog(client, {
+      context: input.auditContext,
+      action: 'USER_APPROVED',
+      target: user,
+      details: {
+        previousStatus: 'PENDING',
+        newStatus: 'ACTIVE',
+        assignedRole: input.role,
+        languageIds,
+        categoryIds,
+      },
+    });
+
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
@@ -486,6 +505,7 @@ export async function updateUserRole(input: {
   role: UpdateUserRoleInput['role'];
   languageIds: string[];
   categoryIds?: string[];
+  auditContext: AuditContext;
 }): Promise<void> {
   const client: PoolClient = await pool.connect();
 
@@ -501,6 +521,8 @@ export async function updateUserRole(input: {
         'Pending users must be approved before their role can be changed.',
       );
     }
+
+    const previousRole = user.role;
 
     const languageIds = await validateLanguageAssignments(
       client,
@@ -523,6 +545,18 @@ export async function updateUserRole(input: {
       categoryIds,
     );
 
+    await writeAuditLog(client, {
+      context: input.auditContext,
+      action: 'USER_ROLE_CHANGED',
+      target: user,
+      details: {
+        previousRole,
+        newRole: input.role,
+        languageIds,
+        categoryIds,
+      },
+    });
+
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
@@ -538,9 +572,9 @@ export async function updateUserRole(input: {
 
 export async function suspendUser(
   userId: string,
-  actorUserId: string,
+  auditContext: AuditContext,
 ): Promise<void> {
-  preventSelfManagement(userId, actorUserId);
+  preventSelfManagement(userId, auditContext.actor.id);
 
   const client = await pool.connect();
 
@@ -559,6 +593,8 @@ export async function suspendUser(
       throw new Error('This user is already suspended.');
     }
 
+    const previousStatus = user.status;
+
     await client.query(
       `UPDATE users
        SET status = 'SUSPENDED',
@@ -566,6 +602,16 @@ export async function suspendUser(
        WHERE id = $1`,
       [userId],
     );
+
+    await writeAuditLog(client, {
+      context: auditContext,
+      action: 'USER_SUSPENDED',
+      target: user,
+      details: {
+        previousStatus,
+        newStatus: 'SUSPENDED',
+      },
+    });
 
     await client.query('COMMIT');
   } catch (error) {
@@ -582,7 +628,7 @@ export async function suspendUser(
 
 export async function reactivateUser(
   userId: string,
-  _actorUserId: string,
+  auditContext: AuditContext,
 ): Promise<void> {
   const client = await pool.connect();
 
@@ -592,6 +638,8 @@ export async function reactivateUser(
     const user = await getManagedUser(client, userId);
 
     preventSuperAdminManagement(user);
+
+    const previousStatus = user.status;
 
     const result = await client.query(
       `UPDATE users
@@ -606,6 +654,16 @@ export async function reactivateUser(
     if (result.rowCount !== 1) {
       throw new Error('Only suspended or inactive users can be reactivated.');
     }
+
+    await writeAuditLog(client, {
+      context: auditContext,
+      action: 'USER_REACTIVATED',
+      target: user,
+      details: {
+        previousStatus,
+        newStatus: 'ACTIVE',
+      },
+    });
 
     await client.query('COMMIT');
   } catch (error) {
@@ -622,9 +680,9 @@ export async function reactivateUser(
 
 export async function deleteUser(
   userId: string,
-  actorUserId: string,
+  auditContext: AuditContext,
 ): Promise<void> {
-  preventSelfManagement(userId, actorUserId);
+  preventSelfManagement(userId, auditContext.actor.id);
 
   const client = await pool.connect();
 
@@ -666,6 +724,18 @@ export async function deleteUser(
         'This account has protected historical records and cannot be deleted. Suspend the account instead.',
       );
     }
+
+    // Record the deletion before deleting the target account.
+    // The audit table preserves the target's identity snapshots.
+    await writeAuditLog(client, {
+      context: auditContext,
+      action: 'USER_DELETED',
+      target: user,
+      details: {
+        previousStatus: user.status,
+        previousRole: user.role,
+      },
+    });
 
     await client.query(
       `DELETE FROM users
