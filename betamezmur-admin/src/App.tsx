@@ -35,6 +35,7 @@ import LanguageManagement from './components/languages/LanguageManagement';
 import NotificationsView from './components/notifications/NotificationsView';
 import SettingsView from './components/settings/SettingsView';
 import ArchivedHymnsView from './components/hymns/ArchivedHymnsView';
+import AuditLogsView from './components/audit-logs/AuditLogsView';
 
 type Role = 'Super Admin' | 'Admin' | 'Language Admin' | 'Minor Admin';
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published' | 'Rejected';
@@ -1302,9 +1303,7 @@ function App() {
           <ArchivedHymnsView onHymnRestored={refreshHymns} />
         )}
 
-        {activePage === 'Audit Logs' && isGlobalAdmin && (
-          <PlaceholderPage page={activePage} role={role} language={language} />
-        )}
+        {activePage === 'Audit Logs' && isGlobalAdmin && <AuditLogsView />}
 
         {activePage === 'Notifications' && (
           <NotificationsView
@@ -2129,49 +2128,6 @@ function ApprovalRequests({
             </div>
           ))
         )}
-      </div>
-    </section>
-  );
-}
-
-function PlaceholderPage({
-  page,
-  role,
-  language,
-}: {
-  page: Page;
-  role: Role;
-  language: Language;
-}) {
-  const { t } = useLanguage();
-
-  const descriptions: Partial<Record<Page, TranslationKey>> = {
-    'Approval Requests': 'reviewSubmissionsDescription',
-    'User Management': 'userManagementDescription',
-    'Archived Hymns': 'archivedHymnsDescription',
-    'Audit Logs': 'auditLogsDescription',
-    Notifications: 'notificationsDescription',
-    Settings: 'settingsDescription',
-  };
-
-  const description = descriptions[page];
-
-  return (
-    <section className="page-content">
-      <div className="content-card placeholder-card">
-        <div className="placeholder-icon">✦</div>
-        <h2>{t(pageKeys[page])}</h2>
-        <p>
-          {page === 'Archived Hymns' &&
-          (role === 'Super Admin' || role === 'Admin')
-            ? `${t('archivedHymnsDescription')} (${t('manageBothLanguages')})`
-            : page === 'Archived Hymns'
-              ? `${t('archivedHymnsDescription')} (${language})`
-              : description
-                ? t(description)
-                : t('featureComingLater')}
-        </p>
-        <span>{t('plannedFeature')}</span>
       </div>
     </section>
   );

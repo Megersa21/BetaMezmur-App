@@ -30,7 +30,7 @@ export type AuthUser = {
 export type AuthData = {
   accessToken: string;
   tokenType: string;
-  expiresIn: number;
+  expiresIn: number | string;
   user: AuthUser;
 };
 
@@ -156,15 +156,20 @@ async function request<T>(
   const headers = new Headers(options.headers);
   const hasAccessToken = headers.has('Authorization');
 
+  const requestHeaders: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+
+  headers.forEach((value, key) => {
+    requestHeaders[key] = value;
+  });
+
   try {
     response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        ...Object.fromEntries(headers.entries()),
-      },
+      headers: requestHeaders,
     });
   } catch {
     throw new Error(
@@ -284,12 +289,7 @@ export const authApi = {
 // LANGUAGES API
 // ======================================================
 
-// ======================================================
-// LANGUAGES API
-// ======================================================
-
 export const languagesApi = {
-  // Public: retrieve active languages only.
   async listLanguages(): Promise<Language[]> {
     const response = await request<
       ApiResponse<Language[]> & {
@@ -302,7 +302,6 @@ export const languagesApi = {
     return response.data;
   },
 
-  // Super Admin: retrieve all languages, including inactive ones.
   async listAllLanguages(
     accessToken: string,
     filters: {
@@ -339,7 +338,6 @@ export const languagesApi = {
     };
   },
 
-  // Super Admin: create a language.
   async createLanguage(
     accessToken: string,
     input: {
@@ -359,7 +357,6 @@ export const languagesApi = {
     return response.data;
   },
 
-  // Super Admin: update language information.
   async updateLanguage(
     accessToken: string,
     languageId: string,
@@ -383,7 +380,6 @@ export const languagesApi = {
     return response.data;
   },
 
-  // Super Admin: activate or deactivate a language.
   async updateLanguageStatus(
     accessToken: string,
     languageId: string,
@@ -409,8 +405,6 @@ export const languagesApi = {
 // ======================================================
 
 export const categoriesApi = {
-  // Get active categories through the public endpoint.
-  // Used by Language Admins and Minor Admins.
   async listCategories(): Promise<AdminCategory[]> {
     const response = await request<ApiResponse<AdminCategory[]>>(
       '/categories',
@@ -422,8 +416,6 @@ export const categoriesApi = {
     return response.data;
   },
 
-  // Get all categories, including inactive categories.
-  // This endpoint is intended for Super Admins.
   async listAdminCategories(
     accessToken: string,
     filters: CategoryFilters = {},
@@ -582,6 +574,7 @@ export const hymnsApi = {
       pagination: response.pagination,
     };
   },
+
   async approveRevision(
     accessToken: string,
     translationId: string,
@@ -872,6 +865,7 @@ export type UserFilters = {
   role?: ManagedUserRole;
   status?: ManagedUserStatus;
 };
+
 export type ApproveUserInput = {
   role: AssignableManagedUserRole;
   languageIds: string[];
@@ -882,6 +876,51 @@ export type UpdateUserRoleInput = {
   role: AssignableManagedUserRole;
   languageIds: string[];
   categoryIds: string[];
+};
+
+// ======================================================
+// AUDIT LOG TYPES
+// ======================================================
+
+export type AuditAction =
+  | 'USER_APPROVED'
+  | 'USER_ROLE_CHANGED'
+  | 'USER_SUSPENDED'
+  | 'USER_REACTIVATED'
+  | 'USER_DELETED';
+
+export type AuditLog = {
+  id: string;
+  actorUserId: string | null;
+  actorName: string;
+  actorEmail: string;
+  actorRole: string;
+  action: AuditAction;
+  targetUserId: string | null;
+  targetName: string;
+  targetEmail: string;
+  details: Record<string, unknown>;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+};
+
+export type AuditLogFilters = {
+  page?: number;
+  limit?: number;
+  action?: AuditAction;
+  search?: string;
+  from?: string;
+  to?: string;
+};
+export type AuditLogListResponse = {
+  data: AuditLog[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 };
 
 // ======================================================
@@ -1002,6 +1041,61 @@ export const usersApi = {
         },
       },
     );
+  },
+};
+
+// ======================================================
+// AUDIT LOGS API
+// ======================================================
+
+export const auditLogsApi = {
+  async listAuditLogs(
+    accessToken: string,
+    filters: AuditLogFilters = {},
+  ): Promise<AuditLogListResponse> {
+    const params = new URLSearchParams();
+
+    if (filters.page !== undefined) {
+      params.set('page', String(filters.page));
+    }
+
+    if (filters.limit !== undefined) {
+      params.set('limit', String(filters.limit));
+    }
+
+    if (filters.action) {
+      params.set('action', filters.action);
+    }
+
+    if (filters.search) {
+      params.set('search', filters.search);
+    }
+
+    if (filters.from) {
+      params.set('from', filters.from);
+    }
+
+    if (filters.to) {
+      params.set('to', filters.to);
+    }
+
+    const query = params.toString();
+
+    const response = await request<
+      ApiResponse<AuditLog[]> & {
+        pagination: AuditLogListResponse['pagination'];
+      }
+    >(`/admin/audit-logs${query ? `?${query}` : ''}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return {
+      data: response.data,
+      pagination: response.pagination,
+    };
   },
 };
 
