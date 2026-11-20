@@ -991,3 +991,27 @@ html[data-theme='dark'] .login-page .login-error {
   border-color: #713541;
   color: #ffb8c2;
 }
+html[data-theme='dark'] .theme-toggle-button {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .theme-toggle-button:hover {
+  background: #443650;
+  border-color: #80649f;
+}
+/* Mobile header buttons in dark mode */
+html[data-theme='dark'] .mobile-menu-toggle,
+html[data-theme='dark'] .mobile-more-button {
+  background: #2b2435;
+  color: #eee9f5;
+  border-color: #51445e;
+}
+
+html[data-theme='dark'] .mobile-menu-toggle:hover,
+html[data-theme='dark'] .mobile-more-button:hover {
+  background: #443650;
+  color: #ffffff;
+  border-color: #80649f;
+}

@@ -3,11 +3,7 @@ import { settingsApi, type UserSettings } from '../../services/api';
 import { useAuth } from '../../auth/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 
-type SettingsViewProps = {
-  onThemeChange: (theme: 'light' | 'dark') => void;
-};
-
-export default function SettingsView({ onThemeChange }: SettingsViewProps) {
+export default function SettingsView() {
   const { accessToken, user } = useAuth();
   const { interfaceLanguage, setInterfaceLanguage, t } = useLanguage();
 
@@ -20,7 +16,6 @@ export default function SettingsView({ onThemeChange }: SettingsViewProps) {
   const [selectedLanguage, setSelectedLanguage] = useState(interfaceLanguage);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [pushNotifications, setPushNotifications] = useState(true);
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
   useEffect(() => {
     if (!accessToken) {
@@ -44,10 +39,6 @@ export default function SettingsView({ onThemeChange }: SettingsViewProps) {
         );
         setEmailNotifications(data.emailNotifications);
         setPushNotifications(data.pushNotifications);
-
-        const savedTheme = data.theme === 'dark' ? 'dark' : 'light';
-        setTheme(savedTheme);
-        onThemeChange(savedTheme);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : t('settingsLoadError'));
@@ -77,15 +68,10 @@ export default function SettingsView({ onThemeChange }: SettingsViewProps) {
         interfaceLanguage: selectedLanguage,
         emailNotifications,
         pushNotifications,
-        theme,
       });
 
       setSettings(updated);
       setInterfaceLanguage(selectedLanguage as 'en' | 'am' | 'om');
-
-      const savedTheme = updated.theme === 'dark' ? 'dark' : 'light';
-      setTheme(savedTheme);
-      onThemeChange(savedTheme);
 
       setSuccess(t('settingsSaved'));
     } catch (err) {
@@ -134,23 +120,6 @@ export default function SettingsView({ onThemeChange }: SettingsViewProps) {
                 <option value="om">Afaan Oromoo</option>
               </select>
               <p className="form-hint">{t('interfaceLanguageDescription')}</p>
-            </div>
-
-            <div className="hymn-field">
-              <label htmlFor="settings-theme">{t('theme')}</label>
-              <select
-                id="settings-theme"
-                value={theme}
-                onChange={(e) => {
-                  const nextTheme =
-                    e.target.value === 'dark' ? 'dark' : 'light';
-                  setTheme(nextTheme);
-                  onThemeChange(nextTheme);
-                }}
-              >
-                <option value="light">{t('light')}</option>
-                <option value="dark">{t('dark')}</option>
-              </select>
             </div>
 
             <div
