@@ -1,0 +1,993 @@
+/* =========================================
+   BetaMezmur Admin — Global Theme
+   ========================================= */
+
+/* Settings notification checkbox layout */
+.settings-notification-options {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.settings-notification-options .permission-checkbox {
+  width: 100%;
+  min-width: 0;
+  align-items: flex-start;
+}
+
+.settings-notification-options .permission-checkbox span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* =========================================
+   Dark Theme
+   ========================================= */
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  background: #17141d;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] body {
+  background: #17141d;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .app-layout {
+  background: #17141d;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .sidebar {
+  background: #211c29;
+  border-color: #393143;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .main-content {
+  background: #17141d;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .topbar {
+  background: #211c29;
+  border-color: #393143;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .page-content {
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .sidebar h1,
+html[data-theme='dark'] .sidebar h2,
+html[data-theme='dark'] .sidebar h3,
+html[data-theme='dark'] .topbar h1,
+html[data-theme='dark'] .topbar h2,
+html[data-theme='dark'] .page-content h1,
+html[data-theme='dark'] .page-content h2,
+html[data-theme='dark'] .page-content h3,
+html[data-theme='dark'] .page-content h4 {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .page-content p,
+html[data-theme='dark'] .topbar p,
+html[data-theme='dark'] .sidebar p,
+html[data-theme='dark'] .form-hint {
+  color: #b9afc5;
+}
+
+/* Sidebar navigation */
+html[data-theme='dark'] .nav-item {
+  color: #c9bfd5;
+}
+
+html[data-theme='dark'] .nav-item:hover {
+  background: #332a40;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .nav-item.active {
+  background: #423451;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .sidebar-bottom {
+  border-color: #393143;
+}
+
+/* Header and account controls */
+html[data-theme='dark'] .topbar-user-info {
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .role-switcher select {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .notification-button {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .logout-button {
+  background: #332a40;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .logout-button:hover {
+  background: #443650;
+}
+
+/* Cards and dashboard */
+html[data-theme='dark'] .content-card,
+html[data-theme='dark'] .stat-card,
+html[data-theme='dark'] .notice-card,
+html[data-theme='dark'] .approval-item,
+html[data-theme='dark'] .placeholder-card {
+  background: #211c29;
+  border-color: #393143;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .stat-icon {
+  background: #382c48;
+  color: #d6baf5;
+}
+
+html[data-theme='dark'] .progress-track {
+  background: #393143;
+}
+
+html[data-theme='dark'] .quick-actions button,
+html[data-theme='dark'] .secondary-button {
+  background: #332a40;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .quick-actions button:hover,
+html[data-theme='dark'] .secondary-button:hover {
+  background: #443650;
+}
+
+html[data-theme='dark'] .placeholder-icon {
+  background: #332a40;
+  color: #d6baf5;
+}
+
+/* Forms and inputs */
+html[data-theme='dark'] .hymn-field label,
+html[data-theme='dark'] .permission-checkbox {
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] input:not([type='checkbox']):not([type='radio']),
+html[data-theme='dark'] select,
+html[data-theme='dark'] textarea,
+html[data-theme='dark'] .hymn-field input,
+html[data-theme='dark'] .hymn-field select {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] input::placeholder,
+html[data-theme='dark'] textarea::placeholder {
+  color: #a99bb8;
+}
+
+html[data-theme='dark'] input:focus,
+html[data-theme='dark'] select:focus,
+html[data-theme='dark'] textarea:focus {
+  border-color: #a98bc9;
+  outline-color: #a98bc9;
+}
+
+html[data-theme='dark'] input[type='checkbox'],
+html[data-theme='dark'] input[type='radio'] {
+  accent-color: #b69ad7;
+}
+
+/* Tables */
+html[data-theme='dark'] table {
+  background: #211c29;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] th {
+  background: #2b2435;
+  color: #e7dcef;
+  border-color: #393143;
+}
+
+html[data-theme='dark'] td {
+  color: #d9d0e3;
+  border-color: #393143;
+}
+
+html[data-theme='dark'] td strong {
+  color: #f5efff;
+}
+
+/* Buttons */
+html[data-theme='dark'] button:not(.primary-button):not(.nav-item) {
+  color: inherit;
+}
+
+html[data-theme='dark'] .primary-button {
+  color: #ffffff;
+}
+
+/* Menus, dialogs, and floating panels */
+html[data-theme='dark'] [role='dialog'],
+html[data-theme='dark'] [role='menu'],
+html[data-theme='dark'] .dropdown-menu,
+html[data-theme='dark'] .modal-content,
+html[data-theme='dark'] .notification-dropdown {
+  background: #211c29;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] hr {
+  border-color: #393143;
+}
+
+/* Mobile navigation */
+html[data-theme='dark'] .mobile-menu,
+html[data-theme='dark'] .mobile-sidebar {
+  background: #211c29;
+  border-color: #393143;
+  color: #eee9f5;
+}
+
+/* Keep disabled controls readable */
+html[data-theme='dark'] button:disabled,
+html[data-theme='dark'] input:disabled,
+html[data-theme='dark'] select:disabled,
+html[data-theme='dark'] textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Scrollbars */
+html[data-theme='dark'] * {
+  scrollbar-color: #51445e #211c29;
+}
+/* =========================================
+   CATEGORY MANAGEMENT — DARK MODE
+   ========================================= */
+
+html[data-theme='dark'] .categories-section .section-header h2 {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .categories-section .section-header p {
+  color: #b9afc5;
+}
+
+html[data-theme='dark'] .category-card {
+  background: #211c29;
+  border-color: #393143;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .category-card:hover {
+  border-color: #80649f;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+html[data-theme='dark'] .category-card h3 {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .category-card p,
+html[data-theme='dark'] .category-image-path {
+  color: #b9afc5;
+}
+
+html[data-theme='dark'] .category-icon {
+  background: #382c48;
+  color: #d6baf5;
+}
+
+html[data-theme='dark'] .category-language-field label {
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] .category-language-select,
+html[data-theme='dark'] .category-language-select:focus {
+  background-color: #2b2435;
+  border-color: #51445e;
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .category-language-select option {
+  background: #2b2435;
+  color: #f1ebf8;
+}
+
+/* Category form */
+html[data-theme='dark'] .category-form-card {
+  background: #211c29;
+  border-color: #393143;
+}
+
+html[data-theme='dark'] .category-form label {
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] .category-form input:focus {
+  background: #332a40;
+}
+
+html[data-theme='dark'] .form-actions {
+  border-color: #393143;
+}
+
+html[data-theme='dark'] .form-error {
+  background: #48252e;
+  border-color: #713541;
+  color: #ffb8c2;
+}
+
+/* =========================================
+   USER MANAGEMENT — DARK MODE
+   ========================================= */
+
+html[data-theme='dark'] .user-management-page {
+  background: #17141d;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .user-management-header h1 {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .user-management-header p {
+  color: #b9afc5;
+}
+
+/* Refresh button */
+html[data-theme='dark'] .user-management-page .user-refresh-button {
+  background: #332a40;
+  border-color: #51445e;
+  color: #e7dcef;
+}
+
+html[data-theme='dark']
+  .user-management-page
+  .user-refresh-button:hover:not(:disabled) {
+  background: #443650;
+}
+
+/* Filters */
+html[data-theme='dark'] .user-management-filters {
+  background: #211c29;
+  border-color: #393143;
+}
+
+html[data-theme='dark'] .user-management-page input:not([type='checkbox']),
+html[data-theme='dark'] .user-management-page select {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .user-management-page select:disabled {
+  background: #393143;
+  color: #a99bb8;
+}
+
+/* Loading and empty states */
+html[data-theme='dark'] .user-management-loading,
+html[data-theme='dark'] .user-empty-state {
+  background: #211c29;
+  border-color: #393143;
+  color: #b9afc5;
+}
+
+html[data-theme='dark'] .user-empty-state h2 {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .user-empty-state p {
+  color: #b9afc5;
+}
+
+/* User table */
+html[data-theme='dark'] .user-table-container {
+  background: #211c29;
+  border-color: #393143;
+}
+
+html[data-theme='dark'] .user-management-table th {
+  background: #332a40;
+  border-color: #51445e;
+  color: #e7dcef;
+}
+
+html[data-theme='dark'] .user-management-table td {
+  background: #211c29;
+  border-color: #393143;
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] .user-management-table tbody tr:hover,
+html[data-theme='dark'] .user-management-table tbody tr:hover td {
+  background: #2b2435;
+}
+
+html[data-theme='dark'] .user-identity-cell strong,
+html[data-theme='dark'] .user-role-cell > span {
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .user-identity-cell > span,
+html[data-theme='dark'] .user-identity-cell small {
+  color: #b9afc5;
+}
+
+/* Role controls */
+html[data-theme='dark'] .user-management-page .user-change-role-button {
+  background: #382c48;
+  border-color: #51445e;
+  color: #e1cef5;
+}
+
+html[data-theme='dark']
+  .user-management-page
+  .user-change-role-button:hover:not(:disabled) {
+  background: #49375d;
+}
+
+html[data-theme='dark'] .user-protected-label {
+  color: #d6baf5;
+}
+
+/* Action buttons */
+html[data-theme='dark'] .user-management-page .user-secondary-action,
+html[data-theme='dark'] .user-management-page .user-pagination button {
+  background: #382c48;
+  border-color: #51445e;
+  color: #e1cef5;
+}
+
+html[data-theme='dark']
+  .user-management-page
+  .user-secondary-action:hover:not(:disabled),
+html[data-theme='dark']
+  .user-management-page
+  .user-pagination
+  button:hover:not(:disabled) {
+  background: #49375d;
+}
+
+html[data-theme='dark'] .user-management-page .user-delete-action {
+  background: #48252e;
+  border-color: #713541;
+  color: #ffb8c2;
+}
+
+html[data-theme='dark']
+  .user-management-page
+  .user-delete-action:hover:not(:disabled) {
+  background: #5a2d38;
+  border-color: #914653;
+  color: #ffd1d7;
+}
+
+/* Pagination */
+html[data-theme='dark'] .user-pagination {
+  background: #211c29;
+  border-color: #393143;
+}
+
+html[data-theme='dark'] .user-pagination > span {
+  color: #b9afc5;
+}
+
+/* Role assignment modal */
+html[data-theme='dark'] .user-role-modal {
+  background: #211c29;
+  border-color: #51445e;
+}
+
+html[data-theme='dark'] .user-modal-header,
+html[data-theme='dark'] .user-modal-footer {
+  border-color: #393143;
+}
+
+html[data-theme='dark'] .user-modal-header h2 {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .user-modal-header p,
+html[data-theme='dark'] .user-modal-body > label {
+  color: #b9afc5;
+}
+
+html[data-theme='dark'] .user-management-page .user-modal-close {
+  background: #332a40;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark']
+  .user-management-page
+  .user-modal-close:hover:not(:disabled) {
+  background: #443650;
+}
+
+html[data-theme='dark'] .user-modal-hint,
+html[data-theme='dark'] .user-modal-category-section {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] .user-modal-category-section h3 {
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .user-modal-category-section > p {
+  color: #b9afc5;
+}
+
+html[data-theme='dark'] .user-modal-category-list label {
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] .user-modal-category-list label:hover {
+  background: #443650;
+}
+
+/* Mobile user cards */
+@media (max-width: 600px) {
+  html[data-theme='dark'] .user-management-table tbody tr,
+  html[data-theme='dark'] .user-management-table tbody tr:hover {
+    background: #211c29;
+    border-color: #393143;
+  }
+
+  html[data-theme='dark'] .user-management-table tbody td {
+    background: transparent;
+    border-color: #393143;
+  }
+
+  html[data-theme='dark'] .user-management-table tbody td::before {
+    color: #b9afc5;
+  }
+
+  html[data-theme='dark'] .user-table-container {
+    background: transparent;
+  }
+}
+
+/* =========================================
+   LANGUAGE MANAGEMENT — DARK MODE
+   ========================================= */
+
+html[data-theme='dark'] .language-management-page {
+  background: #17141d;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .language-management-header h1 {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .language-management-header p {
+  color: #b9afc5;
+}
+
+/* Refresh button */
+html[data-theme='dark'] .language-management-page .language-refresh-button {
+  background: #332a40;
+  border-color: #51445e;
+  color: #e7dcef;
+}
+
+html[data-theme='dark']
+  .language-management-page
+  .language-refresh-button:hover:not(:disabled) {
+  background: #443650;
+}
+
+/* Loading and empty states */
+html[data-theme='dark'] .language-loading,
+html[data-theme='dark'] .language-empty-state {
+  background: #211c29;
+  border-color: #393143;
+  color: #b9afc5;
+}
+
+html[data-theme='dark'] .language-empty-state h2 {
+  color: #f5efff;
+}
+
+/* Language table */
+html[data-theme='dark'] .language-table-container {
+  background: #211c29;
+  border-color: #393143;
+}
+
+html[data-theme='dark'] .language-management-table th {
+  background: #332a40;
+  border-color: #51445e;
+  color: #e7dcef;
+}
+
+html[data-theme='dark'] .language-management-table td {
+  background: #211c29;
+  border-color: #393143;
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] .language-management-table tbody tr:hover,
+html[data-theme='dark'] .language-management-table tbody tr:hover td {
+  background: #2b2435;
+}
+
+html[data-theme='dark'] .language-management-table td strong {
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .language-code {
+  background: #382c48;
+  border-color: #51445e;
+  color: #e1cef5;
+}
+
+/* Action buttons */
+html[data-theme='dark'] .language-management-page .language-edit-button,
+html[data-theme='dark'] .language-management-page .language-pagination button,
+html[data-theme='dark'] .language-management-page .language-cancel-button {
+  background: #382c48;
+  border-color: #51445e;
+  color: #e1cef5;
+}
+
+html[data-theme='dark']
+  .language-management-page
+  .language-edit-button:hover:not(:disabled),
+html[data-theme='dark']
+  .language-management-page
+  .language-pagination
+  button:hover:not(:disabled),
+html[data-theme='dark']
+  .language-management-page
+  .language-cancel-button:hover:not(:disabled) {
+  background: #49375d;
+}
+
+html[data-theme='dark'] .language-management-page .language-activate-button {
+  background: #203c30;
+  border-color: #35694d;
+  color: #a9e5bd;
+}
+
+html[data-theme='dark']
+  .language-management-page
+  .language-activate-button:hover:not(:disabled) {
+  background: #2b503d;
+}
+
+html[data-theme='dark'] .language-management-page .language-deactivate-button {
+  background: #48252e;
+  border-color: #713541;
+  color: #ffb8c2;
+}
+
+html[data-theme='dark']
+  .language-management-page
+  .language-deactivate-button:hover:not(:disabled) {
+  background: #5a2d38;
+  color: #ffd1d7;
+}
+
+/* Pagination */
+html[data-theme='dark'] .language-pagination {
+  background: #211c29;
+  border-color: #393143;
+}
+
+html[data-theme='dark'] .language-pagination > span {
+  color: #b9afc5;
+}
+
+/* Edit language modal */
+html[data-theme='dark'] .language-modal {
+  background: #211c29;
+  border-color: #51445e;
+}
+
+html[data-theme='dark'] .language-modal-header,
+html[data-theme='dark'] .language-modal-footer {
+  border-color: #393143;
+}
+
+html[data-theme='dark'] .language-modal-header h2 {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .language-management-page .language-modal-close {
+  background: #332a40;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark']
+  .language-management-page
+  .language-modal-close:hover:not(:disabled) {
+  background: #443650;
+}
+
+html[data-theme='dark'] .language-modal-body > label {
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] .language-modal-body > input {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #f1ebf8;
+}
+
+/* Mobile language cards */
+@media (max-width: 600px) {
+  html[data-theme='dark'] .language-management-table tbody tr,
+  html[data-theme='dark'] .language-management-table tbody tr:hover {
+    background: #211c29;
+    border-color: #393143;
+  }
+
+  html[data-theme='dark'] .language-management-table tbody td {
+    background: transparent;
+    border-color: #393143;
+  }
+
+  html[data-theme='dark'] .language-management-table tbody td::before {
+    color: #b9afc5;
+  }
+
+  html[data-theme='dark'] .language-table-container {
+    background: transparent;
+  }
+}
+/* =========================================
+   RICH TEXT EDITOR — DARK MODE
+   ========================================= */
+
+html[data-theme='dark'] .rich-text-editor {
+  background: #211c29;
+  border-color: #51445e;
+}
+
+html[data-theme='dark'] .editor-toolbar {
+  background: #2b2435;
+  border-bottom-color: #51445e;
+}
+
+html[data-theme='dark'] .editor-tool {
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] .editor-tool:hover {
+  background: #443650;
+}
+
+html[data-theme='dark'] .editor-tool.active {
+  background: #49375d;
+  border-color: #80649f;
+  color: #e1cef5;
+}
+
+html[data-theme='dark'] .toolbar-divider {
+  background: #51445e;
+}
+
+html[data-theme='dark'] .hymn-editor-content {
+  background: #211c29;
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .hymn-editor-content h1,
+html[data-theme='dark'] .hymn-editor-content h2 {
+  color: #f5efff;
+}
+
+html[data-theme='dark']
+  .hymn-editor-content
+  p.is-editor-empty:first-child::before {
+  color: #a99bb8;
+}
+/* =========================================
+   SETTINGS — NOTIFICATION CHECKBOX LAYOUT
+   ========================================= */
+
+.settings-notification-options {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.settings-notification-options .permission-checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+}
+
+.settings-notification-options .permission-checkbox input[type='checkbox'] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+}
+
+.settings-notification-options .permission-checkbox span {
+  display: block;
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.6;
+  text-align: left;
+}
+/* =========================================
+   LOGIN PAGE — DARK MODE
+   ========================================= */
+
+html[data-theme='dark'] .login-page {
+  background: #17141d;
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .login-page::before {
+  opacity: 0.35;
+}
+
+html[data-theme='dark'] .login-page::after {
+  opacity: 0.3;
+}
+
+html[data-theme='dark'] .login-header {
+  background: rgba(33, 28, 41, 0.88);
+  border-bottom-color: #393143;
+}
+
+html[data-theme='dark'] .login-brand {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .login-language select {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .login-card {
+  background: rgba(33, 28, 41, 0.96);
+  border-color: #393143;
+  box-shadow: 0 18px 55px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme='dark'] .login-subtitle {
+  color: #c4a9e2;
+}
+
+html[data-theme='dark'] .login-card h1 {
+  color: #f5efff;
+}
+
+html[data-theme='dark'] .login-description,
+html[data-theme='dark'] .login-register-link {
+  color: #b9afc5;
+}
+
+html[data-theme='dark'] .login-field label {
+  color: #e1d7eb;
+}
+
+html[data-theme='dark'] .login-field input {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .login-field input::placeholder {
+  color: #a99bb8;
+}
+
+html[data-theme='dark'] .login-password-toggle,
+html[data-theme='dark'] .login-forgot-password,
+html[data-theme='dark'] .login-inline-link {
+  color: #c4a9e2;
+}
+
+html[data-theme='dark'] .login-password-toggle:hover,
+html[data-theme='dark'] .login-forgot-password:hover,
+html[data-theme='dark'] .login-inline-link:hover {
+  color: #e1cef5;
+}
+
+html[data-theme='dark'] .login-security-note {
+  color: #b9afc5;
+}
+
+html[data-theme='dark'] .login-error {
+  background: #48252e;
+  border-color: #713541;
+  color: #ffb8c2;
+}
+
+html[data-theme='dark'] .login-security-note[role='status'] {
+  background: #203c30;
+  border-color: #35694d;
+  color: #a9e5bd;
+}
+
+html[data-theme='dark'] .login-submit {
+  background: #9781b4;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .login-submit:hover:not(:disabled) {
+  background: #aa94c7;
+}
+
+html[data-theme='dark'] .login-footer {
+  color: #a99bb8;
+}
+/* =========================================
+   RESET PASSWORD PAGE — DARK MODE
+   ========================================= */
+
+html[data-theme='dark']
+  .login-page
+  .login-security-note
+  input[type='checkbox'] {
+  accent-color: #b99bdc;
+}
+
+html[data-theme='dark']
+  .login-page
+  .login-security-note:has(input[type='checkbox']) {
+  color: #d9d0e3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+html[data-theme='dark'] .login-page .login-security-note[role='status'] {
+  background: #203c30;
+  border-color: #35694d;
+  color: #a9e5bd;
+}
+
+html[data-theme='dark'] .login-page .login-error {
+  background: #48252e;
+  border-color: #713541;
+  color: #ffb8c2;
+}
