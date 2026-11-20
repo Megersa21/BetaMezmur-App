@@ -7,6 +7,7 @@ import {
   getCategoryBySlugController,
   createCategory,
   updateCategory,
+  deleteCategoryController,
   createCategoryTranslation,
   getCategoryPublishedHymns,
   updateCategoryTranslationController,
@@ -48,6 +49,13 @@ router.patch(
   authenticate,
   authorize('SUPER_ADMIN', 'ADMIN'),
   updateCategory,
+);
+// Super Admin only
+router.delete(
+  '/:id',
+  authenticate,
+  authorize('SUPER_ADMIN'),
+  deleteCategoryController,
 );
 
 // Super Admin, Admin and assigned Language Admin routes

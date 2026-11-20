@@ -7,6 +7,7 @@ import {
   getCategoryBySlug,
   createCategory as createCategoryService,
   updateCategoryById,
+  deleteCategoryById,
   addCategoryTranslation,
   updateCategoryTranslation,
   CategoryServiceError,
@@ -289,6 +290,59 @@ export async function updateCategory(
 
     res.status(500).json({
       message: 'Failed to update category.',
+    });
+  }
+}
+
+// ======================================================
+// DELETE CATEGORY — SUPER_ADMIN ONLY
+// ======================================================
+
+export async function deleteCategoryController(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  try {
+    const validation = getCategoryParamsSchema.safeParse({
+      id: req.params.id,
+    });
+
+    if (!validation.success) {
+      res.status(400).json({
+        message: 'Invalid category ID.',
+        errors: validation.error.flatten(),
+      });
+      return;
+    }
+
+    const deleted = await deleteCategoryById(validation.data.id);
+
+    if (!deleted) {
+      res.status(404).json({
+        success: false,
+        message: 'Category not found.',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Category deleted successfully.',
+    });
+  } catch (error) {
+    if (error instanceof CategoryServiceError) {
+      res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    console.error('Delete category error:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Failed to delete category.',
     });
   }
 }

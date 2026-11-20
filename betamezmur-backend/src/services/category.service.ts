@@ -517,3 +517,90 @@ export async function updateCategoryTranslation(
     client.release();
   }
 }
+
+// ======================================================
+// DELETE CATEGORY
+// ======================================================
+
+export async function deleteCategoryById(id: string): Promise<boolean> {
+  const client: PoolClient = await pool.connect();
+  let transactionStarted = false;
+
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    // Lock the category to prevent concurrent modifications.
+    const categoryResult = await client.query<{ id: string }>(
+      `SELECT id
+       FROM categories
+       WHERE id = $1
+       FOR UPDATE`,
+      [id],
+    );
+
+    if (!categoryResult.rows[0]) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return false;
+    }
+
+    // Never delete a category assigned to a hymn.
+    const usageResult = await client.query<{ is_assigned: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM hymn_categories
+         WHERE category_id = $1
+       ) AS is_assigned`,
+      [id],
+    );
+
+    if (usageResult.rows[0]?.is_assigned) {
+      throw new CategoryServiceError(
+        'This category is assigned to one or more hymns and cannot be deleted.',
+        409,
+      );
+    }
+
+    // Category translations are deleted automatically through ON DELETE CASCADE.
+    await client.query(
+      `DELETE FROM categories
+       WHERE id = $1`,
+      [id],
+    );
+
+    // Record deletion in the same transaction.
+    await recordContentSyncChange(client, {
+      entityType: 'CATEGORY',
+      entityId: id,
+      operation: 'DELETE',
+    });
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return true;
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+    }
+
+    // Handle a foreign-key conflict, including a concurrent hymn assignment.
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === '23503'
+    ) {
+      throw new CategoryServiceError(
+        'This category is assigned to one or more hymns and cannot be deleted.',
+        409,
+      );
+    }
+
+    throw error;
+  } finally {
+    client.release();
+  }
+}
