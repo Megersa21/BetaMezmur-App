@@ -225,7 +225,7 @@ export async function getContentChanges(cursorInput: string) {
             language_id IS NULL
             OR language_id = ANY($3::BIGINT[])
           )
-        ORDER BY entity_type, entity_id
+        ORDER BY entity_type, entity_id::TEXT
       `,
       [cursorInput, currentCursor, languageIds],
     );

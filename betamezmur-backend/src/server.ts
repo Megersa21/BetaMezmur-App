@@ -36,7 +36,7 @@ app.use(helmet());
 // Frontend communication
 app.use(
   cors({
-    origin: clientUrl,
+    origin: [clientUrl, 'http://localhost:8080'],
     credentials: true,
   }),
 );
