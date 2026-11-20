@@ -27,3 +27,28 @@ button {
 #root {
   min-height: 100vh;
 }
+/* =========================================
+   AUDIT LOGS — ACTION DROPDOWN
+   ========================================= */
+
+/* Light theme */
+html:not([data-theme='dark']) .audit-action-select {
+  color-scheme: light;
+}
+
+html:not([data-theme='dark']) .audit-action-select option {
+  background-color: #ffffff;
+  color: #30283a;
+}
+
+/* Dark theme */
+html[data-theme='dark'] .audit-action-select {
+  color-scheme: dark !important;
+  background-color: #2b2435 !important;
+  color: #f1ebf8 !important;
+}
+
+html[data-theme='dark'] .audit-action-select option {
+  background-color: #2b2435 !important;
+  color: #f1ebf8 !important;
+}
