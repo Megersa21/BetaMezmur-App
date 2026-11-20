@@ -445,3 +445,172 @@
     transition-duration: 0.01ms !important;
   }
 }
+/* Forgot Password — Back to Login */
+
+.forgot-back-button {
+  display: block;
+  align-self: center;
+  width: fit-content;
+  margin: 8px auto 0;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: #80659f;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: center;
+}
+
+.forgot-back-button:hover {
+  color: #60447f;
+  text-decoration: underline;
+}
+
+html[data-theme='dark'] .forgot-back-button {
+  color: #c4a9e2;
+}
+
+html[data-theme='dark'] .forgot-back-button:hover {
+  color: #e1cef5;
+}
+/* =========================================
+   COMPACT AUTHENTICATION CARDS
+   ========================================= */
+
+.login-card {
+  max-width: 390px;
+  padding: 30px 32px;
+  border-radius: 18px;
+}
+
+.login-emblem {
+  width: 58px;
+  height: 58px;
+  margin-bottom: 16px;
+}
+
+.login-emblem svg {
+  width: 30px;
+  height: 30px;
+}
+
+.login-subtitle {
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+
+.login-card h1 {
+  font-size: 25px;
+}
+
+.login-description {
+  margin: 9px 0 22px;
+  font-size: 13px;
+}
+
+.login-form {
+  gap: 15px;
+}
+
+.login-field {
+  gap: 7px;
+}
+
+.login-field input {
+  min-height: 44px;
+  padding: 10px 12px;
+}
+
+.login-submit {
+  min-height: 44px;
+}
+
+.login-main {
+  padding: 35px 18px;
+}
+
+/* Smaller screens */
+@media (max-width: 480px) {
+  .login-card {
+    max-width: 100%;
+    padding: 26px 20px;
+  }
+
+  .login-card h1 {
+    font-size: 23px;
+  }
+}
+/* =========================================
+   EXTRA COMPACT AUTHENTICATION CARDS
+   ========================================= */
+
+.login-card {
+  max-width: 360px;
+  padding: 24px 26px;
+  border-radius: 16px;
+}
+
+.login-emblem {
+  width: 50px;
+  height: 50px;
+  margin-bottom: 13px;
+}
+
+.login-emblem svg {
+  width: 26px;
+  height: 26px;
+}
+
+.login-subtitle {
+  margin-bottom: 5px;
+  font-size: 10px;
+}
+
+.login-card h1 {
+  font-size: 23px;
+}
+
+.login-description {
+  margin: 8px 0 17px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login-form {
+  gap: 12px;
+}
+
+.login-field {
+  gap: 6px;
+}
+
+.login-field label {
+  font-size: 12px;
+}
+
+.login-field input {
+  min-height: 40px;
+  padding: 9px 11px;
+  font-size: 13px;
+}
+
+.login-submit {
+  min-height: 41px;
+  font-size: 13px;
+}
+
+.login-main {
+  padding: 25px 16px;
+}
+
+.login-footer {
+  padding: 14px;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    max-width: 100%;
+    padding: 23px 19px;
+  }
+}

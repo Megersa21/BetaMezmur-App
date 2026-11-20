@@ -122,7 +122,7 @@ export default function ForgotPasswordPage({ onBack }: { onBack: () => void }) {
 
             <button
               type="button"
-              className="login-password-toggle"
+              className="forgot-back-button"
               onClick={onBack}
             >
               {text.back}
