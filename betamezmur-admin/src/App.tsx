@@ -23,7 +23,6 @@ import {
   languagesApi,
   hymnsApi,
   notificationsApi,
-  settingsApi,
   type AdminCategory,
   type AdminHymnStatus,
   type Language as ApiLanguage,
@@ -161,27 +160,6 @@ function App() {
     localStorage.setItem('betamezmur-admin-theme', theme);
   }, [theme]);
 
-  useEffect(() => {
-    if (!user || !accessToken) return;
-
-    let cancelled = false;
-
-    settingsApi
-      .getSettings(accessToken)
-      .then((settings) => {
-        if (!cancelled) {
-          setTheme(settings.theme === 'dark' ? 'dark' : 'light');
-        }
-      })
-      .catch(() => {
-        // Keep the locally restored theme if settings cannot be loaded.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, accessToken]);
-
   const [authPath, setAuthPath] = useState(() => window.location.pathname);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetToken, setResetToken] = useState(
@@ -215,6 +193,7 @@ function App() {
   );
   const [categoriesLoading, setCategoriesLoading] = useState(false);
   const [categoriesError, setCategoriesError] = useState('');
+  const [categoryFeedback, setCategoryFeedback] = useState('');
   const [hymns, setHymns] = useState<Hymn[]>([]);
   const [hymnsLoading, setHymnsLoading] = useState(true);
   const [hymnsError, setHymnsError] = useState('');
@@ -324,6 +303,15 @@ function App() {
       cancelled = true;
     };
   }, [user, accessToken]);
+  useEffect(() => {
+    if (!categoryFeedback) return;
+
+    const timeout = window.setTimeout(() => {
+      setCategoryFeedback('');
+    }, 5000);
+
+    return () => window.clearTimeout(timeout);
+  }, [categoryFeedback]);
 
   async function refreshHymns() {
     if (!user || !accessToken) return;
@@ -633,6 +621,77 @@ function App() {
     } catch (error) {
       setCategoriesError(
         error instanceof Error ? error.message : 'Unable to save the category.',
+      );
+    } finally {
+      setCategoriesLoading(false);
+    }
+  }
+
+  async function handleDeleteCategory(category: Category) {
+    if (!user || user.role !== 'SUPER_ADMIN') {
+      setCategoriesError('Only the Super Admin can delete categories.');
+      return;
+    }
+
+    if (!accessToken) {
+      setCategoriesError('Your session has expired. Please log in again.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete this category?\n\nAmharic: ${category.amharicName}\nAfaan Oromoo: ${category.oromoName}\n\nCategories assigned to hymns cannot be deleted. This action cannot be undone.`,
+    );
+
+    if (!confirmed) return;
+
+    setCategoriesLoading(true);
+    setCategoriesError('');
+    setCategoryFeedback('');
+
+    try {
+      await categoriesApi.deleteCategory(accessToken, String(category.id));
+
+      const result = await categoriesApi.listAdminCategories(accessToken, {
+        page: 1,
+        limit: 100,
+      });
+
+      const amharicLanguage = availableLanguages.find(
+        (language) => language.code.toLowerCase() === 'am',
+      );
+      const oromoLanguage = availableLanguages.find(
+        (language) => language.code.toLowerCase() === 'om',
+      );
+
+      const updatedCategories: Category[] = result.data.map((item) => {
+        const amharicTranslation = item.translations.find(
+          (translation) => translation.languageId === amharicLanguage?.id,
+        );
+        const oromoTranslation = item.translations.find(
+          (translation) => translation.languageId === oromoLanguage?.id,
+        );
+
+        return {
+          id: item.id,
+          amharicName: amharicTranslation?.name ?? '',
+          oromoName: oromoTranslation?.name ?? '',
+          imagePath: generateImagePath(
+            item.slug ||
+              oromoTranslation?.name ||
+              amharicTranslation?.name ||
+              'category',
+          ),
+        };
+      });
+
+      setAdminCategories(result.data);
+      setCategories(updatedCategories);
+      setCategoryFeedback('Category deleted successfully.');
+    } catch (error) {
+      setCategoriesError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to delete the category.',
       );
     } finally {
       setCategoriesLoading(false);
@@ -1063,6 +1122,50 @@ function App() {
                 </span>
               ) : null}
             </button>
+            <button
+              type="button"
+              className="theme-toggle-button"
+              onClick={() =>
+                setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
+              }
+              aria-label={
+                theme === 'dark'
+                  ? 'Switch to light mode'
+                  : 'Switch to dark mode'
+              }
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            >
+              {theme === 'dark' ? (
+                <svg
+                  viewBox="0 0 24 24"
+                  width="21"
+                  height="21"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+                </svg>
+              ) : (
+                <svg
+                  viewBox="0 0 24 24"
+                  width="21"
+                  height="21"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" />
+                </svg>
+              )}
+            </button>
 
             <div className="mobile-more-container">
               <button
@@ -1102,7 +1205,6 @@ function App() {
                           ? 'Filannoowwan biroo'
                           : 'More options'}
                     </div>
-
                     <label className="mobile-option-field">
                       <span>
                         {interfaceLanguage === 'am'
@@ -1122,46 +1224,27 @@ function App() {
                         <option value="am">አማርኛ</option>
                         <option value="om">Afaan Oromoo</option>
                       </select>
-                      <div className="mobile-account-section">
-                        <div className="mobile-account-info">
-                          <div className="mobile-account-avatar">
-                            {user.fullName.charAt(0).toUpperCase()}
-                          </div>
-
-                          <div>
-                            <strong>{user.fullName}</strong>
-                            <span>{t(roleKeys[role])}</span>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          className="mobile-logout-button"
-                          onClick={() => {
-                            setIsMoreMenuOpen(false);
-                            void handleLogout();
-                          }}
-                          disabled={isLoggingOut}
-                        >
-                          {isLoggingOut ? 'Logging out...' : 'Logout'}
-                        </button>
-                      </div>
                     </label>
+
+                    <div className="mobile-account-section">
+                      <button
+                        type="button"
+                        className="mobile-logout-button"
+                        onClick={() => {
+                          setIsMoreMenuOpen(false);
+                          void handleLogout();
+                        }}
+                        disabled={isLoggingOut}
+                      >
+                        {isLoggingOut ? 'Logging out...' : 'Logout'}
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
             </div>
 
             <div className="topbar-account">
-              <div className="topbar-user-info">
-                <strong>{user.fullName}</strong>
-                <span>{t(roleKeys[role])}</span>
-              </div>
-
-              <div className="top-avatar">
-                {user.fullName.charAt(0).toUpperCase()}
-              </div>
-
               <button
                 type="button"
                 className="logout-button"
@@ -1210,6 +1293,12 @@ function App() {
           </p>
         )}
 
+        {activePage === 'Categories' && categoryFeedback && (
+          <p className="form-hint" role="status">
+            {categoryFeedback}
+          </p>
+        )}
+
         {activePage === 'Dashboard' && (
           <Dashboard
             role={role}
@@ -1235,6 +1324,8 @@ function App() {
           ) : (
             <Categories
               categories={categories}
+              canDelete={user.role === 'SUPER_ADMIN'}
+              onDelete={handleDeleteCategory}
               onAdd={() => {
                 setEditingCategory(null);
                 setShowCategoryForm(true);
@@ -1311,7 +1402,7 @@ function App() {
           />
         )}
 
-        {activePage === 'Settings' && <SettingsView onThemeChange={setTheme} />}
+        {activePage === 'Settings' && <SettingsView />}
       </main>
     </div>
   );
@@ -1741,10 +1832,12 @@ function HymnForm({
   );
 
   const [lyrics, setLyrics] = useState(initialHymn?.lyrics ?? '');
-  const [source, setSource] = useState(initialHymn?.source ?? '');
-
+  const source =
+    selectedLanguage === 'Amharic'
+      ? 'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ ቤተ ክርስቲያን'
+      : 'Mana Amantaa Ortodoksii Tewaahidoo Itoophiyaa';
   const [permissionConfirmed, setPermissionConfirmed] = useState(
-    initialHymn?.permissionConfirmed ?? false,
+    initialHymn?.permissionConfirmed ?? true,
   );
 
   const [error, setError] = useState('');
@@ -1878,13 +1971,7 @@ function HymnForm({
 
           <div className="hymn-field">
             <label htmlFor="hymn-source">{t('copyrightInformation')}</label>
-            <input
-              id="hymn-source"
-              value={source}
-              onChange={(event) => setSource(event.target.value)}
-              placeholder={t('sourcePlaceholder')}
-              maxLength={500}
-            />
+            <input id="hymn-source" value={source} readOnly />
           </div>
 
           <label className="permission-checkbox">
