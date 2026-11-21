@@ -246,20 +246,24 @@ function App() {
         if (cancelled) return;
 
         const amharicLanguage = languageList.find(
-          (item) => item.code.toLowerCase() === 'am',
+          (language) => language.code.toLowerCase() === 'am',
         );
 
         const oromoLanguage = languageList.find(
-          (item) => item.code.toLowerCase() === 'om',
+          (language) => language.code.toLowerCase() === 'om',
         );
 
         const mappedCategories: Category[] = categoryList.map((item) => {
           const amharicTranslation = item.translations.find(
-            (translation) => translation.languageId === amharicLanguage?.id,
+            (translation) =>
+              amharicLanguage &&
+              String(translation.languageId) === String(amharicLanguage.id),
           );
 
           const oromoTranslation = item.translations.find(
-            (translation) => translation.languageId === oromoLanguage?.id,
+            (translation) =>
+              oromoLanguage &&
+              String(translation.languageId) === String(oromoLanguage.id),
           );
 
           return {
@@ -282,6 +286,8 @@ function App() {
             : [],
         );
         setCategories(mappedCategories);
+        console.log('CATEGORY API DATA:', categoryList);
+        console.log('MAPPED CATEGORIES:', mappedCategories);
       } catch (error) {
         if (!cancelled) {
           setCategoriesError(
@@ -312,6 +318,36 @@ function App() {
 
     return () => window.clearTimeout(timeout);
   }, [categoryFeedback]);
+
+  useEffect(() => {
+    if (!categoriesError) return;
+
+    const timeout = window.setTimeout(() => {
+      setCategoriesError('');
+    }, 5000);
+
+    return () => window.clearTimeout(timeout);
+  }, [categoriesError]);
+
+  useEffect(() => {
+    if (!hymnsError) return;
+
+    const timeout = window.setTimeout(() => {
+      setHymnsError('');
+    }, 5000);
+
+    return () => window.clearTimeout(timeout);
+  }, [hymnsError]);
+
+  useEffect(() => {
+    if (!logoutError) return;
+
+    const timeout = window.setTimeout(() => {
+      setLogoutError('');
+    }, 5000);
+
+    return () => window.clearTimeout(timeout);
+  }, [logoutError]);
 
   async function refreshHymns() {
     if (!user || !accessToken) return;
@@ -351,7 +387,9 @@ function App() {
             revisionId: item.revisionId,
             title: item.title,
             language: hymnLanguage,
-            category: '—',
+            category:
+              item.categories?.map((category) => category.name).join(', ') ||
+              '—',
             lyrics: item.lyrics,
             source: '',
             permissionConfirmed: false,
@@ -665,10 +703,13 @@ function App() {
 
       const updatedCategories: Category[] = result.data.map((item) => {
         const amharicTranslation = item.translations.find(
-          (translation) => translation.languageId === amharicLanguage?.id,
+          (translation) =>
+            String(translation.languageId) === String(amharicLanguage?.id),
         );
+
         const oromoTranslation = item.translations.find(
-          (translation) => translation.languageId === oromoLanguage?.id,
+          (translation) =>
+            String(translation.languageId) === String(oromoLanguage?.id),
         );
 
         return {
@@ -1354,6 +1395,7 @@ function App() {
               key={editingHymn?.id ?? 'new-hymn'}
               role={role}
               language={language}
+              interfaceLanguage={interfaceLanguage}
               categories={categories}
               initialHymn={editingHymn}
               onSave={saveHymn}
@@ -1796,6 +1838,7 @@ function CategoryForm({
 function HymnForm({
   role,
   language,
+  interfaceLanguage,
   categories,
   initialHymn,
   onSave,
@@ -1803,6 +1846,7 @@ function HymnForm({
 }: {
   role: Role;
   language: Language;
+  interfaceLanguage: 'en' | 'am' | 'om';
   categories: Category[];
   initialHymn: Hymn | null;
   onSave: (hymn: HymnValues) => void;
@@ -1813,10 +1857,22 @@ function HymnForm({
   const [title, setTitle] = useState(initialHymn?.title ?? '');
 
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(
-    initialHymn?.language ??
-      (role === 'Super Admin' || role === 'Admin' ? 'Afaan Oromoo' : language),
+    interfaceLanguage === 'am'
+      ? 'Amharic'
+      : interfaceLanguage === 'om'
+        ? 'Afaan Oromoo'
+        : (initialHymn?.language ??
+          (role === 'Super Admin' || role === 'Admin'
+            ? 'Afaan Oromoo'
+            : language)),
   );
-
+  useEffect(() => {
+    if (interfaceLanguage === 'am') {
+      setSelectedLanguage('Amharic');
+    } else if (interfaceLanguage === 'om') {
+      setSelectedLanguage('Afaan Oromoo');
+    }
+  }, [interfaceLanguage]);
   const initialCategory = categories.find(
     (category) =>
       category.oromoName === initialHymn?.category ||
@@ -1824,18 +1880,16 @@ function HymnForm({
   );
 
   const [categoryId, setCategoryId] = useState(
-    initialCategory
-      ? String(initialCategory.id)
-      : categories.length
-        ? String(categories[0].id)
-        : '',
+    initialCategory ? String(initialCategory.id) : '',
   );
-
+  const categoryLanguage = selectedLanguage;
   const [lyrics, setLyrics] = useState(initialHymn?.lyrics ?? '');
+
   const source =
     selectedLanguage === 'Amharic'
       ? 'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ ቤተ ክርስቲያን'
       : 'Mana Amantaa Ortodoksii Tewaahidoo Itoophiyaa';
+
   const [permissionConfirmed, setPermissionConfirmed] = useState(
     initialHymn?.permissionConfirmed ?? true,
   );
@@ -1859,6 +1913,11 @@ function HymnForm({
       return;
     }
 
+    if (!categoryLanguage) {
+      setError('Please select the category language.');
+      return;
+    }
+
     if (!selectedCategory) {
       setError(t('selectCategoryError'));
       return;
@@ -1878,7 +1937,7 @@ function HymnForm({
       title: title.trim(),
       language: selectedLanguage,
       category:
-        selectedLanguage === 'Amharic'
+        categoryLanguage === 'Amharic'
           ? selectedCategory.amharicName || selectedCategory.oromoName
           : selectedCategory.oromoName || selectedCategory.amharicName,
       lyrics,
@@ -1901,6 +1960,7 @@ function HymnForm({
             <h2>
               {isEditing ? t('editHymnInformation') : t('hymnInformation')}
             </h2>
+
             <p>
               {isMinorPublishedEdit
                 ? t('publishedEditDescription')
@@ -1917,10 +1977,14 @@ function HymnForm({
           <div className="hymn-form-grid">
             <div className="hymn-field">
               <label htmlFor="hymn-title">{t('hymnTitleRequired')}</label>
+
               <input
                 id="hymn-title"
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  setError('');
+                }}
                 placeholder={t('enterHymnTitle')}
                 maxLength={150}
               />
@@ -1928,29 +1992,44 @@ function HymnForm({
 
             <div className="hymn-field">
               <label htmlFor="hymn-language">{t('language')} *</label>
+
               <select
                 id="hymn-language"
                 value={selectedLanguage}
                 disabled={role !== 'Super Admin' && role !== 'Admin'}
-                onChange={(event) =>
-                  setSelectedLanguage(event.target.value as Language)
-                }
+                onChange={(event) => {
+                  setSelectedLanguage(event.target.value as Language);
+                  setError('');
+                }}
               >
                 <option value="Afaan Oromoo">Afaan Oromoo</option>
                 <option value="Amharic">Amharic</option>
               </select>
             </div>
 
-            <div className="hymn-field full-width">
-              <label htmlFor="hymn-category">{t('selectCategory')}</label>
+            <div className="hymn-field">
+              <label htmlFor="hymn-category">{t('selectCategory')} *</label>
+
               <select
                 id="hymn-category"
                 value={categoryId}
-                onChange={(event) => setCategoryId(event.target.value)}
+                disabled={!categoryLanguage}
+                onChange={(event) => {
+                  setCategoryId(event.target.value);
+                  setError('');
+                }}
+                style={{
+                  width: '260px',
+                  maxWidth: '100%',
+                  minHeight: '38px',
+                  padding: '7px 10px',
+                }}
               >
+                <option value="">Choose a category</option>
+
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
-                    {selectedLanguage === 'Amharic'
+                    {categoryLanguage === 'Amharic'
                       ? category.amharicName || category.oromoName
                       : category.oromoName || category.amharicName}
                   </option>
@@ -1961,7 +2040,9 @@ function HymnForm({
 
           <div className="hymn-field">
             <label>{t('hymnLyrics')}</label>
+
             <p className="form-hint">{t('lyricsInstruction')}</p>
+
             <RichTextEditor
               content={lyrics}
               onChange={setLyrics}
@@ -1971,6 +2052,7 @@ function HymnForm({
 
           <div className="hymn-field">
             <label htmlFor="hymn-source">{t('copyrightInformation')}</label>
+
             <input id="hymn-source" value={source} readOnly />
           </div>
 
@@ -1980,10 +2062,15 @@ function HymnForm({
               checked={permissionConfirmed}
               onChange={(event) => setPermissionConfirmed(event.target.checked)}
             />
+
             <span>{t('permissionConfirmation')}</span>
           </label>
 
-          {error && <p className="form-error">{error}</p>}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
 
           <div className="form-actions hymn-form-actions">
             <button
@@ -1993,6 +2080,7 @@ function HymnForm({
             >
               {t('cancel')}
             </button>
+
             <button
               type="button"
               className="secondary-button"
@@ -2000,6 +2088,7 @@ function HymnForm({
             >
               {t('saveDraft')}
             </button>
+
             <button type="submit" className="primary-button">
               {role === 'Minor Admin'
                 ? t('submitForApproval')

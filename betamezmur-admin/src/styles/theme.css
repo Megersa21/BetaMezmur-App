@@ -1015,3 +1015,13 @@ html[data-theme='dark'] .mobile-more-button:hover {
   color: #ffffff;
   border-color: #80649f;
 }
+/* Permanent deletion button — dark theme */
+html[data-theme='dark'] .danger-button {
+  background: #c93645;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .danger-button:hover:not(:disabled) {
+  background: #e04756;
+  color: #ffffff;
+}

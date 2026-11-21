@@ -1,8 +1,5 @@
 import { useState, useEffect } from 'react';
-import {
-  hymnsApi,
-  type AdminHymn,
-} from '../../services/api';
+import { hymnsApi, type AdminHymn } from '../../services/api';
 import { useAuth } from '../../auth/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 
@@ -19,9 +16,14 @@ export default function ArchivedHymnsView({
   const [error, setError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function loadArchivedHymns() {
-    if (!accessToken) return;
+    if (!accessToken) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError('');
 
@@ -47,7 +49,8 @@ export default function ArchivedHymnsView({
   }, [accessToken]);
 
   async function handleRestore(hymnId: string) {
-    if (!accessToken) return;
+    if (!accessToken || restoringId || deletingId) return;
+
     setRestoringId(hymnId);
     setError('');
     setActionSuccess('');
@@ -58,11 +61,44 @@ export default function ArchivedHymnsView({
       await loadArchivedHymns();
       onHymnRestored?.();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to restore hymn.',
-      );
+      setError(err instanceof Error ? err.message : 'Failed to restore hymn.');
     } finally {
       setRestoringId(null);
+    }
+  }
+
+  async function handlePermanentDelete(hymn: AdminHymn) {
+    if (!accessToken || restoringId || deletingId) return;
+
+    const confirmed = window.confirm(
+      `PERMANENTLY DELETE THIS HYMN?\n\n` +
+        `Title: ${hymn.title}\n` +
+        `Language: ${hymn.languageName}\n\n` +
+        `This will permanently remove the archived hymn from the database. ` +
+        `This action cannot be undone, and the hymn cannot be restored.\n\n` +
+        `Are you absolutely sure?`,
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(hymn.hymnId);
+    setError('');
+    setActionSuccess('');
+
+    try {
+      await hymnsApi.permanentlyDeleteHymn(accessToken, hymn.hymnId);
+
+      setActionSuccess('Hymn permanently deleted.');
+      await loadArchivedHymns();
+      onHymnRestored?.();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to permanently delete hymn.',
+      );
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -71,12 +107,21 @@ export default function ArchivedHymnsView({
       <div className="section-heading page-heading">
         <div>
           <h2>{t('archivedHymns')}</h2>
-          <p>View soft-deleted hymns, review their deletion reasons, and restore them when needed.</p>
+          <p>
+            View soft-deleted hymns, review their deletion reasons, restore
+            them, or permanently delete them.
+          </p>
         </div>
       </div>
 
       {actionSuccess && (
-        <p className="form-hint" style={{ color: 'var(--success, #10b981)', fontWeight: 600 }}>
+        <p
+          className="form-hint"
+          style={{
+            color: 'var(--success, #10b981)',
+            fontWeight: 600,
+          }}
+        >
           {actionSuccess}
         </p>
       )}
@@ -106,35 +151,74 @@ export default function ArchivedHymnsView({
                 <th>{t('actions')}</th>
               </tr>
             </thead>
+
             <tbody>
               {loading ? (
                 <tr>
                   <td colSpan={5}>Loading archived hymns from server...</td>
                 </tr>
               ) : archivedHymns.length > 0 ? (
-                archivedHymns.map((hymn) => (
-                  <tr key={hymn.hymnId}>
-                    <td>
-                      <strong>{hymn.title}</strong>
-                    </td>
-                    <td>{hymn.languageName}</td>
-                    <td>v{hymn.revisionNumber}</td>
-                    <td>
-                      <em>{(hymn as any).deletionReason || 'No reason specified'}</em>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="primary-button"
-                        style={{ fontSize: '0.82rem', padding: '4px 12px' }}
-                        disabled={restoringId === hymn.hymnId}
-                        onClick={() => handleRestore(hymn.hymnId)}
-                      >
-                        {restoringId === hymn.hymnId ? 'Restoring...' : 'Restore'}
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                archivedHymns.map((hymn) => {
+                  const isRestoring = restoringId === hymn.hymnId;
+                  const isDeleting = deletingId === hymn.hymnId;
+                  const actionInProgress =
+                    restoringId !== null || deletingId !== null;
+
+                  return (
+                    <tr key={hymn.hymnId}>
+                      <td>
+                        <strong>{hymn.title}</strong>
+                      </td>
+
+                      <td>{hymn.languageName}</td>
+
+                      <td>v{hymn.revisionNumber}</td>
+
+                      <td>
+                        <em>
+                          {(hymn as any).deletionReason ||
+                            'No reason specified'}
+                        </em>
+                      </td>
+
+                      <td>
+                        <div
+                          style={{
+                            display: 'flex',
+                            gap: '8px',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <button
+                            type="button"
+                            className="primary-button"
+                            style={{
+                              fontSize: '0.82rem',
+                              padding: '4px 12px',
+                            }}
+                            disabled={actionInProgress}
+                            onClick={() => handleRestore(hymn.hymnId)}
+                          >
+                            {isRestoring ? 'Restoring...' : 'Restore'}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="danger-button"
+                            style={{
+                              fontSize: '0.82rem',
+                              padding: '4px 12px',
+                            }}
+                            disabled={actionInProgress}
+                            onClick={() => handlePermanentDelete(hymn)}
+                          >
+                            {isDeleting ? 'Deleting...' : 'Permanently Delete'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={5}>No archived hymns found.</td>
