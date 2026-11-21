@@ -8,6 +8,7 @@ import {
   rejectTranslationRevision as rejectTranslationRevisionService,
   deleteHymn as deleteHymnService,
   restoreHymn as restoreHymnService,
+  permanentlyDeleteHymn as permanentlyDeleteHymnService,
   getTranslationRevisionHistory,
   HymnRevisionError,
 } from '../services/hymn-revision.service.js';
@@ -809,6 +810,58 @@ export async function restoreHymnController(
     res.status(200).json({
       success: true,
       message: 'Hymn restored successfully.',
+      data: result,
+    });
+  } catch (error) {
+    if (error instanceof HymnRevisionError) {
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+}
+
+// ======================================================
+// PERMANENTLY DELETE HYMN
+// ======================================================
+
+export async function permanentlyDeleteHymnController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
+    const paramsValidation = getHymnParamsSchema.safeParse(req.params);
+
+    if (!paramsValidation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid hymn ID.',
+        errors: paramsValidation.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const result = await permanentlyDeleteHymnService({
+      hymnId: paramsValidation.data.hymnId,
+      deletedBy: req.user.id,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Hymn permanently deleted successfully.',
       data: result,
     });
   } catch (error) {

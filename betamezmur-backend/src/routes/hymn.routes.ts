@@ -13,6 +13,7 @@ import {
   listAdminHymnsController,
   deleteHymnController,
   restoreHymnController,
+  permanentlyDeleteHymnController,
   getPublishedHymnsByCategoryController,
 } from '../controllers/hymn.controller.js';
 
@@ -112,6 +113,13 @@ router.delete(
   authenticate,
   authorize('SUPER_ADMIN', 'ADMIN'),
   deleteHymnController,
+);
+// Permanently delete hymn
+router.delete(
+  '/:hymnId/permanent',
+  authenticate,
+  authorize('SUPER_ADMIN', 'ADMIN'),
+  permanentlyDeleteHymnController,
 );
 
 // Restore soft-deleted hymn
