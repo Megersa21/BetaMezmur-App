@@ -383,6 +383,12 @@ export interface ListAdminHymnsQuery {
   archived?: boolean;
 }
 
+export interface AdminHymnCategory {
+  id: string;
+  slug: string;
+  name: string;
+}
+
 export interface AdminHymn {
   hymnId: string;
   translationId: string;
@@ -401,6 +407,7 @@ export interface AdminHymn {
   deletedAt?: Date | null;
   deletedBy?: string | null;
   deletionReason?: string | null;
+  categories: AdminHymnCategory[];
 }
 
 export interface PaginatedAdminHymns {
@@ -519,6 +526,7 @@ export async function getAdminHymns(
       deleted_at?: Date | null;
       deleted_by?: string | null;
       deletion_reason?: string | null;
+      categories: AdminHymnCategory[] | null;
     }>(
       `
         SELECT
@@ -538,7 +546,38 @@ export async function getAdminHymns(
           revision.is_published,
           hymn.deleted_at,
           hymn.deleted_by,
-          hymn.deletion_reason
+          hymn.deletion_reason,
+          COALESCE(
+            (
+              SELECT JSONB_AGG(
+                JSONB_BUILD_OBJECT(
+                  'id', category.id::TEXT,
+                  'slug', category.slug,
+                  'name', COALESCE(
+                    category_translation.name,
+                    fallback_translation.name,
+                    category.slug
+                  )
+                )
+                ORDER BY category.slug
+              )
+              FROM hymn_categories AS hymn_category
+              INNER JOIN categories AS category
+                ON category.id = hymn_category.category_id
+              LEFT JOIN category_translations AS category_translation
+                ON category_translation.category_id = category.id
+                AND category_translation.language_id = translation.language_id
+              LEFT JOIN LATERAL (
+                SELECT ct.name
+                FROM category_translations AS ct
+                WHERE ct.category_id = category.id
+                ORDER BY ct.language_id
+                LIMIT 1
+              ) AS fallback_translation ON TRUE
+              WHERE hymn_category.hymn_id = hymn.id
+            ),
+            '[]'::JSONB
+          ) AS categories
         ${baseQuery}
         ORDER BY revision.updated_at DESC, hymn.id DESC
         LIMIT $${limitPosition}
@@ -575,6 +614,7 @@ export async function getAdminHymns(
       deletedAt: row.deleted_at ?? null,
       deletedBy: row.deleted_by ?? null,
       deletionReason: row.deletion_reason ?? null,
+      categories: row.categories ?? [],
     })),
     pagination: {
       page,
