@@ -530,7 +530,7 @@ export async function deleteCategoryById(id: string): Promise<boolean> {
     await client.query('BEGIN');
     transactionStarted = true;
 
-    // Lock the category to prevent concurrent modifications.
+    // Lock the category before modifying it.
     const categoryResult = await client.query<{ id: string }>(
       `SELECT id
        FROM categories
@@ -545,31 +545,21 @@ export async function deleteCategoryById(id: string): Promise<boolean> {
       return false;
     }
 
-    // Never delete a category assigned to a hymn.
-    const usageResult = await client.query<{ is_assigned: boolean }>(
-      `SELECT EXISTS (
-         SELECT 1
-         FROM hymn_categories
-         WHERE category_id = $1
-       ) AS is_assigned`,
+    // Remove category assignments, preserving all hymns and lyrics.
+    await client.query(
+      `DELETE FROM hymn_categories
+       WHERE category_id = $1`,
       [id],
     );
 
-    if (usageResult.rows[0]?.is_assigned) {
-      throw new CategoryServiceError(
-        'This category is assigned to one or more hymns and cannot be deleted.',
-        409,
-      );
-    }
-
-    // Category translations are deleted automatically through ON DELETE CASCADE.
+    // Delete the category. Its translations are removed by ON DELETE CASCADE.
     await client.query(
       `DELETE FROM categories
        WHERE id = $1`,
       [id],
     );
 
-    // Record deletion in the same transaction.
+    // Record the deletion for content synchronization.
     await recordContentSyncChange(client, {
       entityType: 'CATEGORY',
       entityId: id,
@@ -584,19 +574,6 @@ export async function deleteCategoryById(id: string): Promise<boolean> {
     if (transactionStarted) {
       await client.query('ROLLBACK');
       transactionStarted = false;
-    }
-
-    // Handle a foreign-key conflict, including a concurrent hymn assignment.
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23503'
-    ) {
-      throw new CategoryServiceError(
-        'This category is assigned to one or more hymns and cannot be deleted.',
-        409,
-      );
     }
 
     throw error;
