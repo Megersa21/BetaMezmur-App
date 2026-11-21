@@ -1,4 +1,4 @@
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 import { pool } from '../config/database.js';
 
@@ -16,6 +16,12 @@ interface SyncLanguage {
 
 interface SyncCursorResult {
   cursor: string;
+}
+
+interface SyncChange {
+  entityType: 'HYMN' | 'CATEGORY';
+  entityId: string;
+  operation: 'UPSERT' | 'DELETE';
 }
 
 async function acquireSyncLock(client: PoolClient): Promise<void> {
@@ -64,8 +70,8 @@ async function getSupportedLanguages(
  * active categories, and approved published hymn revisions
  * are included.
  */
-export async function getContentSnapshot() {
-  const client = await pool.connect();
+export async function getContentSnapshot(db: Pool = pool) {
+  const client = await db.connect();
 
   try {
     await client.query('BEGIN');
@@ -186,13 +192,17 @@ export async function getContentSnapshot() {
  *
  * The advisory lock ensures that no synchronization writer can
  * commit a lower change ID after this request captures its cursor.
+ *
+ * Only the latest operation for each entity within the requested
+ * cursor window is returned. This prevents an older DELETE from
+ * overriding a later UPSERT or restoration.
  */
-export async function getContentChanges(cursorInput: string) {
+export async function getContentChanges(cursorInput: string, db: Pool = pool) {
   if (!/^(0|[1-9]\d*)$/.test(cursorInput)) {
     throw new Error('A valid synchronization cursor is required.');
   }
 
-  const client = await pool.connect();
+  const client = await db.connect();
 
   try {
     await client.query('BEGIN');
@@ -210,14 +220,13 @@ export async function getContentChanges(cursorInput: string) {
       throw new Error('The synchronization cursor is ahead of the server.');
     }
 
-    const changesResult = await client.query<{
-      entityType: 'HYMN' | 'CATEGORY';
-      entityId: string;
-    }>(
+    // Select the latest operation for each entity in this cursor window.
+    const changesResult = await client.query<SyncChange>(
       `
-        SELECT DISTINCT
+        SELECT DISTINCT ON (entity_type, entity_id)
           entity_type AS "entityType",
-          entity_id::TEXT AS "entityId"
+          entity_id::TEXT AS "entityId",
+          operation
         FROM content_sync_changes
         WHERE id > $1::BIGINT
           AND id <= $2::BIGINT
@@ -225,21 +234,34 @@ export async function getContentChanges(cursorInput: string) {
             language_id IS NULL
             OR language_id = ANY($3::BIGINT[])
           )
-        ORDER BY entity_type, entity_id::TEXT
+        ORDER BY entity_type, entity_id, id DESC
       `,
       [cursorInput, currentCursor, languageIds],
     );
 
-    const changedHymnIds = changesResult.rows
-      .filter((change) => change.entityType === 'HYMN')
+    const hymnChanges = changesResult.rows.filter(
+      (change) => change.entityType === 'HYMN',
+    );
+
+    const categoryChanges = changesResult.rows.filter(
+      (change) => change.entityType === 'CATEGORY',
+    );
+
+    // Only latest UPSERT operations require current hymn content.
+    const changedHymnIds = hymnChanges
+      .filter((change) => change.operation === 'UPSERT')
       .map((change) => change.entityId);
 
-    const changedCategoryIds = changesResult.rows
-      .filter((change) => change.entityType === 'CATEGORY')
+    // DELETE operations remain available even after the hymn row is gone.
+    const deletedHymnIds = hymnChanges
+      .filter((change) => change.operation === 'DELETE')
+      .map((change) => change.entityId);
+
+    const changedCategoryIds = categoryChanges
+      .filter((change) => change.operation === 'UPSERT')
       .map((change) => change.entityId);
 
     let hymns: Record<string, unknown>[] = [];
-    let deletedHymnIds: string[] = [];
     let relationships: Record<string, unknown>[] = [];
 
     if (changedHymnIds.length > 0) {
@@ -274,18 +296,6 @@ export async function getContentChanges(cursorInput: string) {
       );
 
       hymns = hymnsResult.rows;
-
-      const deletedResult = await client.query<{ id: string }>(
-        `
-          SELECT id::TEXT AS id
-          FROM hymns
-          WHERE id = ANY($1::BIGINT[])
-            AND deleted_at IS NOT NULL
-        `,
-        [changedHymnIds],
-      );
-
-      deletedHymnIds = deletedResult.rows.map((row) => row.id);
 
       const relationshipsResult = await client.query(
         `
