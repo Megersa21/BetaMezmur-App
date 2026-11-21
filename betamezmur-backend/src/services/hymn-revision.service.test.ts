@@ -9,9 +9,11 @@ import {
   approveTranslationRevision,
   rejectTranslationRevision,
   getTranslationRevisionHistory,
+  permanentlyDeleteHymn,
   deleteHymn,
   restoreHymn,
 } from './hymn-revision.service.js';
+import { getContentChanges } from './content-sync.service.js';
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -193,6 +195,97 @@ async function runTests(): Promise<void> {
 
     console.log('PASS: Revision approved and published.');
 
+    // REGRESSION TESTS: Duplicate lyrics during hymn editing.
+
+    const sameLyrics = `Regression test lyrics ${testId}`;
+
+    // Create and publish a separate test hymn.
+    const duplicateTestHymn = await createHymnTranslation(
+      {
+        title: `Duplicate Regression Hymn ${testId}`,
+        lyrics: sameLyrics,
+        languageId,
+        createdBy: testUserId,
+      },
+      testPool,
+    );
+
+    createdHymnIds.push(duplicateTestHymn.hymnId);
+
+    await submitTranslationRevision(
+      duplicateTestHymn.translationId,
+      duplicateTestHymn.revisionId,
+      testUserId,
+      testPool,
+    );
+
+    await approveTranslationRevision(
+      duplicateTestHymn.translationId,
+      duplicateTestHymn.revisionId,
+      testUserId,
+      'Regression test approval.',
+      testPool,
+    );
+    // TEST: Editing the same translation with unchanged lyrics is allowed.
+    const unchangedLyricsRevision = await createTranslationRevision(
+      {
+        translationId: duplicateTestHymn.translationId,
+        title: `Updated Duplicate Regression Hymn ${testId}`,
+        lyrics: sameLyrics,
+        createdBy: testUserId,
+      },
+      testPool,
+    );
+
+    assert(
+      unchangedLyricsRevision.status === 'DRAFT',
+      'Editing a hymn with unchanged lyrics should be allowed.',
+    );
+
+    console.log('PASS: Existing hymn can be edited with unchanged lyrics.');
+
+    // TEST: A different hymn cannot reuse those same lyrics.
+    let duplicateRejected = false;
+
+    try {
+      await createHymnTranslation(
+        {
+          title: `Duplicate Copy ${testId}`,
+          lyrics: sameLyrics,
+          languageId,
+          createdBy: testUserId,
+        },
+        testPool,
+      );
+    } catch (error) {
+      duplicateRejected =
+        error instanceof Error &&
+        error.message ===
+          'These lyrics already exist in the selected language.';
+    }
+
+    assert(
+      duplicateRejected,
+      'A different hymn with identical lyrics must be rejected.',
+    );
+
+    console.log('PASS: Duplicate lyrics across different hymns are rejected.');
+
+    // TEST: Different lyrics can still be used for another hymn.
+    const differentLyricsHymn = await createHymnTranslation(
+      {
+        title: `Different Lyrics Regression Hymn ${testId}`,
+        lyrics: `Different regression lyrics ${testId}`,
+        languageId,
+        createdBy: testUserId,
+      },
+      testPool,
+    );
+
+    createdHymnIds.push(differentLyricsHymn.hymnId);
+
+    console.log('PASS: Different lyrics can create another hymn.');
+
     // TEST 5: Create and submit third revision.
     const third = await createTranslationRevision(
       {
@@ -319,6 +412,31 @@ async function runTests(): Promise<void> {
     );
 
     console.log('PASS: Previous published revision and metadata restored.');
+    // TEST 8: Active hymns cannot be permanently deleted.
+    await expectError(
+      () =>
+        permanentlyDeleteHymn(
+          {
+            hymnId: first.hymnId,
+            deletedBy: testUserId!,
+          },
+          testPool,
+        ),
+      'Only archived hymns can be permanently deleted.',
+      'An active hymn was incorrectly permanently deleted.',
+    );
+
+    const activeHymn = await testPool.query<{ id: string }>(
+      'SELECT id FROM hymns WHERE id = $1',
+      [first.hymnId],
+    );
+
+    assert(
+      activeHymn.rows.length === 1,
+      'Active hymn should still exist after rejected permanent deletion.',
+    );
+
+    console.log('PASS: Active hymn permanent deletion rejected.');
 
     // TEST 8: Delete hymn using the service.
     const deletionReason = 'Automated soft-delete test.';
@@ -453,6 +571,22 @@ async function runTests(): Promise<void> {
     );
 
     console.log('PASS: Hymn restored successfully.');
+    // TEST: A restored hymn must be synchronized as UPSERT.
+    const changesAfterRestoration = await getContentChanges('0', testPool);
+
+    assert(
+      !changesAfterRestoration.deletedHymnIds.includes(first.hymnId),
+      'A restored hymn must not remain in the deleted hymn IDs.',
+    );
+
+    assert(
+      changesAfterRestoration.hymns.some(
+        (hymn) => hymn.hymnId === first.hymnId,
+      ),
+      'A restored published hymn should be included in synchronization.',
+    );
+
+    console.log('PASS: Restored hymn synchronized as UPSERT.');
 
     // TEST 13: Restoring an active hymn must be rejected.
     await expectError(
@@ -501,6 +635,73 @@ async function runTests(): Promise<void> {
     );
 
     console.log('PASS: New revision allowed after restoration.');
+    // TEST: Permanently delete an archived hymn.
+    const syncBeforePermanentDeletion = await getContentChanges('0', testPool);
+
+    const deletionCursor = syncBeforePermanentDeletion.cursor;
+
+    // Archive the restored hymn again.
+    await deleteHymn(
+      {
+        hymnId: first.hymnId,
+        deletedBy: testUserId,
+        deletionReason: 'Permanent deletion integration test.',
+      },
+      testPool,
+    );
+
+    // Permanently delete the archived hymn.
+    const permanentDeletion = await permanentlyDeleteHymn(
+      {
+        hymnId: first.hymnId,
+        deletedBy: testUserId,
+      },
+      testPool,
+    );
+
+    assert(
+      permanentDeletion.permanentlyDeleted === true,
+      'Permanent deletion should succeed.',
+    );
+
+    assert(
+      permanentDeletion.hymnId === first.hymnId,
+      'Permanent deletion returned the wrong hymn ID.',
+    );
+
+    const permanentlyDeletedHymn = await testPool.query<{ id: string }>(
+      'SELECT id FROM hymns WHERE id = $1',
+      [first.hymnId],
+    );
+
+    assert(
+      permanentlyDeletedHymn.rows.length === 0,
+      'Permanently deleted hymn should no longer exist.',
+    );
+
+    console.log('PASS: Archived hymn permanently deleted.');
+
+    // Verify the deletion is still visible to offline synchronization.
+    const changesAfterPermanentDeletion = await getContentChanges(
+      deletionCursor,
+      testPool,
+    );
+
+    assert(
+      changesAfterPermanentDeletion.deletedHymnIds.includes(first.hymnId),
+      'Offline synchronization did not return the permanently deleted hymn ID.',
+    );
+
+    assert(
+      !changesAfterPermanentDeletion.hymns.some(
+        (hymn) => hymn.hymnId === first.hymnId,
+      ),
+      'Permanently deleted hymn must not appear in synchronized hymn content.',
+    );
+
+    console.log(
+      'PASS: Permanently deleted hymn remains available in offline deletion synchronization.',
+    );
 
     console.log('\nAll hymn revision management tests passed.\n');
   } finally {

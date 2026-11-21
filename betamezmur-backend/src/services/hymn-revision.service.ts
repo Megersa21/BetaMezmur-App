@@ -463,6 +463,7 @@ export async function createTranslationRevision(
       Number(translation.language_id),
       input.lyrics,
       client,
+      String(input.translationId),
     );
 
     if (duplicateResult.isDuplicate) {
@@ -881,7 +882,12 @@ export async function approveTranslationRevision(
           type: 'REVISION_APPROVED',
           title: 'Hymn Revision Approved',
           message: `Your revision #${revision.revision_number} ("${revision.title}") has been approved and published.`,
-          metadata: { translationId, revisionId, reviewedBy, reviewNotes: reviewNotes ?? null },
+          metadata: {
+            translationId,
+            revisionId,
+            reviewedBy,
+            reviewNotes: reviewNotes ?? null,
+          },
         },
         client,
       );
@@ -1076,7 +1082,12 @@ export async function rejectTranslationRevision(
           type: 'REVISION_REJECTED',
           title: 'Hymn Revision Rejected',
           message: `Your revision #${revision.revision_number} ("${revision.title}") was rejected.${reviewNotes ? ` Reason: ${reviewNotes}` : ''}`,
-          metadata: { translationId, revisionId, reviewedBy, reviewNotes: reviewNotes ?? null },
+          metadata: {
+            translationId,
+            revisionId,
+            reviewedBy,
+            reviewNotes: reviewNotes ?? null,
+          },
         },
         client,
       );
@@ -1369,6 +1380,118 @@ export async function restoreHymn(
     return {
       hymnId: input.hymnId,
       restored: true,
+    };
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
+
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// ======================================================
+// 9. PERMANENTLY DELETE HYMN
+// ======================================================
+
+export interface PermanentlyDeleteHymnInput {
+  hymnId: string;
+  deletedBy: string;
+}
+
+/**
+ * Permanently deletes a hymn and its dependent content.
+ *
+ * Locks the hymn first to maintain the existing locking order.
+ * Records the deletion in the content synchronization log
+ * within the same transaction.
+ *
+ * PostgreSQL handles dependent translations, revisions,
+ * and hymn-category associations through their foreign keys.
+ */
+export interface PermanentlyDeleteHymnInput {
+  hymnId: string;
+  deletedBy: string;
+}
+
+export async function permanentlyDeleteHymn(
+  input: PermanentlyDeleteHymnInput,
+  db: DatabasePool = pool,
+): Promise<{ hymnId: string; permanentlyDeleted: true }> {
+  validatePositiveId(input.hymnId, 'hymn ID');
+  validatePositiveId(input.deletedBy, 'administrator ID');
+
+  const client = await db.connect();
+  let transactionStarted = false;
+
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const hymnResult = await client.query<{
+      id: string;
+      deleted_at: Date | string | null;
+    }>(
+      `
+        SELECT id, deleted_at
+        FROM hymns
+        WHERE id = $1
+        FOR UPDATE;
+      `,
+      [input.hymnId],
+    );
+
+    if (hymnResult.rowCount === 0) {
+      throw new HymnRevisionError('Hymn was not found.');
+    }
+
+    if (hymnResult.rows[0].deleted_at === null) {
+      throw new HymnRevisionError(
+        'Only archived hymns can be permanently deleted.',
+      );
+    }
+
+    const administratorResult = await client.query(
+      `
+        SELECT id
+        FROM users
+        WHERE id = $1
+          AND status = 'ACTIVE'
+        FOR SHARE;
+      `,
+      [input.deletedBy],
+    );
+
+    if (administratorResult.rowCount === 0) {
+      throw new HymnRevisionError(
+        'The administrator does not exist or is inactive.',
+      );
+    }
+
+    // Record permanent deletion for offline content synchronization.
+    await recordContentSyncChange(client, {
+      entityType: 'HYMN',
+      entityId: input.hymnId,
+      operation: 'DELETE',
+    });
+
+    // Permanently delete the archived hymn.
+    await client.query(
+      `
+        DELETE FROM hymns
+        WHERE id = $1;
+      `,
+      [input.hymnId],
+    );
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return {
+      hymnId: input.hymnId,
+      permanentlyDeleted: true,
     };
   } catch (error) {
     if (transactionStarted) {

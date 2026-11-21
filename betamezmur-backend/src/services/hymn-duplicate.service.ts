@@ -13,21 +13,36 @@ type DatabaseClient = Pool | PoolClient;
 /**
  * Checks for identical lyrics in the same language.
  *
- * Checks active drafts, pending submissions, and published revisions.
- * Rejected and superseded historical revisions do not block reuse.
+ * Active drafts, pending submissions, and published revisions
+ * belonging to other translations block reuse.
  *
- * The database migration must be applied before using this version.
+ * The translation currently being edited is excluded.
+ *
+ * Advisory transaction locks prevent concurrent submissions
+ * from bypassing duplicate protection.
  */
 export async function checkDuplicateLyrics(
   languageId: number,
   lyrics: string,
   db: DatabaseClient = pool,
+  excludeTranslationId?: string,
 ): Promise<DuplicateLyricsResult> {
   if (!Number.isSafeInteger(languageId) || languageId <= 0) {
     throw new Error('A valid language ID is required.');
   }
 
   const lyricsHash = generateLyricsHash(lyrics);
+
+  // Serialize duplicate checks for the same language and lyrics.
+  await db.query(
+    `
+      SELECT pg_advisory_xact_lock(
+        hashtext($1::text),
+        hashtext($2::text)
+      );
+    `,
+    [languageId, lyricsHash],
+  );
 
   const result = await db.query<QueryResultRow>(
     `
@@ -39,9 +54,13 @@ export async function checkDuplicateLyrics(
           is_current_submission = TRUE
           OR is_published = TRUE
         )
+        AND (
+          $3::text IS NULL
+          OR translation_id::text <> $3::text
+        )
       LIMIT 1;
     `,
-    [languageId, lyricsHash],
+    [languageId, lyricsHash, excludeTranslationId ?? null],
   );
 
   return {
