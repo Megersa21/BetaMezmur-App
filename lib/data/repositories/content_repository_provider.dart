@@ -10,7 +10,7 @@ final contentApiClientProvider = Provider<ContentApiClient>((ref) {
 
 final contentRepositoryProvider = Provider<ContentRepository>((ref) {
   return ContentRepository(
-    database: ref.watch(contentDatabaseProvider),
-    apiClient: ref.watch(contentApiClientProvider),
+    ref.watch(contentDatabaseProvider),
+    ref.watch(contentApiClientProvider),
   );
 });

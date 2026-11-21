@@ -4,11 +4,7 @@ import '../local/content_database.dart';
 import '../remote/content_api_client.dart';
 
 class ContentRepository {
-  ContentRepository({
-    required ContentDatabase database,
-    required ContentApiClient apiClient,
-  }) : _database = database,
-       _apiClient = apiClient;
+  ContentRepository(this._database, this._apiClient);
 
   final ContentDatabase _database;
   final ContentApiClient _apiClient;
@@ -278,5 +274,26 @@ class ContentRepository {
       'translations': translations.length,
       'relationships': relationships.length,
     };
+  }
+
+  Future<List<ContentHymnTranslation>> getHymnTranslations(String hymnId) {
+    return (_database.select(
+      _database.contentHymnTranslations,
+    )..where((row) => row.hymnId.equals(hymnId))).get();
+  }
+
+  Future<List<ContentHymnCategory>> getCategoriesForHymn(String hymnId) {
+    return (_database.select(
+      _database.contentHymnCategories,
+    )..where((row) => row.hymnId.equals(hymnId))).get();
+  }
+
+  Future<List<ContentHymnTranslation>> getAllHymnTranslations(
+    String languageCode,
+  ) {
+    return (_database.select(_database.contentHymnTranslations)
+          ..where((row) => row.languageCode.equals(languageCode))
+          ..orderBy([(row) => OrderingTerm.asc(row.title)]))
+        .get();
   }
 }
