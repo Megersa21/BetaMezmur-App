@@ -117,7 +117,6 @@ export type CategoryFilters = {
 // ======================================================
 
 export type AdminHymnStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
-
 export type AdminHymn = {
   hymnId: string;
   translationId: string;
@@ -133,8 +132,13 @@ export type AdminHymn = {
   updatedAt: string;
   publishedRevisionId: string | null;
   isPublished: boolean;
+  categories: AdminHymnCategory[];
 };
-
+export type AdminHymnCategory = {
+  id: string;
+  slug: string;
+  name: string;
+};
 export type AdminHymnFilters = {
   page?: number;
   limit?: number;
@@ -731,6 +735,20 @@ export const hymnsApi = {
       `/hymns/${encodeURIComponent(hymnId)}/restore`,
       {
         method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+  },
+  async permanentlyDeleteHymn(
+    accessToken: string,
+    hymnId: string,
+  ): Promise<void> {
+    await request<ApiResponse<unknown>>(
+      `/hymns/${encodeURIComponent(hymnId)}/permanent`,
+      {
+        method: 'DELETE',
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
