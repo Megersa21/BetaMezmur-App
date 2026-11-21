@@ -10,15 +10,16 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart' as pdf;
 import 'package:share_plus/share_plus.dart';
 
-import '../data/recent_hymns_provider.dart';
-
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../favorites/data/favorites_provider.dart';
 import '../data/hymn_export_service.dart';
+import '../data/recent_hymns_provider.dart';
 import '../data/reading_preferences_provider.dart';
 import '../domain/mock_hymns_data.dart';
+import '../providers/content_reader_provider.dart';
+import '../providers/content_favorite_hymns_provider.dart';
 
 class HymnReaderScreen extends ConsumerStatefulWidget {
   final String hymnId;
@@ -41,6 +42,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
   final ScrollController _readerScrollController = ScrollController();
 
   bool _isExporting = false;
+
   @override
   void initState() {
     super.initState();
@@ -483,6 +485,58 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     }
   }
 
+  String _htmlToPlainText(String html) {
+    var text = html;
+
+    // Convert HTML line breaks and paragraph endings.
+    text = text.replaceAll(RegExp(r'<br\s*/?\s*>', caseSensitive: false), '\n');
+
+    text = text.replaceAll(
+      RegExp(r'</(p|div|blockquote|h[1-6]|li)\s*>', caseSensitive: false),
+      '\n',
+    );
+
+    // Add spacing before list items.
+    text = text.replaceAll(RegExp(r'<li[^>]*>', caseSensitive: false), '• ');
+
+    // Remove remaining HTML tags.
+    text = text.replaceAll(RegExp(r'<[^>]*>'), '');
+
+    // Decode common HTML entities.
+    const entities = {
+      '&nbsp;': ' ',
+      '&amp;': '&',
+      '&lt;': '<',
+      '&gt;': '>',
+      '&quot;': '"',
+      '&apos;': "'",
+      '&#39;': "'",
+    };
+
+    entities.forEach((entity, replacement) {
+      text = text.replaceAll(entity, replacement);
+    });
+
+    // Decode numeric HTML entities.
+    text = text.replaceAllMapped(RegExp(r'&#(x[0-9a-fA-F]+|\d+);'), (match) {
+      final value = match.group(1)!;
+      final codePoint = value.startsWith('x')
+          ? int.tryParse(value.substring(1), radix: 16)
+          : int.tryParse(value);
+
+      return codePoint == null
+          ? match.group(0)!
+          : String.fromCharCode(codePoint);
+    });
+
+    // Clean up unnecessary blank lines and spaces.
+    text = text.replaceAll('\r\n', '\n');
+    text = text.replaceAll(RegExp(r'[ \t]+\n'), '\n');
+    text = text.replaceAll(RegExp(r'\n{3,}'), '\n\n');
+
+    return text.trim();
+  }
+
   // MAIN SCREEN
 
   @override
@@ -491,21 +545,32 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     final isOromo = language == AppLanguage.oromo;
 
     final readingPreferences = ref.watch(readingPreferencesProvider);
-
     final colors = Theme.of(context).colorScheme;
 
     final favoriteSet = ref.watch(favoriteHymnsProvider);
-    final hymn = MockHymnsData.getHymn(_activeHymnId);
 
-    if (hymn == null) {
-      return Scaffold(
+    final readerAsync = ref.watch(contentReaderProvider(_activeHymnId));
+
+    final favoriteHymnsAsync = ref.watch(contentFavoriteHymnsProvider);
+
+    return readerAsync.when(
+      loading: () => Scaffold(
         backgroundColor: colors.surface,
         appBar: AppBar(
           backgroundColor: colors.surface,
           foregroundColor: colors.onSurface,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          centerTitle: true,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+            onPressed: () => context.pop(),
+          ),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, stackTrace) => Scaffold(
+        backgroundColor: colors.surface,
+        appBar: AppBar(
+          backgroundColor: colors.surface,
+          foregroundColor: colors.onSurface,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
             onPressed: () => context.pop(),
@@ -517,558 +582,575 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
             style: TextStyle(fontSize: 16, color: colors.onSurfaceVariant),
           ),
         ),
-      );
-    }
-
-    final isFavorite = favoriteSet.contains(hymn.id);
-    final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
-    final lyrics = isOromo ? hymn.oromoLyrics : hymn.amharicLyrics;
-
-    final category = MockHymnsData.getCategory(hymn.categoryId);
-
-    final categoryName = category != null
-        ? (isOromo ? category.oromoName : category.amharicName)
-        : '';
-
-    final allCategoryHymns = MockHymnsData.getHymnsForCategory(hymn.categoryId);
-
-    final readerHymns = widget.openedFromFavorites
-        ? MockHymnsData.hymns
-              .where((item) => favoriteSet.contains(item.id))
-              .toList()
-        : allCategoryHymns;
-
-    final currentIndex = readerHymns.indexWhere((item) => item.id == hymn.id);
-
-    final readerTitle = widget.openedFromFavorites
-        ? (isOromo ? 'Faarfannaawwan Jaallataman' : 'የተወደዱ መዝሙሮች')
-        : categoryName;
-
-    final drawerIcon = widget.openedFromFavorites
-        ? Icons.favorite_rounded
-        : (category?.icon ?? Icons.auto_stories_rounded);
-
-    final drawerAccentColor = widget.openedFromFavorites
-        ? Colors.red
-        : (category?.accentColor ?? AppColors.primary);
-
-    return Scaffold(
-      backgroundColor: colors.surface,
-
-      // APP BAR
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        foregroundColor: colors.onSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 1,
-        centerTitle: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(
-            bottom: Radius.circular(24),
-          ),
-          side: BorderSide(
-            color: colors.outline.withValues(alpha: 0.35),
-            width: 0.5,
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          tooltip: isOromo ? 'Deebi\'i' : 'ተመለስ',
-          onPressed: () => context.pop(),
-        ),
-        title: Text(
-          readerTitle,
-          style: TextStyle(
-            color: colors.onSurface,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            letterSpacing: -0.2,
-          ),
-        ),
       ),
+      data: (readerData) {
+        final hymn = readerData.hymn;
+        final category = readerData.category;
 
-      // LEFT-SIDE HYMN LIST DRAWER
-      drawer: Drawer(
-        backgroundColor: colors.surface,
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 18,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerLow,
-                  border: Border(
-                    bottom: BorderSide(color: colors.outline, width: 0.6),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: drawerAccentColor.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        drawerIcon,
-                        color: drawerAccentColor,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            readerTitle,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                          Text(
-                            isOromo
-                                ? '${readerHymns.length} Faarfannaawwan'
-                                : '${readerHymns.length} መዝሙራት',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 22),
-                      color: colors.onSurfaceVariant,
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
+        final isFavorite = favoriteSet.contains(hymn.id);
+        final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
+        final rawLyrics = isOromo ? hymn.oromoLyrics : hymn.amharicLyrics;
+        final lyrics = _htmlToPlainText(rawLyrics);
+
+        final categoryName = category != null
+            ? (isOromo ? category.oromoName : category.amharicName)
+            : '';
+
+        final favoriteList = favoriteHymnsAsync.value ?? <HymnItem>[];
+        final readerHymns = widget.openedFromFavorites
+            ? (favoriteList.any((item) => item.id == hymn.id)
+                  ? favoriteList
+                  : [...favoriteList, hymn])
+            : readerData.categoryHymns;
+
+        final currentIndex = readerHymns.indexWhere(
+          (item) => item.id == hymn.id,
+        );
+
+        final readerTitle = widget.openedFromFavorites
+            ? (isOromo ? 'Faarfannaawwan Jaallataman' : 'የተወደዱ መዝሙሮች')
+            : categoryName;
+
+        final drawerIcon = widget.openedFromFavorites
+            ? Icons.favorite_rounded
+            : (category?.icon ?? Icons.auto_stories_rounded);
+
+        final drawerAccentColor = widget.openedFromFavorites
+            ? Colors.red
+            : (category?.accentColor ?? AppColors.primary);
+
+        return Scaffold(
+          backgroundColor: colors.surface,
+
+          // APP BAR
+          appBar: AppBar(
+            backgroundColor: colors.surface,
+            foregroundColor: colors.onSurface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 1,
+            centerTitle: true,
+            shape: RoundedRectangleBorder(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(24),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-                child: Text(
-                  isOromo ? 'Faarfannaa filadhuu dubbisi:' : 'መዝሙር ይምረጡና ያንብቡ፡',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  itemCount: readerHymns.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 6),
-                  itemBuilder: (context, index) {
-                    final h = readerHymns[index];
-                    final hTitle = isOromo ? h.oromoTitle : h.amharicTitle;
-                    final isCurrent = h.id == _activeHymnId;
-
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: isCurrent
-                            ? colors.primaryContainer
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
-                        border: isCurrent
-                            ? Border.all(color: colors.primary, width: 1.2)
-                            : null,
-                      ),
-                      child: ListTile(
-                        dense: true,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        leading: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: isCurrent
-                                ? colors.primary
-                                : colors.surfaceContainerHighest,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(
-                            child: Text(
-                              '${h.hymnNumber}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: isCurrent
-                                    ? colors.onPrimary
-                                    : colors.onSurface,
-                              ),
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          hTitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: isCurrent
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                            color: isCurrent
-                                ? colors.primary
-                                : colors.onSurface,
-                          ),
-                        ),
-                        trailing: isCurrent
-                            ? Icon(
-                                Icons.check_circle_rounded,
-                                color: colors.primary,
-                                size: 18,
-                              )
-                            : null,
-                        onTap: () {
-                          _goToHymn(h);
-                          Navigator.pop(context);
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-
-      // LYRICS BODY
-      body: SafeArea(
-        child: Column(
-          children: [
-            // FONT SIZE CONTROLS
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: colors.outline.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Builder(
-                    builder: (ctx) => IconButton(
-                      icon: Icon(
-                        Icons.format_list_bulleted_rounded,
-                        color: colors.primary,
-                        size: 22,
-                      ),
-                      tooltip: widget.openedFromFavorites
-                          ? (isOromo
-                                ? 'Faarfannaawwan Jaallataman'
-                                : 'የተወደዱ መዝሙሮች')
-                          : (isOromo
-                                ? 'Faarfannaawwan Ramaddii Kanaa'
-                                : 'የዚህ ምድብ ሌሎች መዝሙራት'),
-                      onPressed: () => Scaffold.of(ctx).openDrawer(),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    Icons.format_size_rounded,
-                    size: 20,
-                    color: colors.primary,
-                  ),
-                  const SizedBox(width: 8),
-
-                  // DECREASE FONT SIZE
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: readingPreferences.fontSize > 10.0
-                        ? () {
-                            ref
-                                .read(readingPreferencesProvider.notifier)
-                                .updateFontSize(
-                                  readingPreferences.fontSize - 2,
-                                );
-                          }
-                        : null,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: readingPreferences.fontSize > 10.0
-                            ? colors.primaryContainer
-                            : colors.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'A-',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: readingPreferences.fontSize > 10.0
-                              ? colors.primary
-                              : colors.onSurfaceVariant.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${readingPreferences.fontSize.toInt()}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // INCREASE FONT SIZE
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: readingPreferences.fontSize < 30.0
-                        ? () {
-                            ref
-                                .read(readingPreferencesProvider.notifier)
-                                .updateFontSize(
-                                  readingPreferences.fontSize + 2,
-                                );
-                          }
-                        : null,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: readingPreferences.fontSize < 30.0
-                            ? colors.primaryContainer
-                            : colors.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'A+',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: readingPreferences.fontSize < 30.0
-                              ? colors.primary
-                              : colors.onSurfaceVariant.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              side: BorderSide(
+                color: colors.outline.withValues(alpha: 0.35),
+                width: 0.5,
               ),
             ),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+              tooltip: isOromo ? 'Deebi\'i' : 'ተመለስ',
+              onPressed: () => context.pop(),
+            ),
+            title: Text(
+              readerTitle,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
 
-            // HYMN CARD AND NAVIGATION
-            Expanded(
-              child: SingleChildScrollView(
-                controller: _readerScrollController,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 18,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: colors.outline.withValues(alpha: 0.25),
+          // LEFT-SIDE HYMN LIST DRAWER
+          drawer: Drawer(
+            backgroundColor: colors.surface,
+            child: SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 18,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: colors.shadow.withValues(alpha: 0.04),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerLow,
+                      border: Border(
+                        bottom: BorderSide(color: colors.outline, width: 0.6),
                       ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // ACTIONS ON THE HYMN CARD
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              isOromo
-                                  ? 'Faarfannaa ${hymn.hymnNumber}'
-                                  : 'መዝሙር ${hymn.hymnNumber}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: colors.primary,
-                              ),
-                            ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: drawerAccentColor.withValues(alpha: 0.14),
+                            shape: BoxShape.circle,
                           ),
-                          _cardAction(
-                            context: context,
-                            icon: isFavorite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            color: isFavorite ? Colors.red : colors.primary,
-                            tooltip: isFavorite
-                                ? (isOromo
-                                      ? 'Favorites irraa haqi'
-                                      : 'ከተወዳጆች አስወግድ')
-                                : (isOromo
-                                      ? 'Favorites irratti dabali'
-                                      : 'ወደ ተወዳጆች ጨምር'),
-                            onPressed: () => _toggleFavorite(hymn),
+                          child: Icon(
+                            drawerIcon,
+                            color: drawerAccentColor,
+                            size: 22,
                           ),
-                          _cardAction(
-                            context: context,
-                            icon: Icons.copy_rounded,
-                            tooltip: isOromo ? 'Garagalchi' : 'ገልብጥ',
-                            onPressed: () {
-                              _copyLyrics(title, lyrics, isOromo);
-                            },
-                          ),
-                          _cardAction(
-                            context: context,
-                            icon: Icons.share_outlined,
-                            tooltip: isOromo ? 'Qoodi' : 'አጋራ',
-                            onPressed: _isExporting
-                                ? null
-                                : () => _shareHymnAsImage(
-                                    hymn: hymn,
-                                    isOromo: isOromo,
-                                  ),
-                          ),
-                          _downloadAction(
-                            hymn: hymn,
-                            isOromo: isOromo,
-                            colors: colors,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-
-                      // CAPTURED HYMN CONTENT
-                      RepaintBoundary(
-                        key: _hymnCardKey,
-                        child: Container(
-                          width: double.infinity,
-                          color: colors.surfaceContainerLow,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 8,
-                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const SizedBox(height: 14),
-
-                              // HYMN HEADING
                               Text(
-                                title,
-                                textAlign: TextAlign.center,
+                                readerTitle,
                                 style: TextStyle(
-                                  fontSize: (readingPreferences.fontSize + 1)
-                                      .clamp(15.0, 35.0)
-                                      .toDouble(),
+                                  fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                   color: colors.onSurface,
-                                  height: 1.4,
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 30,
-                                    height: 1.5,
-                                    color: colors.primaryContainer,
-                                  ),
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    child: Icon(
-                                      Icons.auto_stories_rounded,
-                                      size: 16,
-                                      color: AppColors.gold,
-                                    ),
-                                  ),
-                                  Container(
-                                    width: 30,
-                                    height: 1.5,
-                                    color: colors.primaryContainer,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 24),
-
-                              // HYMN LYRICS
-                              SelectableText(
-                                lyrics,
-                                textAlign: readingPreferences.textAlignment,
-                                style: TextStyle(
-                                  fontSize: readingPreferences.fontSize,
-                                  fontWeight: FontWeight.w400,
-                                  color: colors.onSurface,
-                                  height: readingPreferences.lineSpacing,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                              const SizedBox(height: 36),
                               Text(
-                                'BetaMezmur • ${hymn.authorOrTradition}',
-                                textAlign: TextAlign.center,
+                                isOromo
+                                    ? '${readerHymns.length} Faarfannaawwan'
+                                    : '${readerHymns.length} መዝሙራት',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: colors.onSurfaceVariant,
-                                  fontStyle: FontStyle.italic,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-
-                      // PREVIOUS AND NEXT BUTTONS
-                      if (currentIndex >= 0)
-                        _buildHymnNavigation(
-                          hymns: readerHymns,
-                          currentIndex: currentIndex,
-                          isOromo: isOromo,
-                          colors: colors,
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 22),
+                          color: colors.onSurfaceVariant,
+                          onPressed: () => Navigator.pop(context),
                         ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                    child: Text(
+                      isOromo
+                          ? 'Faarfannaa filadhuu dubbisi:'
+                          : 'መዝሙር ይምረጡና ያንብቡ፡',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.separated(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      itemCount: readerHymns.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      itemBuilder: (context, index) {
+                        final h = readerHymns[index];
+                        final hTitle = isOromo ? h.oromoTitle : h.amharicTitle;
+                        final isCurrent = h.id == _activeHymnId;
+
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: isCurrent
+                                ? colors.primaryContainer
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(14),
+                            border: isCurrent
+                                ? Border.all(color: colors.primary, width: 1.2)
+                                : null,
+                          ),
+                          child: ListTile(
+                            dense: true,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            leading: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: isCurrent
+                                    ? colors.primary
+                                    : colors.surfaceContainerHighest,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '${h.hymnNumber}',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: isCurrent
+                                        ? colors.onPrimary
+                                        : colors.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              hTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: isCurrent
+                                    ? FontWeight.bold
+                                    : FontWeight.w500,
+                                color: isCurrent
+                                    ? colors.primary
+                                    : colors.onSurface,
+                              ),
+                            ),
+                            trailing: isCurrent
+                                ? Icon(
+                                    Icons.check_circle_rounded,
+                                    color: colors.primary,
+                                    size: 18,
+                                  )
+                                : null,
+                            onTap: () {
+                              _goToHymn(h);
+                              Navigator.pop(context);
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // LYRICS BODY
+          body: SafeArea(
+            child: Column(
+              children: [
+                // FONT SIZE CONTROLS
+                Container(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: colors.outline.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Builder(
+                        builder: (ctx) => IconButton(
+                          icon: Icon(
+                            Icons.format_list_bulleted_rounded,
+                            color: colors.primary,
+                            size: 22,
+                          ),
+                          tooltip: widget.openedFromFavorites
+                              ? (isOromo
+                                    ? 'Faarfannaawwan Jaallataman'
+                                    : 'የተወደዱ መዝሙሮች')
+                              : (isOromo
+                                    ? 'Faarfannaawwan Ramaddii Kanaa'
+                                    : 'የዚህ ምድብ ሌሎች መዝሙራት'),
+                          onPressed: () => Scaffold.of(ctx).openDrawer(),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Icon(
+                        Icons.format_size_rounded,
+                        size: 20,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: 8),
+
+                      // DECREASE FONT SIZE
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: readingPreferences.fontSize > 10.0
+                            ? () {
+                                ref
+                                    .read(readingPreferencesProvider.notifier)
+                                    .updateFontSize(
+                                      readingPreferences.fontSize - 2,
+                                    );
+                              }
+                            : null,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: readingPreferences.fontSize > 10.0
+                                ? colors.primaryContainer
+                                : colors.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'A-',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: readingPreferences.fontSize > 10.0
+                                  ? colors.primary
+                                  : colors.onSurfaceVariant.withValues(
+                                      alpha: 0.5,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${readingPreferences.fontSize.toInt()}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // INCREASE FONT SIZE
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: readingPreferences.fontSize < 30.0
+                            ? () {
+                                ref
+                                    .read(readingPreferencesProvider.notifier)
+                                    .updateFontSize(
+                                      readingPreferences.fontSize + 2,
+                                    );
+                              }
+                            : null,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: readingPreferences.fontSize < 30.0
+                                ? colors.primaryContainer
+                                : colors.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'A+',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: readingPreferences.fontSize < 30.0
+                                  ? colors.primary
+                                  : colors.onSurfaceVariant.withValues(
+                                      alpha: 0.5,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
+
+                // HYMN CARD AND NAVIGATION
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _readerScrollController,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 18,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: colors.outline.withValues(alpha: 0.25),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: colors.shadow.withValues(alpha: 0.04),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // ACTIONS ON THE HYMN CARD
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  isOromo
+                                      ? 'Faarfannaa ${hymn.hymnNumber}'
+                                      : 'መዝሙር ${hymn.hymnNumber}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: colors.primary,
+                                  ),
+                                ),
+                              ),
+                              _cardAction(
+                                context: context,
+                                icon: isFavorite
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                color: isFavorite ? Colors.red : colors.primary,
+                                tooltip: isFavorite
+                                    ? (isOromo
+                                          ? 'Favorites irraa haqi'
+                                          : 'ከተወዳጆች አስወግድ')
+                                    : (isOromo
+                                          ? 'Favorites irratti dabali'
+                                          : 'ወደ ተወዳጆች ጨምር'),
+                                onPressed: () => _toggleFavorite(hymn),
+                              ),
+                              _cardAction(
+                                context: context,
+                                icon: Icons.copy_rounded,
+                                tooltip: isOromo ? 'Garagalchi' : 'ገልብጥ',
+                                onPressed: () {
+                                  _copyLyrics(title, lyrics, isOromo);
+                                },
+                              ),
+                              _cardAction(
+                                context: context,
+                                icon: Icons.share_outlined,
+                                tooltip: isOromo ? 'Qoodi' : 'አጋራ',
+                                onPressed: _isExporting
+                                    ? null
+                                    : () => _shareHymnAsImage(
+                                        hymn: hymn,
+                                        isOromo: isOromo,
+                                      ),
+                              ),
+                              _downloadAction(
+                                hymn: hymn,
+                                isOromo: isOromo,
+                                colors: colors,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+
+                          // CAPTURED HYMN CONTENT
+                          RepaintBoundary(
+                            key: _hymnCardKey,
+                            child: Container(
+                              width: double.infinity,
+                              color: colors.surfaceContainerLow,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 8,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  const SizedBox(height: 14),
+
+                                  // HYMN HEADING
+                                  Text(
+                                    title,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize:
+                                          (readingPreferences.fontSize + 1)
+                                              .clamp(15.0, 35.0)
+                                              .toDouble(),
+                                      fontWeight: FontWeight.bold,
+                                      color: colors.onSurface,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Container(
+                                        width: 30,
+                                        height: 1.5,
+                                        color: colors.primaryContainer,
+                                      ),
+                                      const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        child: Icon(
+                                          Icons.auto_stories_rounded,
+                                          size: 16,
+                                          color: AppColors.gold,
+                                        ),
+                                      ),
+                                      Container(
+                                        width: 30,
+                                        height: 1.5,
+                                        color: colors.primaryContainer,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 24),
+
+                                  // HYMN LYRICS
+                                  SelectableText(
+                                    lyrics,
+                                    textAlign: readingPreferences.textAlignment,
+                                    style: TextStyle(
+                                      fontSize: readingPreferences.fontSize,
+                                      fontWeight: FontWeight.w400,
+                                      color: colors.onSurface,
+                                      height: readingPreferences.lineSpacing,
+                                      letterSpacing: 0.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 36),
+                                  Text(
+                                    'BetaMezmur • ${hymn.authorOrTradition}',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: colors.onSurfaceVariant,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // PREVIOUS AND NEXT BUTTONS
+                          if (currentIndex >= 0)
+                            _buildHymnNavigation(
+                              hymns: readerHymns,
+                              currentIndex: currentIndex,
+                              isOromo: isOromo,
+                              colors: colors,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
