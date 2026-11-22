@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
-import '../../mezmur/domain/mock_hymns_data.dart';
+import '../../mezmur/domain/content_models.dart';
+import '../../mezmur/providers/content_favorite_hymns_provider.dart';
 import '../data/favorites_provider.dart';
 
 class FavoritesScreen extends ConsumerStatefulWidget {
@@ -55,12 +56,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
     final isOromo = language == AppLanguage.oromo;
 
     final colors = Theme.of(context).colorScheme;
-    final favoriteIds = ref.watch(favoriteHymnsProvider);
-
-    final favoriteHymns = MockHymnsData.hymns
-        .where((hymn) => favoriteIds.contains(hymn.id))
-        .where((hymn) => _matchesSearch(hymn, _searchQuery))
-        .toList();
+    final favoriteHymnsAsync = ref.watch(contentFavoriteHymnsProvider);
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -155,31 +151,54 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                 ),
               ),
             Expanded(
-              child: favoriteHymns.isEmpty
-                  ? _buildEmptyState(
+              child: favoriteHymnsAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, stackTrace) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      isOromo
+                          ? 'Faarfannaawwan fe’uu hin dandeenye. Irra deebi’ii yaali.'
+                          : 'መዝሙሮችን መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: colors.error, fontSize: 14),
+                    ),
+                  ),
+                ),
+                data: (favoriteHymns) {
+                  final filteredHymns = favoriteHymns
+                      .where((hymn) => _matchesSearch(hymn, _searchQuery))
+                      .toList();
+
+                  if (filteredHymns.isEmpty) {
+                    return _buildEmptyState(
                       isOromo,
                       colors,
                       hasSearchQuery: _searchQuery.trim().isNotEmpty,
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                      itemCount: favoriteHymns.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final hymn = favoriteHymns[index];
-                        final title = isOromo
-                            ? hymn.oromoTitle
-                            : hymn.amharicTitle;
+                    );
+                  }
 
-                        return _buildHymnCard(
-                          context: context,
-                          ref: ref,
-                          hymn: hymn,
-                          title: title,
-                          isOromo: isOromo,
-                        );
-                      },
-                    ),
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                    itemCount: filteredHymns.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final hymn = filteredHymns[index];
+                      final title = isOromo
+                          ? hymn.oromoTitle
+                          : hymn.amharicTitle;
+
+                      return _buildHymnCard(
+                        context: context,
+                        ref: ref,
+                        hymn: hymn,
+                        title: title,
+                        isOromo: isOromo,
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -321,14 +340,16 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                           height: 1.35,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        hymn.authorOrTradition,
-                        style: TextStyle(
-                          color: colors.onSurfaceVariant,
-                          fontSize: 12,
+                      if (hymn.authorOrTradition.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          hymn.authorOrTradition,
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
