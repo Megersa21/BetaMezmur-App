@@ -17,7 +17,7 @@ import '../../favorites/data/favorites_provider.dart';
 import '../data/hymn_export_service.dart';
 import '../data/recent_hymns_provider.dart';
 import '../data/reading_preferences_provider.dart';
-import '../domain/mock_hymns_data.dart';
+import '../domain/content_models.dart';
 import '../providers/content_reader_provider.dart';
 import '../providers/content_favorite_hymns_provider.dart';
 
@@ -487,16 +487,22 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
 
   String _htmlToPlainText(String html) {
     var text = html;
+    // Remove complete HTML links, including their displayed text.
+    text = text.replaceAll(
+      RegExp(r'<a\b[^>]*>.*?</a>', caseSensitive: false, dotAll: true),
+      '',
+    );
 
-    // Convert HTML line breaks and paragraph endings.
+    // Convert HTML line breaks into normal line breaks.
     text = text.replaceAll(RegExp(r'<br\s*/?\s*>', caseSensitive: false), '\n');
 
+    // Convert paragraph and block endings into line breaks.
     text = text.replaceAll(
       RegExp(r'</(p|div|blockquote|h[1-6]|li)\s*>', caseSensitive: false),
       '\n',
     );
 
-    // Add spacing before list items.
+    // Format list items.
     text = text.replaceAll(RegExp(r'<li[^>]*>', caseSensitive: false), '• ');
 
     // Remove remaining HTML tags.
@@ -520,6 +526,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
     // Decode numeric HTML entities.
     text = text.replaceAllMapped(RegExp(r'&#(x[0-9a-fA-F]+|\d+);'), (match) {
       final value = match.group(1)!;
+
       final codePoint = value.startsWith('x')
           ? int.tryParse(value.substring(1), radix: 16)
           : int.tryParse(value);
@@ -528,10 +535,25 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
           ? match.group(0)!
           : String.fromCharCode(codePoint);
     });
+    // Remove plain web links.
+    text = text.replaceAll(
+      RegExp(r'(https?:\/\/|www\.)\S+', caseSensitive: false),
+      '',
+    );
 
-    // Clean up unnecessary blank lines and spaces.
+    // Remove emojis and emoji-related symbols.
+    text = text.replaceAll(
+      RegExp(
+        r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{1F1E6}-\u{1F1FF}]',
+        unicode: true,
+      ),
+      '',
+    );
+    // Clean up unnecessary spaces while preserving stanza gaps.
     text = text.replaceAll('\r\n', '\n');
     text = text.replaceAll(RegExp(r'[ \t]+\n'), '\n');
+
+    // Preserve one empty line between stanzas.
     text = text.replaceAll(RegExp(r'\n{3,}'), '\n\n');
 
     return text.trim();
@@ -1014,10 +1036,10 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                 color: isFavorite ? Colors.red : colors.primary,
                                 tooltip: isFavorite
                                     ? (isOromo
-                                          ? 'Favorites irraa haqi'
+                                          ? 'Jaallatamtoota keessaa haqi'
                                           : 'ከተወዳጆች አስወግድ')
                                     : (isOromo
-                                          ? 'Favorites irratti dabali'
+                                          ? 'Jaallatamtoota irratti dabali'
                                           : 'ወደ ተወዳጆች ጨምር'),
                                 onPressed: () => _toggleFavorite(hymn),
                               ),
@@ -1047,7 +1069,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 6),
 
                           // CAPTURED HYMN CONTENT
                           RepaintBoundary(
@@ -1062,7 +1084,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
-                                  const SizedBox(height: 14),
+                                  const SizedBox(height: 5),
 
                                   // HYMN HEADING
                                   Text(
@@ -1078,7 +1100,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                       height: 1.4,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 3),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
@@ -1104,7 +1126,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 24),
+                                  const SizedBox(height: 14),
 
                                   // HYMN LYRICS
                                   SelectableText(
@@ -1120,7 +1142,9 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                                   ),
                                   const SizedBox(height: 36),
                                   Text(
-                                    'BetaMezmur • ${hymn.authorOrTradition}',
+                                    hymn.authorOrTradition.trim().isEmpty
+                                        ? 'BetaMezmur'
+                                        : 'BetaMezmur • ${hymn.authorOrTradition}',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 12,
