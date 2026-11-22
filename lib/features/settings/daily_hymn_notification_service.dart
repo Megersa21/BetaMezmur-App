@@ -4,7 +4,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-import '../mezmur/data/daily_hymn_provider.dart';
+import '../mezmur/domain/content_models.dart';
 
 class DailyHymnNotificationService {
   DailyHymnNotificationService._();
@@ -28,7 +28,6 @@ class DailyHymnNotificationService {
   Future<void> initialize({
     required void Function(String? payload) onNotificationTap,
   }) async {
-    // Always keep the latest callback, even if already initialized.
     _onNotificationTap = onNotificationTap;
 
     if (!_isSupportedPlatform || _initialized) return;
@@ -36,7 +35,6 @@ class DailyHymnNotificationService {
     tz_data.initializeTimeZones();
 
     final timezoneInfo = await FlutterTimezone.getLocalTimezone();
-
     tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
 
     const initializationSettings = InitializationSettings(
@@ -78,12 +76,13 @@ class DailyHymnNotificationService {
     required bool morningEnabled,
     required bool eveningEnabled,
     required bool isOromo,
+    required List<HymnItem> hymns,
   }) async {
     if (!_initialized) {
       throw StateError('Daily Hymn notifications must be initialized first.');
     }
 
-    // Remove previously scheduled Daily Hymn notifications only.
+    // Cancel previously scheduled Daily Hymn notifications only.
     final pending = await _notifications.pendingNotificationRequests();
 
     for (final notification in pending) {
@@ -95,14 +94,28 @@ class DailyHymnNotificationService {
 
     if (!morningEnabled && !eveningEnabled) return;
 
+    if (hymns.length < 2) {
+      throw StateError(
+        'At least two live hymns are required for daily notifications.',
+      );
+    }
+
     final now = tz.TZDateTime.now(tz.local);
 
-    // Schedule individual dates so each notification has
-    // the correct hymn for that particular day.
     for (var day = 0; day < _scheduleDays; day++) {
       final date = DateTime(now.year, now.month, now.day + day);
 
-      final dailyHymns = dailyHymnsForDate(date);
+      final dayNumber = DateTime.utc(
+        date.year,
+        date.month,
+        date.day,
+      ).difference(DateTime.utc(2026, 1, 1)).inDays;
+
+      final morningIndex = dayNumber % hymns.length;
+      final eveningIndex = (morningIndex + 1) % hymns.length;
+
+      final morningHymn = hymns[morningIndex];
+      final eveningHymn = hymns[eveningIndex];
 
       if (morningEnabled) {
         final morningTime = tz.TZDateTime(
@@ -117,11 +130,11 @@ class DailyHymnNotificationService {
           await _scheduleHymn(
             id: _notificationId(date, false),
             scheduledDate: morningTime,
-            hymnId: dailyHymns.morningHymn.id,
-            hymnNumber: dailyHymns.morningHymn.hymnNumber,
+            hymnId: morningHymn.id,
+            hymnNumber: morningHymn.hymnNumber,
             hymnTitle: isOromo
-                ? dailyHymns.morningHymn.oromoTitle
-                : dailyHymns.morningHymn.amharicTitle,
+                ? morningHymn.oromoTitle
+                : morningHymn.amharicTitle,
             isMorning: true,
             isOromo: isOromo,
           );
@@ -141,11 +154,11 @@ class DailyHymnNotificationService {
           await _scheduleHymn(
             id: _notificationId(date, true),
             scheduledDate: eveningTime,
-            hymnId: dailyHymns.eveningHymn.id,
-            hymnNumber: dailyHymns.eveningHymn.hymnNumber,
+            hymnId: eveningHymn.id,
+            hymnNumber: eveningHymn.hymnNumber,
             hymnTitle: isOromo
-                ? dailyHymns.eveningHymn.oromoTitle
-                : dailyHymns.eveningHymn.amharicTitle,
+                ? eveningHymn.oromoTitle
+                : eveningHymn.amharicTitle,
             isMorning: false,
             isOromo: isOromo,
           );

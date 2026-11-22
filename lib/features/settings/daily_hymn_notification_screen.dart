@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../mezmur/data/daily_hymn_notification_provider.dart';
+import '../mezmur/providers/content_all_hymns_provider.dart';
 import 'daily_hymn_notification_service.dart';
 
 class DailyHymnNotificationScreen extends ConsumerStatefulWidget {
@@ -61,14 +62,14 @@ class _DailyHymnNotificationScreenState
         await notifier.setEveningEnabled(enabled);
       }
 
+      final settings = ref.read(dailyHymnNotificationProvider);
+      final hymns = await ref.read(contentAllHymnsProvider.future);
+
       await service.syncNotifications(
-        morningEnabled: isMorning
-            ? enabled
-            : ref.read(dailyHymnNotificationProvider).morningEnabled,
-        eveningEnabled: isMorning
-            ? ref.read(dailyHymnNotificationProvider).eveningEnabled
-            : enabled,
+        morningEnabled: settings.morningEnabled,
+        eveningEnabled: settings.eveningEnabled,
         isOromo: isOromo,
+        hymns: hymns,
       );
     } catch (error, stackTrace) {
       debugPrint('Daily Hymn notification update failed: $error');

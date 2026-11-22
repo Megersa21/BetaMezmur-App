@@ -76,8 +76,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     final isOromo = language == AppLanguage.oromo;
     final user = ref.watch(authDemoProvider);
     final colors = Theme.of(context).colorScheme;
-
-    final userName = user.fullName ?? '';
+    final fullName = user.fullName?.trim() ?? '';
+    final userName = fullName.isEmpty
+        ? ''
+        : fullName.split(RegExp(r'\s+')).first;
 
     return Scaffold(
       backgroundColor: colors.surface,

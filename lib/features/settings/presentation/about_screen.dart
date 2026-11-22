@@ -12,7 +12,6 @@ class AboutScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
-    final isAmharic = language == AppLanguage.amharic;
 
     final textColor = Theme.of(context).colorScheme.onSurface;
     final secondaryTextColor =
@@ -25,13 +24,7 @@ class AboutScreen extends ConsumerWidget {
           icon: const Icon(Icons.arrow_back_ios_new_rounded),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          isOromo
-              ? 'Waa\'ee BetaMezmur'
-              : isAmharic
-              ? 'ስለ BetaMezmur'
-              : 'About BetaMezmur',
-        ),
+        title: Text(isOromo ? 'Waa’ee BetaMezmur' : 'ስለ BetaMezmur'),
         centerTitle: true,
       ),
       body: ListView(
@@ -68,10 +61,8 @@ class AboutScreen extends ConsumerWidget {
           Center(
             child: Text(
               isOromo
-                  ? 'Appii faarfannaa dubbisuuf'
-                  : isAmharic
-                  ? 'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙሮች'
-                  : 'Ethiopian Orthodox Tewahedo Hymns',
+                  ? 'Faarfannaa Ortodoksii Tewaahidoo Itoophiyaa'
+                  : 'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙሮች',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, color: secondaryTextColor),
             ),
@@ -80,53 +71,32 @@ class AboutScreen extends ConsumerWidget {
           _informationCard(
             context: context,
             icon: Icons.info_outline_rounded,
-            title: isOromo
-                ? 'Waa\'ee App'
-                : isAmharic
-                ? 'ስለ መተግበሪያው'
-                : 'About the App',
+            title: isOromo ? 'Waa’ee Appii' : 'ስለ መተግበሪያው',
             description: isOromo
-                ? 'BetaMezmur faarfannaa Ortodoksii Tawaahidoo Afaan Amaaraa fi Afaan Oromoo keessatti dubbisuuf kan gargaaru dha.'
-                : isAmharic
-                ? 'BetaMezmur የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙሮችን በአማርኛ እና በአፋን ኦሮሞ ለማንበብ እና ለማጥናት የተዘጋጀ መተግበሪያ ነው።'
-                : 'BetaMezmur is designed to help users read and explore Ethiopian Orthodox Tewahedo hymns in Amharic and Afaan Oromoo.',
+                ? 'BetaMezmur appii faarfannaa Ortodoksii Tewaahidoo Itoophiyaa Afaan Amaaraa fi Afaan Oromoo keessatti dubbisuu fi qorachuuf qophaa’e dha.'
+                : 'BetaMezmur የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙሮችን በአማርኛና በአፋን ኦሮሞ ለማንበብና ለማጥናት የተዘጋጀ መተግበሪያ ነው።',
           ),
           _informationCard(
             context: context,
             icon: Icons.language_rounded,
-            title: isOromo
-                ? 'Afaanota'
-                : isAmharic
-                ? 'የሚደገፉ ቋንቋዎች'
-                : 'Supported Languages',
+            title: isOromo ? 'Afaanota' : 'የሚደገፉ ቋንቋዎች',
             description: 'አማርኛ  •  Afaan Oromoo',
           ),
           _informationCard(
             context: context,
             icon: Icons.menu_book_rounded,
-            title: isOromo
-                ? 'Kaayyoo'
-                : isAmharic
-                ? 'ዓላማችን'
-                : 'Our Purpose',
+            title: isOromo ? 'Kaayyoo Keenya' : 'ዓላማችን',
             description: isOromo
-                ? 'Faarfannaa salphaatti argachuu fi dubbisuu.'
-                : isAmharic
-                ? 'መዝሙሮችን በቀላሉ ማግኘት እና ማንበብን ማስቻል።'
-                : 'Making hymn reading simple, accessible, and convenient.',
+                ? 'Faarfannaan salphaatti akka argamu, dubbifamuu fi baratamu gochuu.'
+                : 'መዝሙሮችን በቀላሉ ማግኘት፣ ማንበብና ማጥናትን ማስቻል።',
           ),
           _informationCard(
             context: context,
             icon: Icons.verified_outlined,
-            title: isOromo
-                ? 'Gosa App'
-                : isAmharic
-                ? 'የመተግበሪያ ስሪት'
-                : 'App Version',
+            title: isOromo ? 'Gosa Appii' : 'የመተግበሪያ ስሪት',
             description: 'Version 1.0.0',
           ),
           const SizedBox(height: 24),
-
           Center(
             child: Text(
               isOromo ? 'Kan hojjetame: Junior' : 'የተሰራው በ፡ Junior',
@@ -137,9 +107,7 @@ class AboutScreen extends ConsumerWidget {
               ),
             ),
           ),
-
           const SizedBox(height: 8),
-
           Center(
             child: Text(
               'Email: juniorbek21@gmail.com',
@@ -147,22 +115,18 @@ class AboutScreen extends ConsumerWidget {
               style: TextStyle(color: secondaryTextColor, fontSize: 13),
             ),
           ),
-
           const SizedBox(height: 20),
-
           Center(
             child: Text(
               '© 2026 BetaMezmur',
               style: TextStyle(color: secondaryTextColor, fontSize: 12),
             ),
           ),
-
           const SizedBox(height: 8),
-
           Center(
             child: Text(
               isOromo
-                  ? 'BetaMezmur waan fayyadamtaniif galatooma.'
+                  ? 'BetaMezmur fayyadamuu keessaniif galatoomaa.'
                   : 'BetaMezmur ስለሚጠቀሙ እናመሰግናለን።',
               textAlign: TextAlign.center,
               style: TextStyle(color: secondaryTextColor, fontSize: 12),
