@@ -7,7 +7,7 @@ import '../../../core/constants/language_provider.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../providers/content_categories_provider.dart';
 import '../../mezmur/providers/content_hymns_provider.dart';
-import '../../mezmur/domain/mock_hymns_data.dart';
+import '../../mezmur/domain/content_models.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
@@ -235,47 +235,67 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         final hymnCount = counts[category.id] ?? 0;
 
         return Material(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(20),
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(22),
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(22),
             onTap: () => context.push('/categories/${category.id}'),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 94),
-              padding: const EdgeInsets.all(12),
+              constraints: const BoxConstraints(minHeight: 116),
+              padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: colors.outline.withValues(alpha: 0.25),
+                  color: colors.outline.withValues(alpha: 0.16),
                   width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: colors.shadow.withValues(alpha: 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+                    color: colors.shadow.withValues(alpha: 0.045),
+                    blurRadius: 16,
+                    offset: const Offset(0, 5),
                   ),
                 ],
               ),
               child: Row(
                 children: [
+                  // Category image
                   Container(
-                    width: 66,
-                    height: 66,
+                    width: 88,
+                    height: 88,
                     decoration: BoxDecoration(
-                      color: category.accentColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(17),
+                      color: category.accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(19),
                     ),
-                    child: Icon(
-                      category.icon,
-                      color: category.accentColor,
-                      size: 32,
-                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: category.imagePath != null
+                        ? Image.asset(
+                            category.imagePath!,
+                            width: 88,
+                            height: 88,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Icon(
+                                category.icon,
+                                color: category.accentColor,
+                                size: 36,
+                              );
+                            },
+                          )
+                        : Icon(
+                            category.icon,
+                            color: category.accentColor,
+                            size: 36,
+                          ),
                   ),
-                  const SizedBox(width: 13),
+
+                  const SizedBox(width: 15),
+
+                  // Category information
                   Expanded(
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -284,36 +304,58 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
+                            height: 1.4,
                             color: colors.onSurface,
                           ),
                         ),
-                        const SizedBox(height: 4),
+
+                        const SizedBox(height: 5),
+
                         Text(
                           desc,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
+                            height: 1.4,
                             color: colors.onSurfaceVariant,
-                            height: 1.35,
                           ),
                         ),
-                        const SizedBox(height: 5),
-                        Text(
-                          isOromo
-                              ? '$hymnCount Faarfannaa'
-                              : '$hymnCount መዝሙራት',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: colors.primary,
+
+                        const SizedBox(height: 9),
+
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.primary.withValues(alpha: 0.09),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            isOromo
+                                ? '$hymnCount Faarfannaa'
+                                : '$hymnCount መዝሙራት',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: colors.primary,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
+
                   const SizedBox(width: 8),
+
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 15,
+                    color: colors.onSurfaceVariant.withValues(alpha: 0.65),
+                  ),
                 ],
               ),
             ),

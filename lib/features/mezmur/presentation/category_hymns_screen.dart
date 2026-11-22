@@ -6,7 +6,7 @@ import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../../categories/providers/content_categories_provider.dart';
 import '../providers/content_hymns_provider.dart';
-import '../domain/mock_hymns_data.dart';
+import '../domain/content_models.dart';
 
 class CategoryHymnsScreen extends ConsumerStatefulWidget {
   final String categoryId;
@@ -365,14 +365,16 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                           height: 1.35,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        hymn.authorOrTradition,
-                        style: TextStyle(
-                          color: colors.onSurfaceVariant,
-                          fontSize: 12,
+                      if (hymn.authorOrTradition.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          hymn.authorOrTradition,
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

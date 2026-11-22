@@ -3,14 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../mezmur/domain/content_models.dart';
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
-import '../../onboarding/data/auth_demo_provider.dart';
 import '../../mezmur/data/recent_hymns_provider.dart';
-import '../../mezmur/domain/mock_hymns_data.dart';
 import '../../mezmur/data/daily_hymn_provider.dart';
+import '../../mezmur/providers/content_all_hymns_provider.dart';
 import '../data/home_display_settings_provider.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -33,14 +33,16 @@ class HomeScreen extends ConsumerWidget {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
 
-    final dailyHymns = ref.watch(dailyHymnsProvider);
+    final dailyHymnsAsync = ref.watch(dailyHymnsProvider);
+    final allHymnsAsync = ref.watch(contentAllHymnsProvider);
+
     final homeSettings = ref.watch(homeDisplaySettingsProvider);
     final recentHymnIds = ref.watch(recentHymnsProvider);
 
+    final allHymns = allHymnsAsync.asData?.value ?? <HymnItem>[];
+
     final recentHymns =
-        MockHymnsData.hymns
-            .where((hymn) => recentHymnIds.contains(hymn.id))
-            .toList()
+        allHymns.where((hymn) => recentHymnIds.contains(hymn.id)).toList()
           ..sort(
             (a, b) => recentHymnIds
                 .indexOf(a.id)
@@ -48,9 +50,6 @@ class HomeScreen extends ConsumerWidget {
           );
 
     final displayedRecentHymns = recentHymns.take(5).toList();
-
-    final user = ref.watch(authDemoProvider);
-    final userName = user.fullName?.trim() ?? '';
 
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -100,19 +99,15 @@ class HomeScreen extends ConsumerWidget {
                 case 'profile':
                   context.push('/profile');
                   break;
-
                 case 'settings':
                   context.push('/settings');
                   break;
-
                 case 'help':
                   context.push('/help');
                   break;
-
                 case 'about':
                   context.push('/about');
                   break;
-
                 case 'share':
                   SharePlus.instance.share(
                     ShareParams(
@@ -202,9 +197,7 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(width: 6),
         ],
       ),
-
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 0),
-
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
@@ -213,7 +206,6 @@ class HomeScreen extends ConsumerWidget {
             children: [
               const SizedBox(height: 12),
 
-              // Welcome icon.
               Center(
                 child: Container(
                   width: 100,
@@ -239,14 +231,9 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
-              // Welcome message.
               Center(
                 child: Text(
-                  userName.isNotEmpty
-                      ? (isOromo
-                            ? 'Baga nagaan dhuftan, $userName!'
-                            : 'እንኳን ደህና መጡ፣ $userName!')
-                      : (isOromo ? 'Baga nagaan dhuftan!' : 'እንኳን ደህና መጡ!'),
+                  'BetaMezmur',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 23,
@@ -260,9 +247,21 @@ class HomeScreen extends ConsumerWidget {
 
               Center(
                 child: Text(
-                  isOromo
-                      ? 'Faarfannaa Ortodoksii Tawaahidoo'
-                      : 'የኢትዮጵያ ኦርቶዶክስ መዝሙራት',
+                  'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙር',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: secondaryTextColor,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 4),
+
+              Center(
+                child: Text(
+                  'Faarfannaa Ortodoksii Tewaahidoo Itoophiyaa',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -274,7 +273,6 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 38),
 
-              // Language selection heading.
               Row(
                 children: [
                   const Icon(
@@ -300,7 +298,6 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 20),
 
-              // Amharic language card.
               _buildLanguageCard(
                 context: context,
                 title: 'አማርኛ',
@@ -316,7 +313,6 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 16),
 
-              // Afaan Oromoo language card.
               _buildLanguageCard(
                 context: context,
                 title: 'Afaan Oromoo',
@@ -332,57 +328,69 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
-              // Daily Hymns section.
-              if (homeSettings.showDailyHymns) ...[
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome_rounded,
-                      color: AppColors.primary,
-                      size: 23,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      isOromo ? 'Faarfannaa Guyyaa' : 'የዕለቱ መዝሙሮች',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: textColor,
-                      ),
-                    ),
-                  ],
+              // Daily Hymns: loaded from the backend.
+              if (homeSettings.showDailyHymns)
+                dailyHymnsAsync.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (error, stackTrace) => const SizedBox.shrink(),
+                  data: (dailyHymns) {
+                    if (dailyHymns == null) {
+                      return const SizedBox.shrink();
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.auto_awesome_rounded,
+                              color: AppColors.primary,
+                              size: 23,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              isOromo ? 'Faarfannaa Guyyaa' : 'የዕለቱ መዝሙሮች',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: textColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _buildDailyHymnCard(
+                          context: context,
+                          hymn: dailyHymns.morningHymn,
+                          isOromo: isOromo,
+                          label: isOromo ? 'Faarfannaa Ganamaa' : 'የጠዋት መዝሙር',
+                          time: '6:00 AM',
+                          icon: Icons.wb_sunny_rounded,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildDailyHymnCard(
+                          context: context,
+                          hymn: dailyHymns.eveningHymn,
+                          isOromo: isOromo,
+                          label: isOromo ? 'Faarfannaa Galgalaa' : 'የማታ መዝሙር',
+                          time: '6:00 PM',
+                          icon: Icons.nights_stay_rounded,
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                    );
+                  },
                 ),
 
-                const SizedBox(height: 14),
-
-                _buildDailyHymnCard(
-                  context: context,
-                  hymn: dailyHymns.morningHymn,
-                  isOromo: isOromo,
-                  label: isOromo ? 'Faarfannaa Ganamaa' : 'የጠዋት መዝሙር',
-                  time: '6:00 AM',
-                  icon: Icons.wb_sunny_rounded,
-                ),
-
-                const SizedBox(height: 12),
-
-                _buildDailyHymnCard(
-                  context: context,
-                  hymn: dailyHymns.eveningHymn,
-                  isOromo: isOromo,
-                  label: isOromo ? 'Faarfannaa Galgalaa' : 'የማታ መዝሙር',
-                  time: '6:00 PM',
-                  icon: Icons.nights_stay_rounded,
-                ),
-
-                const SizedBox(height: 24),
-              ],
-
-              // Recent Hymns section.
+              // Recently read hymns: IDs are local user activity;
+              // hymn content itself comes from the live backend.
               if (homeSettings.showRecentHymns &&
                   displayedRecentHymns.isNotEmpty) ...[
                 const SizedBox(height: 24),
-
                 Row(
                   children: [
                     const Icon(
@@ -403,9 +411,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 12),
-
                 ...displayedRecentHymns.map((hymn) {
                   final hymnTitle = isOromo
                       ? hymn.oromoTitle
@@ -451,7 +457,6 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
-              // Selected language information.
               Center(
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -586,9 +591,7 @@ class HomeScreen extends ConsumerWidget {
                     size: 29,
                   ),
                 ),
-
                 const SizedBox(width: 16),
-
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,7 +617,6 @@ class HomeScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-
                 Icon(
                   isActive
                       ? Icons.check_circle_rounded
