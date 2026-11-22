@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/content_repository_provider.dart';
 import '../data/content_model_mapper.dart';
-import '../domain/mock_hymns_data.dart';
+import '../domain/content_models.dart';
 
 final contentHymnsProvider = FutureProvider.family<List<HymnItem>, String>((
   ref,

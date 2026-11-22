@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../domain/mock_hymns_data.dart';
+import '../domain/content_models.dart';
 import '../../../data/local/content_database.dart';
 
 class ContentModelMapper {
@@ -28,6 +28,7 @@ class ContentModelMapper {
       oromoDescription: oromo?.description ?? '',
       icon: Icons.library_music_rounded,
       accentColor: _colors[index % _colors.length],
+      imagePath: _categoryImagePath(category.slug),
     );
   }
 
@@ -60,5 +61,54 @@ class ContentModelMapper {
         oromoLyrics: om?.lyrics ?? '',
       );
     });
+  }
+
+  static String? _categoryImagePath(String slug) {
+    const imagePaths = <String, String>{
+      'faarfannaa-abuna-gabre-menfes-qiddus':
+          'lib/assets/images/categories/st-abune-gebre-menfes-kidus.jpg',
+
+      'faarfannaa-ayyaana-cuuphaa': 'lib/assets/images/categories/timket.jpg',
+
+      'faarfannaa-ayyaana-dhaloota-kiristoos':
+          'lib/assets/images/categories/gena.jpg',
+
+      'faarfannaa-ayyaana-masqalaa': 'lib/assets/images/categories/meskel.jpg',
+
+      'faarfannaa-ayyaana-tullu-taabor':
+          'lib/assets/images/categories/debra-tabor.jpg',
+
+      'faarfannaa-fayyisaa-addunyaa':
+          'lib/assets/images/categories/st-medahnealem.jpg',
+
+      'faarfannaa-kidaana-mihireet':
+          'lib/assets/images/categories/st-mercy.jpg',
+
+      'faarfannaa-qulqulleettii-arseemaa':
+          'lib/assets/images/categories/st-arsema.jpg',
+
+      'faarfannaa-qulqulletti-sillaasee':
+          'lib/assets/images/categories/st-holly-thrinity.jpg',
+
+      'faarfannaa-qulqulluu-amanu-eel':
+          'lib/assets/images/categories/st-emenuel.jpg',
+
+      'faarfannaa-qulqulluu-gabri-eel':
+          'lib/assets/images/categories/st-gabriel.jpg',
+
+      'faarfannaa-qulqulluu-mikaa-el':
+          'lib/assets/images/categories/st-michael.jpg',
+
+      'faarfannaa-qulqulluu-rufa-eel':
+          'lib/assets/images/categories/st-rapheal.jpg',
+
+      'faarfannaa-qulqulluu-uri-eel':
+          'lib/assets/images/categories/st-urael.jpg',
+
+      'farfaanna-qulqulleettii-durbee-maariyaam':
+          'lib/assets/images/categories/st-merry.jpg',
+    };
+
+    return imagePaths[slug];
   }
 }

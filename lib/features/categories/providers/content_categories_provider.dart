@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/content_repository_provider.dart';
-import '../../mezmur/domain/mock_hymns_data.dart';
+import '../../mezmur/domain/content_models.dart';
 import '../../mezmur/data/content_model_mapper.dart';
 
 final contentCategoriesProvider = FutureProvider<List<CategoryItem>>((
@@ -20,18 +21,23 @@ final contentCategoriesProvider = FutureProvider<List<CategoryItem>>((
 
     final oromo = await repository.getCategoryTranslation(category.id, 'om');
 
-    result.add(
-      ContentModelMapper.toCategory(
-        category: category,
-        amharic: amharic,
-        oromo: oromo,
-        index: i,
-      ),
+    final mappedCategory = ContentModelMapper.toCategory(
+      category: category,
+      amharic: amharic,
+      oromo: oromo,
+      index: i,
     );
+
+    debugPrint(
+      'CATEGORY IMAGE: ${category.slug} -> ${mappedCategory.imagePath}',
+    );
+
+    result.add(mappedCategory);
   }
 
   return result;
 });
+
 final contentCategoryCountsProvider =
     FutureProvider.family<Map<String, int>, String>((ref, languageCode) async {
       final repository = ref.watch(contentRepositoryProvider);

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../domain/mock_hymns_data.dart';
+import '../domain/content_models.dart';
+import '../providers/content_all_hymns_provider.dart';
 
 class DailyHymns {
   final HymnItem morningHymn;
@@ -14,15 +15,16 @@ class DailyHymns {
   });
 }
 
-/// Returns the same morning and evening hymns for a given calendar date.
-DailyHymns dailyHymnsForDate(DateTime date) {
-  final hymns = MockHymnsData.hymns;
+final dailyHymnsProvider = FutureProvider<DailyHymns?>((ref) async {
+  final hymns = await ref.watch(contentAllHymnsProvider.future);
 
+  // No daily selection is possible without at least two live hymns.
   if (hymns.length < 2) {
-    throw StateError('At least two hymns are required for Daily Hymn.');
+    return null;
   }
 
-  final selectedDate = DateTime(date.year, date.month, date.day);
+  final now = DateTime.now();
+  final selectedDate = DateTime(now.year, now.month, now.day);
 
   final dayNumber = DateTime.utc(
     selectedDate.year,
@@ -38,8 +40,4 @@ DailyHymns dailyHymnsForDate(DateTime date) {
     eveningHymn: hymns[eveningIndex],
     date: selectedDate,
   );
-}
-
-final dailyHymnsProvider = Provider<DailyHymns>((ref) {
-  return dailyHymnsForDate(DateTime.now());
 });
