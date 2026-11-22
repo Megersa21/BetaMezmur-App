@@ -8,12 +8,13 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 
 import 'data/repositories/content_sync_provider.dart';
+import 'data/repositories/content_repository_provider.dart';
 
 import 'features/notes/data/local/app_database_provider.dart';
 import 'features/onboarding/data/auth_demo_provider.dart';
 import 'features/mezmur/data/daily_hymn_notification_provider.dart';
+import 'features/mezmur/providers/content_all_hymns_provider.dart';
 import 'features/settings/daily_hymn_notification_service.dart';
-import 'data/repositories/content_repository_provider.dart';
 
 void main() {
   debugPrint('BETA MEZMUR: main() started');
@@ -31,8 +32,10 @@ class _BetaMezmurAppState extends ConsumerState<BetaMezmurApp> {
   final _routerRefresh = _RouterRefreshNotifier();
 
   late final ProviderSubscription<UserAuthState> _authSubscription;
+
   late final ProviderSubscription<DailyHymnNotificationSettings>
   _notificationSubscription;
+
   late final ProviderSubscription<AppLanguage> _languageSubscription;
 
   late final router = createAppRouter(ref, refreshListenable: _routerRefresh);
@@ -98,6 +101,7 @@ class _BetaMezmurAppState extends ConsumerState<BetaMezmurApp> {
       await ref.read(contentSyncProvider.future);
 
       debugPrint('BETA MEZMUR: Hymn content synchronization completed');
+
       final counts = await ref
           .read(contentRepositoryProvider)
           .getContentCounts();
@@ -155,10 +159,16 @@ class _BetaMezmurAppState extends ConsumerState<BetaMezmurApp> {
     final language = ref.read(languageProvider);
 
     try {
+      // Get hymns from the live backend content provider.
+      final hymns = await ref.read(contentAllHymnsProvider.future);
+
+      if (!mounted) return;
+
       await DailyHymnNotificationService.instance.syncNotifications(
         morningEnabled: settings.morningEnabled,
         eveningEnabled: settings.eveningEnabled,
         isOromo: language == AppLanguage.oromo,
+        hymns: hymns,
       );
     } catch (error, stackTrace) {
       debugPrint('Daily Hymn notification scheduling failed: $error');
