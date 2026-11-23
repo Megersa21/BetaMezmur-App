@@ -1,13 +1,28 @@
-import type { Request, Response } from 'express';
+﻿import type { Request, Response } from 'express';
+import { z } from 'zod';
 import { registerAnonymousUser } from '../services/anonymous-user.service.js';
 
+const registrationSchema = z.object({
+  anonymousId: z.string().uuid(),
+});
+
 export async function registerAnonymousUserController(
-  _req: Request,
+  req: Request,
   res: Response,
 ): Promise<void> {
-  const user = await registerAnonymousUser();
+  const validation = registrationSchema.safeParse(req.body);
 
-  res.status(201).json({
+  if (!validation.success) {
+    res.status(400).json({
+      success: false,
+      message: 'A valid anonymous ID is required.',
+    });
+    return;
+  }
+
+  const user = await registerAnonymousUser(validation.data.anonymousId);
+
+  res.status(200).json({
     success: true,
     message: 'Anonymous registration completed successfully.',
     data: {
