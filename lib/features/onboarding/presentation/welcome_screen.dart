@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
-import '../data/auth_demo_provider.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
@@ -42,44 +41,19 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     setState(() => _touchPoint = position);
   }
 
-  Future<void> _onContinue() async {
+  void _onContinue() {
     if (_isContinuing) return;
 
     setState(() => _isContinuing = true);
 
-    try {
-      await ref.read(authDemoProvider.notifier).continueAsReturningUser();
-
-      if (!mounted) return;
-
-      context.go('/home');
-    } catch (_) {
-      if (!mounted) return;
-
-      setState(() => _isContinuing = false);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ref.read(languageProvider) == AppLanguage.oromo
-                ? 'Rakkoon uumame. Irra deebi’i.'
-                : 'ስህተት ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።',
-          ),
-        ),
-      );
-    }
+    context.go('/home');
   }
 
   @override
   Widget build(BuildContext context) {
     final language = ref.watch(languageProvider);
     final isOromo = language == AppLanguage.oromo;
-    final user = ref.watch(authDemoProvider);
     final colors = Theme.of(context).colorScheme;
-    final fullName = user.fullName?.trim() ?? '';
-    final userName = fullName.isEmpty
-        ? ''
-        : fullName.split(RegExp(r'\s+')).first;
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -178,13 +152,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
 
                               // Welcome message
                               Text(
-                                userName.isNotEmpty
-                                    ? (isOromo
-                                          ? 'Baga nagaan dhuftan, $userName!'
-                                          : 'እንኳን ደህና መጡ፣ $userName!')
-                                    : (isOromo
-                                          ? 'Baga nagaan dhuftan!'
-                                          : 'እንኳን ወደ ቤተመዝሙር ደህና መጡ!'),
+                                isOromo
+                                    ? 'Baga nagaan dhuftan!'
+                                    : 'እንኳን ወደ ቤተመዝሙር ደህና መጡ!',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 20,
@@ -282,7 +252,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
 
                               const SizedBox(height: 34),
 
-                              // Continue button - no arrow
+                              // Continue button
                               SizedBox(
                                 width: double.infinity,
                                 height: 56,

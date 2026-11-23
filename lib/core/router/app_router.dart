@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -19,6 +19,8 @@ import '../../features/favorites/presentation/favorites_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/notes/presentation/screens/notes_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/onboarding/presentation/login_screen.dart';
+import '../../features/onboarding/presentation/forgot_password_screen.dart';
 
 GoRouter createAppRouter(
   WidgetRef ref, {
@@ -31,46 +33,35 @@ GoRouter createAppRouter(
     redirect: (context, state) {
       final auth = ref.read(authDemoProvider);
       final currentPath = state.matchedLocation;
+
       debugPrint(
         'ROUTER: path=$currentPath, '
         'registered=${auth.isRegistered}, '
-        'signedIn=${auth.isSignedIn}',
+        'initialized=${auth.isInitialized}',
       );
-      // Wait until saved authentication information is loaded.
+
+      // Wait until anonymous registration initialization completes.
       if (!auth.isInitialized) {
         if (currentPath == '/splash') return null;
         return '/splash';
       }
 
-      // First-time users must register.
+      // Users must complete anonymous registration before accessing content.
       if (!auth.isRegistered) {
-        if (currentPath == '/register') {
+        if (currentPath == '/register' ||
+            currentPath == '/login' ||
+            currentPath == '/forgot-password') {
           return null;
         }
         return '/register';
       }
 
-      // Every registered user starts at the Welcome page
-      // when the app launches from the splash screen.
-      if (currentPath == '/splash') {
+      // After registration, begin at the Welcome screen.
+      if (currentPath == '/splash' || currentPath == '/register') {
         return '/welcome';
       }
 
-      // Signed-out users must return to Welcome.
-      if (!auth.isSignedIn) {
-        if (currentPath == '/welcome' || currentPath == '/register') {
-          return null;
-        }
-
-        return '/welcome';
-      }
-
-      // Signed-in users can remain on Welcome until
-      // they press Continue.
-      if (currentPath == '/register' && auth.isRegistered && auth.isSignedIn) {
-        return '/welcome';
-      }
-
+      // Registered users can access the remaining app routes.
       return null;
     },
 
@@ -86,6 +77,17 @@ GoRouter createAppRouter(
         path: '/register',
         name: 'register',
         builder: (context, state) => const RegistrationScreen(),
+      ),
+      GoRoute(
+        path: '/login',
+        name: 'login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+
+      GoRoute(
+        path: '/forgot-password',
+        name: 'forgot-password',
+        builder: (context, state) => const ForgotPasswordScreen(),
       ),
 
       GoRoute(
