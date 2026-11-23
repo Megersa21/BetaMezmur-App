@@ -3,22 +3,36 @@ import type { Request, Response, NextFunction } from 'express';
 import {
   AuthError,
   registerUser,
+  registerMobileUser,
   registerAdminApplicant,
   loginUser,
+  loginMobileUser,
+  resetMobileUserPassword,
+  updateMobileUserProfile,
   refreshUserSession,
   logoutUser,
 } from '../services/auth.service.js';
+
 import {
   registerSchema,
+  mobileRegisterSchema,
   loginSchema,
+  mobileLoginSchema,
+  mobilePasswordResetSchema,
+  mobileProfileUpdateSchema,
   refreshSchema,
   logoutSchema,
 } from '../validators/auth.validator.js';
+
 import {
   REFRESH_COOKIE_NAME,
   REFRESH_COOKIE_OPTIONS,
   REFRESH_COOKIE_CLEAR_OPTIONS,
 } from '../config/auth-cookie.js';
+
+// ============================================================
+// EXISTING REGISTRATION
+// ============================================================
 
 export async function register(
   req: Request,
@@ -55,6 +69,52 @@ export async function register(
   }
 }
 
+// ============================================================
+// MOBILE REGISTRATION
+// Full name, phone and password required.
+// Email is optional.
+// ============================================================
+
+export async function mobileRegister(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validation = mobileRegisterSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+      return;
+    }
+
+    const result = await registerMobileUser({
+      ...validation.data,
+      userAgent: req.get('user-agent') || undefined,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Registration successful.',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// ============================================================
+// ADMIN APPLICANT REGISTRATION
+// Email remains required.
+// ============================================================
+
 export async function adminRegister(
   req: Request,
   res: Response,
@@ -88,6 +148,10 @@ export async function adminRegister(
   }
 }
 
+// ============================================================
+// EXISTING EMAIL LOGIN
+// ============================================================
+
 export async function login(
   req: Request,
   res: Response,
@@ -113,7 +177,6 @@ export async function login(
       userAgent: req.get('user-agent') || undefined,
     });
 
-    // Preserve the existing mobile API response.
     res.status(200).json({
       success: true,
       message: 'Login successful.',
@@ -123,6 +186,88 @@ export async function login(
     next(error);
   }
 }
+
+// ============================================================
+// MOBILE LOGIN
+// Phone number and password only.
+// ============================================================
+
+export async function mobileLogin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validation = mobileLoginSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+      return;
+    }
+
+    const result = await loginMobileUser({
+      ...validation.data,
+      userAgent: req.get('user-agent') || undefined,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Login successful.',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// ============================================================
+// MOBILE PASSWORD RECOVERY
+// Full name and existing phone number; no SMS verification.
+// ============================================================
+
+export async function mobilePasswordReset(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validation = mobilePasswordResetSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+      return;
+    }
+
+    await resetMobileUserPassword(validation.data);
+
+    res.status(200).json({
+      success: true,
+      message:
+        'Password updated successfully. Please log in with your new password.',
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// ============================================================
+// ADMIN LOGIN
+// Email-based admin website login remains unchanged.
+// ============================================================
 
 export async function adminLogin(
   req: Request,
@@ -157,7 +302,6 @@ export async function adminLogin(
     ];
 
     if (!allowedAdminRoles.includes(result.user.role)) {
-      // Do not leave a refresh session active for a rejected login.
       await logoutUser(result.refreshToken);
 
       res.status(403).json({
@@ -187,6 +331,11 @@ export async function adminLogin(
     next(error);
   }
 }
+
+// ============================================================
+// REFRESH SESSION
+// Supports browser cookies and mobile refresh tokens.
+// ============================================================
 
 export async function refresh(
   req: Request,
@@ -238,10 +387,10 @@ export async function refresh(
           user: result.user,
         },
       });
+
       return;
     }
 
-    // Preserve the existing mobile response.
     res.status(200).json({
       success: true,
       message: 'Token refreshed successfully.',
@@ -259,6 +408,11 @@ export async function refresh(
     next(error);
   }
 }
+
+// ============================================================
+// LOGOUT
+// ============================================================
+
 export async function logout(
   req: Request,
   res: Response,
@@ -301,6 +455,11 @@ export async function logout(
     next(error);
   }
 }
+
+// ============================================================
+// AUTH ERROR HANDLER
+// ============================================================
+
 export function handleAuthError(
   error: unknown,
   _req: Request,
@@ -312,11 +471,16 @@ export function handleAuthError(
       success: false,
       message: error.message,
     });
+
     return;
   }
 
   next(error);
 }
+
+// ============================================================
+// CURRENT USER PROFILE
+// ============================================================
 
 export function me(req: Request, res: Response): void {
   if (!req.user) {
@@ -324,6 +488,7 @@ export function me(req: Request, res: Response): void {
       success: false,
       message: 'Authentication required.',
     });
+
     return;
   }
 
@@ -335,3 +500,51 @@ export function me(req: Request, res: Response): void {
     },
   });
 }
+export const updateMobileProfile = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication is required.',
+      });
+      return;
+    }
+
+    const validation = mobileProfileUpdateSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message:
+          validation.error.issues[0]?.message ?? 'Invalid profile information.',
+      });
+      return;
+    }
+
+    const user = await updateMobileUserProfile(req.user.id, validation.data);
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully.',
+      data: { user },
+    });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    console.error('Mobile profile update error:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to update profile. Please try again.',
+    });
+  }
+};

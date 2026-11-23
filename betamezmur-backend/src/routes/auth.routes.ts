@@ -2,8 +2,11 @@ import { Router } from 'express';
 
 import {
   register,
+  mobileRegister,
   adminRegister,
   login,
+  mobileLogin,
+  mobilePasswordReset,
   adminLogin,
   refresh,
   logout,
@@ -27,11 +30,25 @@ import {
 
 const router = Router();
 
-// Public authentication routes with rate limiting
+// Existing email-based authentication routes
 router.post('/register', registerRateLimiter, register);
-router.post('/admin/register', registerRateLimiter, adminRegister);
 router.post('/login', loginRateLimiter, login);
+
+// New Flutter mobile authentication routes
+router.post('/mobile/register', registerRateLimiter, mobileRegister);
+router.post('/mobile/login', loginRateLimiter, mobileLogin);
+
+router.post(
+  '/mobile/reset-password',
+  forgotPasswordRateLimiter,
+  mobilePasswordReset,
+);
+
+// Admin website authentication routes
+router.post('/admin/register', registerRateLimiter, adminRegister);
 router.post('/admin/login', loginRateLimiter, adminLogin);
+
+// Shared session routes
 router.post('/refresh', refreshRateLimiter, refresh);
 router.post('/logout', logout);
 
@@ -39,7 +56,7 @@ router.post('/logout', logout);
 router.post('/forgot-password', forgotPasswordRateLimiter, forgotPassword);
 router.post('/reset-password', resetPasswordRateLimiter, resetPassword);
 
-// Protected route
+// Protected profile route
 router.get('/me', authenticate, me);
 
 export default router;

@@ -25,6 +25,7 @@ const resetPasswordSchemaValidation = z
     message: 'Password cannot exceed 72 UTF-8 bytes.',
   });
 
+// Admin registration: email remains required.
 export const registerSchema = z.object({
   fullName: z
     .string()
@@ -41,6 +42,43 @@ export const registerSchema = z.object({
   password: registrationPasswordSchema,
 });
 
+// Mobile registration: phone is required; email is optional.
+const mobileEmailSchema = z
+  .union([
+    z
+      .string()
+      .trim()
+      .email('Please provide a valid email address.')
+      .max(255, 'Email cannot exceed 255 characters.'),
+    z.literal(''),
+  ])
+  .optional();
+
+const mobilePhoneSchema = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9\s()-]{7,20}$/, 'Please provide a valid phone number.');
+
+export const mobileRegisterSchema = z
+  .object({
+    fullName: z
+      .string()
+      .trim()
+      .min(2, 'Full name must contain at least 2 characters.')
+      .max(150, 'Full name cannot exceed 150 characters.'),
+
+    phone: mobilePhoneSchema,
+
+    email: mobileEmailSchema,
+
+    password: registrationPasswordSchema,
+  })
+  .transform((data) => ({
+    ...data,
+    email: data.email || undefined,
+  }));
+
+// Admin login: email remains required.
 export const loginSchema = z.object({
   email: z
     .string()
@@ -51,12 +89,51 @@ export const loginSchema = z.object({
   password: loginPasswordSchema,
 });
 
+// Mobile login: phone number only.
+export const mobileLoginSchema = z.object({
+  phone: mobilePhoneSchema,
+
+  password: loginPasswordSchema,
+});
+
+// Mobile password recovery.
+export const mobilePasswordResetSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Full name must contain at least 2 characters.')
+    .max(150, 'Full name cannot exceed 150 characters.'),
+
+  phone: mobilePhoneSchema,
+
+  newPassword: resetPasswordSchemaValidation,
+});
+
+// Mobile profile update: full name and phone required; email optional.
+export const mobileProfileUpdateSchema = z
+  .object({
+    fullName: z
+      .string()
+      .trim()
+      .min(2, 'Full name must contain at least 2 characters.')
+      .max(150, 'Full name cannot exceed 150 characters.'),
+
+    phone: mobilePhoneSchema,
+
+    email: mobileEmailSchema,
+  })
+  .transform((data) => ({
+    ...data,
+    email: data.email || undefined,
+  }));
+
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1, 'A refresh token is required.'),
 });
 
 export const logoutSchema = refreshSchema;
 
+// Existing email password recovery remains unchanged.
 export const forgotPasswordSchema = z.object({
   email: z
     .string()
