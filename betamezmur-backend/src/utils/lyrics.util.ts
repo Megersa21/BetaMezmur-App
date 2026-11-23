@@ -1,20 +1,36 @@
 import { createHash } from 'node:crypto';
+import { decodeHTML } from 'entities';
 
 /**
- * Normalize hymn lyrics before duplicate detection.
+ * Convert HTML-formatted hymn lyrics into comparable plain text.
  *
- * Rules:
- * 1. Apply Unicode NFC normalization.
- * 2. Trim leading and trailing whitespace.
- * 3. Collapse consecutive whitespace into one space.
- * 4. Preserve punctuation and letter case.
+ * Formatting differences must not affect duplicate detection.
+ * Meaningful text, punctuation, quotation marks, and letter case
+ * are preserved.
  */
 export function normalizeLyrics(lyrics: string): string {
   if (typeof lyrics !== 'string') {
     throw new TypeError('Lyrics must be a string.');
   }
 
-  const normalized = lyrics.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  const normalized = decodeHTML(
+    lyrics
+      // Remove HTML comments.
+      .replace(/<!--[\s\S]*?-->/gu, '')
+
+      // Convert line breaks and block boundaries into spaces.
+      .replace(/<br\s*\/?>/giu, ' ')
+      .replace(
+        /<\/?(?:p|div|blockquote|li|ul|ol|h[1-6]|section|article)\b[^>]*>/giu,
+        ' ',
+      )
+
+      // Remove remaining HTML formatting tags.
+      .replace(/<[^>]*>/gu, ''),
+  )
+    .normalize('NFC')
+    .trim()
+    .replace(/\s+/gu, ' ');
 
   if (!normalized) {
     throw new Error('Lyrics cannot be empty.');
