@@ -14,10 +14,18 @@ import {
 } from '../../services/api';
 import './UserManagement.css';
 
+type AccountTab = 'ADMIN' | 'MOBILE';
+
 type UserAssignment = {
   role: AssignableManagedUserRole;
   languageIds: string[];
   categoryIds: string[];
+};
+
+type TabFilters = {
+  search: string;
+  status: string;
+  page: number;
 };
 
 const PROTECTED_SUPER_ADMIN_EMAIL = 'juniorbek21@gmail.com';
@@ -30,6 +38,7 @@ const roleLabels: Record<ManagedUserRole, string> = {
   LANGUAGE_ADMIN: 'Language Admin',
   MINOR_ADMIN: 'Minor Admin',
   ORDINARY_USER: 'Ordinary User',
+  USER: 'Mobile App User',
 };
 
 const statusLabels: Record<ManagedUserStatus, string> = {
@@ -41,7 +50,7 @@ const statusLabels: Record<ManagedUserStatus, string> = {
 
 function isOriginalProtectedAccount(user: ManagedUser): boolean {
   return (
-    user.email.trim().toLowerCase() ===
+    (user.email ?? '').trim().toLowerCase() ===
     PROTECTED_SUPER_ADMIN_EMAIL.toLowerCase()
   );
 }
@@ -60,7 +69,7 @@ function getUserAssignment(user: ManagedUser): UserAssignment {
     : undefined;
 
   const role: AssignableManagedUserRole =
-    user.role === 'SUPER_ADMIN' ? 'ADMIN' : user.role;
+    user.role === 'SUPER_ADMIN' || user.role === 'USER' ? 'ADMIN' : user.role;
 
   return {
     role,
@@ -87,6 +96,8 @@ export default function UserManagement() {
 
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
+  const [activeTab, setActiveTab] = useState<AccountTab>('ADMIN');
+
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [languages, setLanguages] = useState<Language[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
@@ -94,10 +105,22 @@ export default function UserManagement() {
     Record<string, UserAssignment>
   >({});
 
-  const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [page, setPage] = useState(1);
+  // Each tab keeps its own search, status filter, and page.
+  const [adminFilters, setAdminFilters] = useState<TabFilters>({
+    search: '',
+    status: 'ALL',
+    page: 1,
+  });
+
+  const [mobileFilters, setMobileFilters] = useState<TabFilters>({
+    search: '',
+    status: 'ALL',
+    page: 1,
+  });
+
+  const [adminRoleFilter, setAdminRoleFilter] = useState('ALL');
+
+  const currentFilters = activeTab === 'ADMIN' ? adminFilters : mobileFilters;
 
   const [pagination, setPagination] = useState<
     PaginatedResponse<ManagedUser>['pagination'] | null
@@ -120,6 +143,14 @@ export default function UserManagement() {
     (language) =>
       language.isActive && (language.code === 'am' || language.code === 'om'),
   );
+
+  const updateCurrentFilters = (updates: Partial<TabFilters>) => {
+    if (activeTab === 'ADMIN') {
+      setAdminFilters((current) => ({ ...current, ...updates }));
+    } else {
+      setMobileFilters((current) => ({ ...current, ...updates }));
+    }
+  };
 
   // Automatically dismiss every feedback message after five seconds.
   useEffect(() => {
@@ -195,7 +226,7 @@ export default function UserManagement() {
     };
   }, [accessToken, isSuperAdmin]);
 
-  // Load users and synchronize assignments with server data.
+  // Load only the account type belonging to the active tab.
   useEffect(() => {
     if (!accessToken) {
       setLoading(false);
@@ -210,32 +241,40 @@ export default function UserManagement() {
 
       try {
         const response = await usersApi.listUsers(accessToken, {
-          page,
+          accountType: activeTab,
+          page: currentFilters.page,
           limit: PAGE_SIZE,
-          q: search.trim() || undefined,
+          q: currentFilters.search.trim() || undefined,
           role:
-            roleFilter === 'ALL' ? undefined : (roleFilter as ManagedUserRole),
+            activeTab === 'ADMIN' && adminRoleFilter !== 'ALL'
+              ? (adminRoleFilter as ManagedUserRole)
+              : activeTab === 'MOBILE'
+                ? 'USER'
+                : undefined,
           status:
-            statusFilter === 'ALL'
+            currentFilters.status === 'ALL'
               ? undefined
-              : (statusFilter as ManagedUserStatus),
+              : (currentFilters.status as ManagedUserStatus),
         });
 
         if (!cancelled) {
           setUsers(response.data);
           setPagination(response.pagination);
 
-          setAssignments((current) => {
-            const next = { ...current };
+          // Only admin accounts need role assignments.
+          if (activeTab === 'ADMIN') {
+            setAssignments((current) => {
+              const next = { ...current };
 
-            response.data.forEach((managedUser) => {
-              if (!next[managedUser.id]) {
-                next[managedUser.id] = getUserAssignment(managedUser);
-              }
+              response.data.forEach((managedUser) => {
+                if (!next[managedUser.id]) {
+                  next[managedUser.id] = getUserAssignment(managedUser);
+                }
+              });
+
+              return next;
             });
-
-            return next;
-          });
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -255,7 +294,15 @@ export default function UserManagement() {
     return () => {
       cancelled = true;
     };
-  }, [accessToken, page, search, roleFilter, statusFilter, refreshKey]);
+  }, [
+    accessToken,
+    activeTab,
+    currentFilters.page,
+    currentFilters.search,
+    currentFilters.status,
+    adminRoleFilter,
+    refreshKey,
+  ]);
 
   const refreshUsers = () => {
     setRefreshKey((current) => current + 1);
@@ -267,9 +314,10 @@ export default function UserManagement() {
   const isAssignmentChanged = (managedUser: ManagedUser) =>
     !sameAssignment(getAssignment(managedUser), getUserAssignment(managedUser));
 
-  // Only Super Admin can open the role editor.
+  // Only Super Admin can open the role editor for admin accounts.
   const openRoleEditor = (managedUser: ManagedUser) => {
-    if (!isSuperAdmin || isProtectedAccount(managedUser)) return;
+    if (!isSuperAdmin || managedUser.accountType !== 'ADMIN') return;
+    if (isProtectedAccount(managedUser)) return;
 
     const current = getAssignment(managedUser);
 
@@ -378,6 +426,7 @@ export default function UserManagement() {
 
   const confirmRoleEditor = () => {
     if (!isSuperAdmin || !editingUser || !draftAssignment) return;
+    if (editingUser.accountType !== 'ADMIN') return;
     if (isProtectedAccount(editingUser)) return;
 
     const validationError = validateAssignment(draftAssignment);
@@ -398,13 +447,13 @@ export default function UserManagement() {
     setSuccess('Role selection updated. Save it to apply the change.');
   };
 
-  // Only Super Admin can approve registrations or change roles.
+  // Only admin applicants and admin accounts can receive admin roles.
   const saveUserAssignment = async (managedUser: ManagedUser) => {
     if (!isSuperAdmin || !accessToken) return;
-    if (isProtectedAccount(managedUser)) return;
+    if (managedUser.accountType !== 'ADMIN') return;
+    if (managedUser.role === 'USER' || isProtectedAccount(managedUser)) return;
 
     const assignment = getAssignment(managedUser);
-
     const validationError = validateAssignment(assignment);
 
     if (validationError) {
@@ -425,7 +474,7 @@ export default function UserManagement() {
           categoryIds: assignment.categoryIds,
         });
 
-        setSuccess('Registration approved successfully.');
+        setSuccess('Admin registration approved successfully.');
       } else {
         await usersApi.updateUserRole(accessToken, managedUser.id, {
           role: assignment.role,
@@ -433,7 +482,7 @@ export default function UserManagement() {
           categoryIds: assignment.categoryIds,
         });
 
-        setSuccess('User role and assignments updated successfully.');
+        setSuccess('Admin role and assignments updated successfully.');
       }
 
       setAssignments((current) => {
@@ -448,8 +497,8 @@ export default function UserManagement() {
         err instanceof Error
           ? err.message
           : managedUser.status === 'PENDING'
-            ? 'Failed to approve registration.'
-            : 'Failed to update user role.',
+            ? 'Failed to approve admin registration.'
+            : 'Failed to update admin role.',
       );
     } finally {
       setBusyId(null);
@@ -506,8 +555,12 @@ export default function UserManagement() {
     if (!isSuperAdmin || !accessToken) return;
     if (isProtectedAccount(managedUser)) return;
 
+    const contactDetails = [managedUser.phoneNumber, managedUser.email]
+      .filter(Boolean)
+      .join(' · ');
+
     const confirmed = window.confirm(
-      `Permanently delete ${managedUser.fullName} (${managedUser.email})? This cannot be undone. Accounts with hymn or review history may not be deletable.`,
+      `Permanently delete ${managedUser.fullName}${contactDetails ? ` (${contactDetails})` : ''}? This cannot be undone. Accounts with hymn or review history may not be deletable.`,
     );
 
     if (!confirmed) return;
@@ -541,8 +594,7 @@ export default function UserManagement() {
     draftAssignment?.role === 'LANGUAGE_ADMIN' ||
     draftAssignment?.role === 'MINOR_ADMIN';
 
-  // Pagination visibility and navigation.
-  const canGoPrevious = pagination?.hasPreviousPage ?? page > 1;
+  const canGoPrevious = pagination?.hasPreviousPage ?? currentFilters.page > 1;
   const canGoNext = pagination?.hasNextPage ?? false;
   const hasMultiplePages = (pagination?.totalPages ?? 0) > 1;
 
@@ -551,9 +603,7 @@ export default function UserManagement() {
       <div className="user-management-header">
         <div>
           <h1>User Management</h1>
-          <p>
-            Review registrations, manage user roles, and control account access.
-          </p>
+          <p>Manage administrator accounts separately from mobile app users.</p>
         </div>
 
         <button
@@ -578,40 +628,70 @@ export default function UserManagement() {
         </div>
       )}
 
+      <div
+        className="user-account-tabs"
+        role="tablist"
+        aria-label="Account type"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'ADMIN'}
+          className={`user-account-tab ${activeTab === 'ADMIN' ? 'active' : ''}`}
+          onClick={() => setActiveTab('ADMIN')}
+        >
+          Admin Accounts
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'MOBILE'}
+          className={`user-account-tab ${activeTab === 'MOBILE' ? 'active' : ''}`}
+          onClick={() => setActiveTab('MOBILE')}
+        >
+          Mobile App Users
+        </button>
+      </div>
+
       <div className="user-management-filters">
         <input
           type="search"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-          placeholder="Search by name or email..."
+          value={currentFilters.search}
+          onChange={(event) =>
+            updateCurrentFilters({ search: event.target.value, page: 1 })
+          }
+          placeholder={
+            activeTab === 'ADMIN'
+              ? 'Search admin name or email...'
+              : 'Search user name, phone, or email...'
+          }
           aria-label="Search users"
         />
 
-        <select
-          value={roleFilter}
-          onChange={(event) => {
-            setRoleFilter(event.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by role"
-        >
-          <option value="ALL">All Roles</option>
-          <option value="SUPER_ADMIN">Super Admin</option>
-          <option value="ADMIN">Admin</option>
-          <option value="LANGUAGE_ADMIN">Language Admin</option>
-          <option value="MINOR_ADMIN">Minor Admin</option>
-          <option value="ORDINARY_USER">Ordinary User</option>
-        </select>
+        {activeTab === 'ADMIN' && (
+          <select
+            value={adminRoleFilter}
+            onChange={(event) => {
+              setAdminRoleFilter(event.target.value);
+              setAdminFilters((current) => ({ ...current, page: 1 }));
+            }}
+            aria-label="Filter by admin role"
+          >
+            <option value="ALL">All Admin Roles</option>
+            <option value="SUPER_ADMIN">Super Admin</option>
+            <option value="ADMIN">Admin</option>
+            <option value="LANGUAGE_ADMIN">Language Admin</option>
+            <option value="MINOR_ADMIN">Minor Admin</option>
+            <option value="ORDINARY_USER">Ordinary User</option>
+          </select>
+        )}
 
         <select
-          value={statusFilter}
-          onChange={(event) => {
-            setStatusFilter(event.target.value);
-            setPage(1);
-          }}
+          value={currentFilters.status}
+          onChange={(event) =>
+            updateCurrentFilters({ status: event.target.value, page: 1 })
+          }
           aria-label="Filter by status"
         >
           <option value="ALL">All Statuses</option>
@@ -622,13 +702,18 @@ export default function UserManagement() {
         </select>
       </div>
 
-      {loading || referenceDataLoading ? (
+      {loading || (activeTab === 'ADMIN' && referenceDataLoading) ? (
         <div className="user-management-loading">
-          Loading user management...
+          Loading{' '}
+          {activeTab === 'ADMIN' ? 'admin accounts' : 'mobile app users'}...
         </div>
       ) : users.length === 0 ? (
         <div className="user-empty-state">
-          <h2>No users found</h2>
+          <h2>
+            {activeTab === 'ADMIN'
+              ? 'No admin accounts found'
+              : 'No mobile app users found'}
+          </h2>
           <p>Try changing your search or filters.</p>
         </div>
       ) : (
@@ -636,21 +721,31 @@ export default function UserManagement() {
           <div className="user-table-container">
             <table className="user-management-table">
               <thead>
-                <tr>
-                  <th>User</th>
-                  <th>Status</th>
-                  <th>Role</th>
-                  <th>Approve</th>
-                  <th>Suspend / Reactivate</th>
-                  <th>Delete</th>
-                </tr>
+                {activeTab === 'ADMIN' ? (
+                  <tr>
+                    <th>Admin Account</th>
+                    <th>Status</th>
+                    <th>Role</th>
+                    <th>Approve</th>
+                    <th>Suspend / Reactivate</th>
+                    <th>Delete</th>
+                  </tr>
+                ) : (
+                  <tr>
+                    <th>Mobile App User</th>
+                    <th>Phone</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th>Role</th>
+                    <th>Suspend / Reactivate</th>
+                    <th>Delete</th>
+                  </tr>
+                )}
               </thead>
 
               <tbody>
                 {users.map((managedUser) => {
-                  const assignment = getAssignment(managedUser);
                   const isBusy = busyId === managedUser.id;
-                  const changed = isAssignmentChanged(managedUser);
                   const isProtected = isProtectedAccount(managedUser);
                   const isOriginalProtected =
                     isOriginalProtectedAccount(managedUser);
@@ -667,11 +762,91 @@ export default function UserManagement() {
 
                   const canDelete = canManage;
 
+                  if (activeTab === 'MOBILE') {
+                    return (
+                      <tr key={managedUser.id}>
+                        <td className="user-identity-cell">
+                          <strong>{managedUser.fullName}</strong>
+                          <small>
+                            Registered:{' '}
+                            {new Date(
+                              managedUser.createdAt,
+                            ).toLocaleDateString()}
+                          </small>
+                        </td>
+
+                        <td>{managedUser.phoneNumber || '—'}</td>
+                        <td>{managedUser.email || '—'}</td>
+
+                        <td>
+                          <span
+                            className={`status-badge status-${managedUser.status.toLowerCase()}`}
+                          >
+                            {statusLabels[managedUser.status]}
+                          </span>
+                        </td>
+
+                        <td>
+                          <span>{roleLabels.USER}</span>
+                        </td>
+
+                        <td className="user-action-cell">
+                          {canSuspend ? (
+                            <button
+                              type="button"
+                              className="user-secondary-action"
+                              disabled={isBusy}
+                              onClick={() => void handleSuspend(managedUser)}
+                            >
+                              {isBusy ? 'Please wait...' : 'Suspend'}
+                            </button>
+                          ) : canReactivate ? (
+                            <button
+                              type="button"
+                              className="user-secondary-action"
+                              disabled={isBusy}
+                              onClick={() => void handleReactivate(managedUser)}
+                            >
+                              {isBusy ? 'Please wait...' : 'Reactivate'}
+                            </button>
+                          ) : (
+                            <span className="user-action-placeholder">
+                              {isProtected
+                                ? 'Protected'
+                                : isSuperAdmin
+                                  ? '—'
+                                  : 'View only'}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="user-action-cell">
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              className="user-delete-action"
+                              disabled={isBusy}
+                              onClick={() => void handleDelete(managedUser)}
+                            >
+                              {isBusy ? 'Deleting...' : 'Delete'}
+                            </button>
+                          ) : (
+                            <span className="user-action-placeholder">
+                              {isProtected ? 'Protected' : 'View only'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  const changed = isAssignmentChanged(managedUser);
+
                   return (
                     <tr key={managedUser.id}>
                       <td className="user-identity-cell">
                         <strong>{managedUser.fullName}</strong>
-                        <span>{managedUser.email}</span>
+                        <span>{managedUser.email || '—'}</span>
                         <small>
                           Registered:{' '}
                           {new Date(managedUser.createdAt).toLocaleDateString()}
@@ -695,7 +870,7 @@ export default function UserManagement() {
                       </td>
 
                       <td className="user-role-cell">
-                        <span>{roleLabels[assignment.role]}</span>
+                        <span>{roleLabels[managedUser.role]}</span>
 
                         {isProtected ? (
                           <small className="user-protected-label">
@@ -820,7 +995,13 @@ export default function UserManagement() {
 
           <div className="user-pagination">
             <span>
-              {pagination ? `${pagination.totalItems} users` : 'Users'}
+              {pagination
+                ? `${pagination.totalItems} ${
+                    activeTab === 'ADMIN'
+                      ? 'admin accounts'
+                      : 'mobile app users'
+                  }`
+                : 'Users'}
             </span>
 
             {hasMultiplePages && (
@@ -830,7 +1011,9 @@ export default function UserManagement() {
                     type="button"
                     disabled={loading}
                     onClick={() =>
-                      setPage((current) => Math.max(1, current - 1))
+                      updateCurrentFilters({
+                        page: Math.max(1, currentFilters.page - 1),
+                      })
                     }
                   >
                     Previous
@@ -838,7 +1021,7 @@ export default function UserManagement() {
                 )}
 
                 <span>
-                  Page {pagination?.page ?? page} of{' '}
+                  Page {pagination?.page ?? currentFilters.page} of{' '}
                   {pagination?.totalPages ?? 1}
                 </span>
 
@@ -846,7 +1029,11 @@ export default function UserManagement() {
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() => setPage((current) => current + 1)}
+                    onClick={() =>
+                      updateCurrentFilters({
+                        page: currentFilters.page + 1,
+                      })
+                    }
                   >
                     Next
                   </button>
@@ -875,9 +1062,9 @@ export default function UserManagement() {
           >
             <div className="user-modal-header">
               <div>
-                <h2 id="user-role-modal-title">Manage user role</h2>
+                <h2 id="user-role-modal-title">Manage admin role</h2>
                 <p>
-                  {editingUser.fullName} · {editingUser.email}
+                  {editingUser.fullName} · {editingUser.email || 'No email'}
                 </p>
               </div>
 
