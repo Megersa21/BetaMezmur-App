@@ -959,3 +959,29 @@
     padding-left: 8px;
   }
 }
+
+.user-account-tabs {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.user-account-tab {
+  padding: 12px 20px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #6b7280;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.user-account-tab.active {
+  color: #9781b4;
+  border-bottom-color: #9781b4;
+}
+
+.user-account-tab:hover {
+  color: #9781b4;
+}
