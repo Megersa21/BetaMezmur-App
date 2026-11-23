@@ -856,12 +856,15 @@ export const hymnsApi = {
 
 export type ManagedUserStatus = 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
+export type ManagedAccountType = 'ADMIN' | 'MOBILE';
+
 export type ManagedUserRole =
   | 'SUPER_ADMIN'
   | 'ADMIN'
   | 'LANGUAGE_ADMIN'
   | 'MINOR_ADMIN'
-  | 'ORDINARY_USER';
+  | 'ORDINARY_USER'
+  | 'USER';
 
 export type AssignableManagedUserRole =
   | 'ADMIN'
@@ -872,7 +875,9 @@ export type AssignableManagedUserRole =
 export type ManagedUser = {
   id: string;
   fullName: string;
-  email: string;
+  email: string | null;
+  phoneNumber: string | null;
+  accountType: ManagedAccountType;
   role: ManagedUserRole;
   status: ManagedUserStatus;
   createdAt: string;
@@ -892,6 +897,7 @@ export type UserFilters = {
   page?: number;
   limit?: number;
   q?: string;
+  accountType?: ManagedAccountType;
   role?: ManagedUserRole;
   status?: ManagedUserStatus;
 };
@@ -974,6 +980,10 @@ export const usersApi = {
 
     if (filters.q) {
       params.set('q', filters.q);
+    }
+
+    if (filters.accountType) {
+      params.set('accountType', filters.accountType);
     }
 
     if (filters.role) {
