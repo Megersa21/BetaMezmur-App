@@ -11,10 +11,14 @@ import type {
 
 const PROTECTED_SUPER_ADMIN_EMAIL = 'juniorbek21@gmail.com';
 
+export type AccountType = 'ADMIN' | 'MOBILE';
+
 export interface ManagedUser {
   id: string;
   fullName: string;
-  email: string;
+  email: string | null;
+  phoneNumber: string | null;
+  accountType: AccountType;
   role: string;
   status: 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
   createdAt: string;
@@ -51,17 +55,24 @@ export interface ListUsersResult {
 export async function listUsers(
   filters: ListUsersQuery,
 ): Promise<ListUsersResult> {
-  const { page, limit, q, role, status } = filters;
+  const { page, limit, q, role, status, accountType } = filters;
 
   const conditions: string[] = [];
   const values: unknown[] = [];
+
+  if (accountType) {
+    values.push(accountType);
+    conditions.push(`u.account_type = $${values.length}`);
+  }
 
   if (q) {
     values.push(`%${q}%`);
     const searchParameter = `$${values.length}`;
 
     conditions.push(
-      `(u.full_name ILIKE ${searchParameter} OR u.email ILIKE ${searchParameter})`,
+      `(u.full_name ILIKE ${searchParameter}
+        OR COALESCE(u.email, '') ILIKE ${searchParameter}
+        OR COALESCE(u.phone_number, '') ILIKE ${searchParameter})`,
     );
   }
 
@@ -102,6 +113,8 @@ export async function listUsers(
       u.id::text AS id,
       u.full_name AS "fullName",
       u.email,
+      u.phone_number AS "phoneNumber",
+      u.account_type AS "accountType",
       r.name AS role,
       u.status,
       u.created_at AS "createdAt",
@@ -208,7 +221,7 @@ async function validateLanguageAssignments(
 
   if (!requiresLanguage && uniqueLanguageIds.length !== 0) {
     throw new Error(
-      'Super Admins and Ordinary Users cannot receive language assignments.',
+      'Admins and Ordinary Users cannot receive language assignments.',
     );
   }
 
@@ -361,7 +374,8 @@ async function saveRoleAndAssignments(
 interface ManagedAccount {
   id: string;
   fullName: string;
-  email: string;
+  email: string | null;
+  accountType: AccountType;
   role: string;
   status: string;
 }
@@ -375,6 +389,7 @@ async function getManagedUser(
        u.id::text AS id,
        u.full_name AS "fullName",
        u.email,
+       u.account_type AS "accountType",
        r.name AS role,
        u.status
      FROM users u
@@ -391,8 +406,20 @@ async function getManagedUser(
   return result.rows[0];
 }
 
+function toAuditTarget(user: ManagedAccount): {
+  id: string;
+  fullName: string;
+  email: string;
+} {
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    email: user.email ?? '',
+  };
+}
+
 function isProtectedSuperAdmin(user: ManagedAccount): boolean {
-  const normalizedEmail = user.email.trim().toLowerCase();
+  const normalizedEmail = (user.email ?? '').trim().toLowerCase();
 
   return (
     user.role === 'SUPER_ADMIN' ||
@@ -409,9 +436,17 @@ function preventSuperAdminManagement(user: ManagedAccount): void {
 }
 
 function preventOriginalSuperAdminApproval(user: ManagedAccount): void {
-  if (user.email.trim().toLowerCase() === PROTECTED_SUPER_ADMIN_EMAIL) {
+  if ((user.email ?? '').trim().toLowerCase() === PROTECTED_SUPER_ADMIN_EMAIL) {
     throw new Error(
       'The original protected Super Admin account cannot be approved or modified through User Management.',
+    );
+  }
+}
+
+function preventNonAdminRoleManagement(user: ManagedAccount): void {
+  if (user.accountType !== 'ADMIN') {
+    throw new Error(
+      'Mobile App Users cannot be approved or assigned administrative roles.',
     );
   }
 }
@@ -423,7 +458,7 @@ function preventSelfManagement(userId: string, actorUserId: string): void {
 }
 
 // ======================================================
-// APPROVE PENDING USER
+// APPROVE PENDING ADMIN ACCOUNT
 // ======================================================
 
 export async function approvePendingUser(
@@ -439,10 +474,11 @@ export async function approvePendingUser(
 
     const user = await getManagedUser(client, input.userId);
 
+    preventNonAdminRoleManagement(user);
     preventOriginalSuperAdminApproval(user);
 
     if (user.status !== 'PENDING') {
-      throw new Error('Only pending users can be approved.');
+      throw new Error('Only pending admin accounts can be approved.');
     }
 
     const languageIds = await validateLanguageAssignments(
@@ -477,8 +513,9 @@ export async function approvePendingUser(
     await writeAuditLog(client, {
       context: input.auditContext,
       action: 'USER_APPROVED',
-      target: user,
+      target: toAuditTarget(user),
       details: {
+        accountType: user.accountType,
         previousStatus: 'PENDING',
         newStatus: 'ACTIVE',
         assignedRole: input.role,
@@ -497,7 +534,7 @@ export async function approvePendingUser(
 }
 
 // ======================================================
-// UPDATE EXISTING USER ROLE
+// UPDATE EXISTING ADMIN USER ROLE
 // ======================================================
 
 export async function updateUserRole(input: {
@@ -514,11 +551,12 @@ export async function updateUserRole(input: {
 
     const user = await getManagedUser(client, input.userId);
 
+    preventNonAdminRoleManagement(user);
     preventSuperAdminManagement(user);
 
     if (user.status === 'PENDING') {
       throw new Error(
-        'Pending users must be approved before their role can be changed.',
+        'Pending admin accounts must be approved before their role can be changed.',
       );
     }
 
@@ -548,8 +586,9 @@ export async function updateUserRole(input: {
     await writeAuditLog(client, {
       context: input.auditContext,
       action: 'USER_ROLE_CHANGED',
-      target: user,
+      target: toAuditTarget(user),
       details: {
+        accountType: user.accountType,
         previousRole,
         newRole: input.role,
         languageIds,
@@ -606,8 +645,9 @@ export async function suspendUser(
     await writeAuditLog(client, {
       context: auditContext,
       action: 'USER_SUSPENDED',
-      target: user,
+      target: toAuditTarget(user),
       details: {
+        accountType: user.accountType,
         previousStatus,
         newStatus: 'SUSPENDED',
       },
@@ -658,8 +698,9 @@ export async function reactivateUser(
     await writeAuditLog(client, {
       context: auditContext,
       action: 'USER_REACTIVATED',
-      target: user,
+      target: toAuditTarget(user),
       details: {
+        accountType: user.accountType,
         previousStatus,
         newStatus: 'ACTIVE',
       },
@@ -693,8 +734,6 @@ export async function deleteUser(
 
     preventSuperAdminManagement(user);
 
-    // Preserve hymn authorship, deletion history,
-    // translation history, and invitation records.
     const historyResult = await client.query(
       `SELECT EXISTS (
          SELECT 1 FROM hymns
@@ -725,13 +764,12 @@ export async function deleteUser(
       );
     }
 
-    // Record the deletion before deleting the target account.
-    // The audit table preserves the target's identity snapshots.
     await writeAuditLog(client, {
       context: auditContext,
       action: 'USER_DELETED',
-      target: user,
+      target: toAuditTarget(user),
       details: {
+        accountType: user.accountType,
         previousStatus: user.status,
         previousRole: user.role,
       },

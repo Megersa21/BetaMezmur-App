@@ -10,7 +10,18 @@ const managedRoleSchema = z.enum([
   'LANGUAGE_ADMIN',
   'MINOR_ADMIN',
   'ORDINARY_USER',
+  'USER',
 ]);
+
+const assignableAdminRoleSchema = z.enum([
+  'ADMIN',
+  'LANGUAGE_ADMIN',
+  'MINOR_ADMIN',
+  'ORDINARY_USER',
+]);
+
+const accountTypeSchema = z.enum(['ADMIN', 'MOBILE']);
+
 const languageIdSchema = z.string().regex(/^[1-9]\d*$/, {
   message: 'Language ID must be a positive integer.',
 });
@@ -46,8 +57,7 @@ const validateRoleAssignments = (
   if (!requiresLanguage && data.languageIds.length > 0) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
-      message:
-        'Super Admins, Admins, and Ordinary Users cannot receive language assignments.',
+      message: 'Admins and Ordinary Users cannot receive language assignments.',
       path: ['languageIds'],
     });
   }
@@ -96,6 +106,8 @@ export const listUsersSchema = z.object({
 
   q: z.string().trim().min(1).max(100).optional(),
 
+  accountType: accountTypeSchema.optional(),
+
   role: managedRoleSchema.optional(),
 
   status: z.enum(['PENDING', 'ACTIVE', 'INACTIVE', 'SUSPENDED']).optional(),
@@ -112,24 +124,24 @@ export const getUserParamsSchema = z.object({
 });
 
 // ======================================================
-// APPROVE PENDING USER
+// APPROVE PENDING ADMIN ACCOUNT
 // ======================================================
 
 export const approveUserSchema = z
   .object({
-    role: managedRoleSchema,
+    role: assignableAdminRoleSchema,
     languageIds: z.array(languageIdSchema).default([]),
     categoryIds: z.array(categoryIdSchema).default([]),
   })
   .superRefine(validateRoleAssignments);
 
 // ======================================================
-// UPDATE USER ROLE AND ASSIGNMENTS
+// UPDATE ADMIN ACCOUNT ROLE
 // ======================================================
 
 export const updateUserRoleSchema = z
   .object({
-    role: managedRoleSchema,
+    role: assignableAdminRoleSchema,
     languageIds: z.array(languageIdSchema).default([]),
     categoryIds: z.array(categoryIdSchema).default([]),
   })
