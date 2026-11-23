@@ -16,9 +16,9 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  late final TextEditingController _nameController;
-  late final TextEditingController _emailController;
+  late final TextEditingController _fullNameController;
   late final TextEditingController _phoneController;
+  late final TextEditingController _emailController;
 
   bool _isSaving = false;
 
@@ -28,20 +28,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     final user = ref.read(authDemoProvider);
 
-    _nameController = TextEditingController(text: user.fullName ?? '');
+    _fullNameController = TextEditingController(text: user.fullName ?? '');
+
+    _phoneController = TextEditingController(text: user.phoneNumber ?? '');
+
     _emailController = TextEditingController(text: user.email ?? '');
-    _phoneController = TextEditingController(text: user.phone ?? '');
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
+    _fullNameController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
-  Future<void> _saveProfile(bool isOromo) async {
+  Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
@@ -49,10 +51,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       await ref
           .read(authDemoProvider.notifier)
-          .updateUser(
-            fullName: _nameController.text,
-            email: _emailController.text,
-            phone: _phoneController.text,
+          .updateMobileUserProfile(
+            fullName: _fullNameController.text.trim(),
+            phone: _phoneController.text.trim(),
+            email: _emailController.text.trim().isEmpty
+                ? null
+                : _emailController.text.trim(),
           );
 
       if (!mounted) return;
@@ -60,26 +64,29 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isOromo
+            ref.read(languageProvider) == AppLanguage.oromo
                 ? 'Odeeffannoon kee milkaa’inaan haaromfameera.'
                 : 'የመገለጫ መረጃዎ በተሳካ ሁኔታ ተዘምኗል።',
           ),
+          backgroundColor: Colors.green,
           behavior: SnackBarBehavior.floating,
         ),
       );
 
-      context.pop();
-    } catch (e) {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/profile');
+      }
+    } catch (error) {
       if (!mounted) return;
+
+      final message = error.toString().replaceFirst('Exception: ', '');
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            isOromo
-                ? 'Odeeffannoo haaromsuun hin danda’amne.'
-                : 'የመገለጫ መረጃውን ማዘመን አልተቻለም።',
-          ),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          content: Text(message),
+          backgroundColor: Colors.red.shade700,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -110,16 +117,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         leading: IconButton(
           tooltip: isOromo ? 'Deebi’i' : 'ተመለስ',
           icon: const Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/profile');
-            }
-          },
+          onPressed: _isSaving
+              ? null
+              : () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/profile');
+                  }
+                },
         ),
         title: Text(
-          isOromo ? 'Odeeffannoo haaromsi' : 'መገለጫን አስተካክል',
+          isOromo ? 'Odeeffannoo fayyadamaa' : 'የተጠቃሚ መረጃ',
           style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
         ),
       ),
@@ -129,101 +138,145 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           child: Form(
             key: _formKey,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const SizedBox(height: 20),
+
                 Center(
                   child: Container(
-                    width: 82,
-                    height: 82,
+                    width: 100,
+                    height: 100,
                     decoration: BoxDecoration(
                       color: colors.primaryContainer,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.person_outline_rounded,
-                      size: 45,
+                      size: 55,
                       color: colors.primary,
                     ),
                   ),
                 ),
-                const SizedBox(height: 20),
-                Center(
-                  child: Text(
-                    isOromo
-                        ? 'Odeeffannoo dhuunfaa kee haaromsi'
-                        : 'የግል መረጃዎን ያዘምኑ',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: colors.onSurface,
-                    ),
+
+                const SizedBox(height: 18),
+
+                Text(
+                  isOromo ? 'Odeeffannoo kee haaromsi' : 'የግል መረጃዎን ያዘምኑ',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: colors.onSurface,
                   ),
                 ),
+
                 const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    isOromo
-                        ? 'Odeeffannoo sirrii ta’e galchi.'
-                        : 'እባክዎ ትክክለኛ መረጃዎን ያስገቡ።',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colors.onSurfaceVariant,
-                    ),
+
+                Text(
+                  isOromo
+                      ? 'Maqaa, lakkoofsa bilbilaa fi email kee haaromsuu dandeessa.'
+                      : 'ስምዎን፣ ስልክ ቁጥርዎን እና Emailዎን ማዘመን ይችላሉ።',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.6,
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
+
                 const SizedBox(height: 30),
 
                 _buildLabel(isOromo ? 'Maqaa guutuu' : 'ሙሉ ስም', colors),
+
                 const SizedBox(height: 9),
+
                 TextFormField(
-                  controller: _nameController,
+                  controller: _fullNameController,
                   textCapitalization: TextCapitalization.words,
+                  keyboardType: TextInputType.name,
                   decoration: _inputDecoration(
-                    context,
-                    hint: isOromo ? 'Maqaa kee guutuu' : 'ሙሉ ስምዎን ያስገቡ',
+                    hint: isOromo ? 'Maqaa kee galchi' : 'ሙሉ ስምዎን ያስገቡ',
                     icon: Icons.person_outline_rounded,
+                    colors: colors,
                   ),
                   validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
+                    if (value == null || value.trim().length < 2) {
                       return isOromo
-                          ? 'Maqaan guutuun barbaachisaadha.'
-                          : 'ሙሉ ስም ማስገባት ያስፈልጋል።';
+                          ? 'Maqaa sirrii galchi.'
+                          : 'እባክዎ ትክክለኛ ሙሉ ስም ያስገቡ።';
                     }
 
-                    if (value.trim().length < 2) {
+                    if (value.trim().length > 150) {
                       return isOromo
-                          ? 'Maqaan gabaabaa dha.'
-                          : 'ስሙ በጣም አጭር ነው።';
+                          ? 'Maqaan baay’ee dheeraa dha.'
+                          : 'ሙሉ ስሙ ከ150 ቁምፊዎች መብለጥ የለበትም።';
                     }
 
                     return null;
                   },
                 ),
 
-                const SizedBox(height: 22),
+                const SizedBox(height: 21),
 
-                _buildLabel('Email', colors),
+                _buildLabel(isOromo ? 'Lakkoofsa bilbilaa' : 'ስልክ ቁጥር', colors),
+
                 const SizedBox(height: 9),
+
+                TextFormField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  decoration: _inputDecoration(
+                    hint: isOromo
+                        ? 'Lakkoofsa bilbilaa galchi'
+                        : 'ስልክ ቁጥርዎን ያስገቡ',
+                    icon: Icons.phone_outlined,
+                    colors: colors,
+                  ),
+                  validator: (value) {
+                    final phone = value?.trim() ?? '';
+                    final normalized = phone.replaceAll(RegExp(r'[\s()-]'), '');
+
+                    if (normalized.isEmpty) {
+                      return isOromo
+                          ? 'Lakkoofsi bilbilaa barbaachisaa dha.'
+                          : 'ስልክ ቁጥር ያስፈልጋል።';
+                    }
+
+                    if (!RegExp(r'^\+?[0-9]{7,20}$').hasMatch(normalized)) {
+                      return isOromo
+                          ? 'Lakkoofsa bilbilaa sirrii galchi.'
+                          : 'ትክክለኛ ስልክ ቁጥር ያስገቡ።';
+                    }
+
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 21),
+
+                _buildLabel(
+                  isOromo ? 'Email (filannoo)' : 'Email (አማራጭ)',
+                  colors,
+                ),
+
+                const SizedBox(height: 9),
+
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   decoration: _inputDecoration(
-                    context,
-                    hint: isOromo
-                        ? 'Email kee (filannoo)'
-                        : 'Emailዎን ያስገቡ (አማራጭ)',
+                    hint: isOromo ? 'Email kee galchi' : 'Emailዎን ያስገቡ',
                     icon: Icons.email_outlined,
+                    colors: colors,
                   ),
                   validator: (value) {
                     final email = value?.trim() ?? '';
 
                     if (email.isEmpty) return null;
 
-                    final emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-
-                    if (!emailPattern.hasMatch(email)) {
+                    if (email.length > 255 ||
+                        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                            .hasMatch(email)) {
                       return isOromo
                           ? 'Email sirrii galchi.'
                           : 'ትክክለኛ Email ያስገቡ።';
@@ -233,87 +286,42 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   },
                 ),
 
-                const SizedBox(height: 22),
-
-                _buildLabel(isOromo ? 'Lakkoofsa bilbilaa' : 'ስልክ ቁጥር', colors),
-                const SizedBox(height: 9),
-                TextFormField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: _inputDecoration(
-                    context,
-                    hint: isOromo
-                        ? 'Lakkoofsa bilbilaa (filannoo)'
-                        : 'ስልክ ቁጥር (አማራጭ)',
-                    icon: Icons.phone_outlined,
-                  ),
-                  validator: (value) {
-                    final phone = value?.trim() ?? '';
-
-                    if (phone.isEmpty) return null;
-
-                    final digits = phone.replaceAll(RegExp(r'[\s()+-]'), '');
-
-                    if (!RegExp(r'^\d{7,15}$').hasMatch(digits)) {
-                      return isOromo
-                          ? 'Lakkoofsa bilbilaa sirrii galchi.'
-                          : 'ትክክለኛ የስልክ ቁጥር ያስገቡ።';
-                    }
-
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 34),
+                const SizedBox(height: 32),
 
                 SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: FilledButton.icon(
-                    onPressed: _isSaving ? null : () => _saveProfile(isOromo),
-                    icon: _isSaving
-                        ? const SizedBox(
-                            width: 19,
-                            height: 19,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.save_rounded),
-                    label: Text(
-                      _isSaving
-                          ? (isOromo ? 'Olkaa’aa jira...' : 'በማስቀመጥ ላይ...')
-                          : (isOromo ? 'Olkaa’i' : 'መረጃውን አስቀምጥ'),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  height: 54,
+                  child: FilledButton(
+                    onPressed: _isSaving ? null : _saveProfile,
                     style: FilledButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: colors.onPrimary,
+                      disabledBackgroundColor: colors.primary.withValues(
+                        alpha: 0.5,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(15),
                       ),
                     ),
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 23,
+                            height: 23,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            isOromo ? 'Odeeffannoo haaromsi' : 'መረጃውን አዘምን',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                   ),
                 ),
 
-                const SizedBox(height: 12),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: OutlinedButton(
-                    onPressed: _isSaving ? null : () => context.pop(),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.onSurface,
-                      side: BorderSide(color: colors.outlineVariant),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                    child: Text(isOromo ? 'Dhiisi' : 'ሰርዝ'),
-                  ),
-                ),
+                const SizedBox(height: 20),
               ],
             ),
           ),
@@ -322,24 +330,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     );
   }
 
-  Widget _buildLabel(String label, ColorScheme colors) {
+  Widget _buildLabel(String text, ColorScheme colors) {
     return Text(
-      label,
+      text,
       style: TextStyle(
         fontSize: 14,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         color: colors.onSurface,
       ),
     );
   }
 
-  InputDecoration _inputDecoration(
-    BuildContext context, {
+  InputDecoration _inputDecoration({
     required String hint,
     required IconData icon,
+    required ColorScheme colors,
   }) {
-    final colors = Theme.of(context).colorScheme;
-
     return InputDecoration(
       hintText: hint,
       prefixIcon: Icon(icon, color: colors.primary),
@@ -347,24 +353,24 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       fillColor: colors.surfaceContainerLow,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: colors.outlineVariant),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: colors.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: colors.primary, width: 1.7),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide(color: colors.error),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Colors.red),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide(color: colors.error, width: 1.7),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Colors.red, width: 1.5),
       ),
     );
   }
