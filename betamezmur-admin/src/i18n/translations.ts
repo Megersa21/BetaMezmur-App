@@ -191,6 +191,8 @@ export const translations = {
     notificationsLoadError: 'Unable to load notifications from the server.',
     markNotificationReadError: 'Failed to mark notification as read.',
     markAllNotificationsReadError: 'Failed to mark all notifications as read.',
+    duplicateLyricsError:
+      'These lyrics already exist in the selected language.',
   },
 
   am: {
@@ -367,6 +369,7 @@ export const translations = {
     notificationsLoadError: 'ማሳወቂያዎችን ከሰርቨሩ መጫን አልተቻለም።',
     markNotificationReadError: 'ማሳወቂያውን እንደተነበበ ማድረግ አልተቻለም።',
     markAllNotificationsReadError: 'ሁሉንም ማሳወቂያዎች እንደተነበቡ ማድረግ አልተቻለም።',
+    duplicateLyricsError: 'እነዚህ ግጥሞች በተመረጠው ቋንቋ አስቀድመው አሉ።',
   },
 
   om: {
@@ -564,6 +567,8 @@ export const translations = {
       'Beeksisa dubbifame jechuun mallatteessuun hin danda’amne.',
     markAllNotificationsReadError:
       'Beeksisawwan hunda dubbifaman jechuun mallatteessuun hin danda’amne.',
+    duplicateLyricsError:
+      'Jechoonni faarfannaa kun afaan filatame keessatti duraan jiru.',
   },
 } as const;
 

@@ -1318,11 +1318,17 @@ function App() {
           <p className="form-hint">Loading hymns from the server...</p>
         )}
 
-        {hymnsError && (
-          <p className="form-error" role="alert">
-            {hymnsError}
-          </p>
-        )}
+        {hymnsError &&
+          !(
+            showHymnForm &&
+            hymnsError.includes(
+              'These lyrics already exist in the selected language.',
+            )
+          ) && (
+            <p className="form-error" role="alert">
+              {hymnsError}
+            </p>
+          )}
 
         {activePage === 'Categories' && categoriesLoading && (
           <p className="form-hint">Loading categories from the server...</p>
@@ -1398,6 +1404,7 @@ function App() {
               interfaceLanguage={interfaceLanguage}
               categories={categories}
               initialHymn={editingHymn}
+              serverError={hymnsError}
               onSave={saveHymn}
               onCancel={() => {
                 setShowHymnForm(false);
@@ -1841,6 +1848,7 @@ function HymnForm({
   interfaceLanguage,
   categories,
   initialHymn,
+  serverError,
   onSave,
   onCancel,
 }: {
@@ -1849,6 +1857,7 @@ function HymnForm({
   interfaceLanguage: 'en' | 'am' | 'om';
   categories: Category[];
   initialHymn: Hymn | null;
+  serverError: string;
   onSave: (hymn: HymnValues) => void;
   onCancel: () => void;
 }) {
@@ -2071,6 +2080,15 @@ function HymnForm({
               {error}
             </p>
           )}
+
+          {serverError &&
+            serverError.includes(
+              'These lyrics already exist in the selected language.',
+            ) && (
+              <p className="form-error" role="alert">
+                {t('duplicateLyricsError')}
+              </p>
+            )}
 
           <div className="form-actions hymn-form-actions">
             <button
