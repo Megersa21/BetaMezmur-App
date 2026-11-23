@@ -5,7 +5,10 @@ export type UserRole =
   | 'ADMIN'
   | 'LANGUAGE_ADMIN'
   | 'MINOR_ADMIN'
-  | 'ORDINARY_USER';
+  | 'ORDINARY_USER'
+  | 'USER';
+
+export type AccountType = 'ADMIN' | 'MOBILE';
 
 const ADMIN_ROLES: UserRole[] = [
   'SUPER_ADMIN',
@@ -20,6 +23,15 @@ export function authorize(...allowedRoles: UserRole[]) {
       res.status(401).json({
         success: false,
         message: 'Authentication required.',
+      });
+      return;
+    }
+
+    // Administrative permissions are only for ADMIN accounts.
+    if (req.user.accountType !== 'ADMIN') {
+      res.status(403).json({
+        success: false,
+        message: 'Mobile app accounts cannot access administrative resources.',
       });
       return;
     }
@@ -42,4 +54,50 @@ export function authorize(...allowedRoles: UserRole[]) {
 
     next();
   };
+}
+
+export function authorizeAccountType(...allowedTypes: AccountType[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
+    if (!allowedTypes.includes(req.user.accountType)) {
+      res.status(403).json({
+        success: false,
+        message: 'You do not have permission to access this resource.',
+      });
+      return;
+    }
+
+    next();
+  };
+}
+
+export function authorizeMobileUser(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (!req.user) {
+    res.status(401).json({
+      success: false,
+      message: 'Authentication required.',
+    });
+    return;
+  }
+
+  if (req.user.accountType !== 'MOBILE' || req.user.role !== 'USER') {
+    res.status(403).json({
+      success: false,
+      message: 'Mobile app user access required.',
+    });
+    return;
+  }
+
+  next();
 }

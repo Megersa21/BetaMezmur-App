@@ -6,6 +6,7 @@ declare global {
         fullName: string;
         email: string;
         role: string;
+        accountType: 'ADMIN' | 'MOBILE';
         status: string;
       };
     }

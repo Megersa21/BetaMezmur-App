@@ -76,6 +76,7 @@ export async function authenticate(
          u.id,
          u.full_name,
          u.email,
+         u.account_type,
          u.status,
          r.name AS role
        FROM users u
@@ -102,11 +103,20 @@ export async function authenticate(
       return;
     }
 
+    if (!['ADMIN', 'MOBILE'].includes(user.account_type)) {
+      res.status(403).json({
+        success: false,
+        message: 'Invalid account type.',
+      });
+      return;
+    }
+
     req.user = {
       id: String(user.id),
       fullName: user.full_name,
-      email: user.email,
+      email: user.email ?? '',
       role: user.role,
+      accountType: user.account_type,
       status: user.status,
     };
 
