@@ -166,7 +166,19 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                   ),
                 ),
                 data: (favoriteHymns) {
-                  final filteredHymns = favoriteHymns
+                  final availableHymns = favoriteHymns.where((hymn) {
+                    final title = isOromo
+                        ? hymn.oromoTitle.trim()
+                        : hymn.amharicTitle.trim();
+
+                    final lyrics = isOromo
+                        ? hymn.oromoLyrics.trim()
+                        : hymn.amharicLyrics.trim();
+
+                    return title.isNotEmpty && lyrics.isNotEmpty;
+                  }).toList();
+
+                  final filteredHymns = availableHymns
                       .where((hymn) => _matchesSearch(hymn, _searchQuery))
                       .toList();
 
@@ -194,6 +206,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                         hymn: hymn,
                         title: title,
                         isOromo: isOromo,
+                        index: index,
                       );
                     },
                   );
@@ -275,6 +288,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
     required HymnItem hymn,
     required String title,
     required bool isOromo,
+    required int index,
   }) {
     final colors = Theme.of(context).colorScheme;
 
@@ -315,7 +329,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                   ),
                   child: Center(
                     child: Text(
-                      '${hymn.hymnNumber}',
+                      '${index + 1}',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
