@@ -36,11 +36,22 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
   ) {
     final normalizedQuery = query.trim().toLowerCase();
 
+    // Show only hymns that have content in the selected language.
+    final availableHymns = hymns.where((hymn) {
+      final title = isOromo ? hymn.oromoTitle.trim() : hymn.amharicTitle.trim();
+
+      final lyrics = isOromo
+          ? hymn.oromoLyrics.trim()
+          : hymn.amharicLyrics.trim();
+
+      return title.isNotEmpty && lyrics.isNotEmpty;
+    }).toList();
+
     if (normalizedQuery.isEmpty) {
-      return hymns;
+      return availableHymns;
     }
 
-    return hymns.where((hymn) {
+    return availableHymns.where((hymn) {
       final title = isOromo ? hymn.oromoTitle : hymn.amharicTitle;
       final lyrics = isOromo ? hymn.oromoLyrics : hymn.amharicLyrics;
 
@@ -238,6 +249,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                                     hymn: hymn,
                                     title: title,
                                     colors: colors,
+                                    index: index,
                                   );
                                 },
                               ),
@@ -302,6 +314,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
     required HymnItem hymn,
     required String title,
     required ColorScheme colors,
+    required int index,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -340,7 +353,7 @@ class _CategoryHymnsScreenState extends ConsumerState<CategoryHymnsScreen> {
                   ),
                   child: Center(
                     child: Text(
-                      '${hymn.hymnNumber}',
+                      '${index + 1}',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
