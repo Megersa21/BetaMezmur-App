@@ -619,11 +619,25 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
             : '';
 
         final favoriteList = favoriteHymnsAsync.value ?? <HymnItem>[];
-        final readerHymns = widget.openedFromFavorites
+
+        final sourceHymns = widget.openedFromFavorites
             ? (favoriteList.any((item) => item.id == hymn.id)
                   ? favoriteList
                   : [...favoriteList, hymn])
             : readerData.categoryHymns;
+
+        // Show only hymns available in the selected language.
+        final readerHymns = sourceHymns.where((item) {
+          final selectedTitle = isOromo
+              ? item.oromoTitle.trim()
+              : item.amharicTitle.trim();
+
+          final selectedLyrics = isOromo
+              ? item.oromoLyrics.trim()
+              : item.amharicLyrics.trim();
+
+          return selectedTitle.isNotEmpty && selectedLyrics.isNotEmpty;
+        }).toList();
 
         final currentIndex = readerHymns.indexWhere(
           (item) => item.id == hymn.id,
@@ -795,7 +809,7 @@ class _HymnReaderScreenState extends ConsumerState<HymnReaderScreen> {
                               ),
                               child: Center(
                                 child: Text(
-                                  '${h.hymnNumber}',
+                                  '${index + 1}',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
