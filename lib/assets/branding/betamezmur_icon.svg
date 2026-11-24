@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="#F6F2EC"/><g transform="translate(512 512) scale(0.9) translate(-512 -515)">
+  <!-- Ethiopian Orthodox cross (gold) with egg finial -->
+  <rect x="505" y="186" width="14" height="136" rx="7" fill="#C99A3C"/>
+  <rect x="487" y="208" width="50" height="13" rx="6.5" fill="#C99A3C"/>
+  <rect x="462" y="244" width="100" height="16" rx="8" fill="#C99A3C"/>
+  <ellipse cx="512" cy="330" rx="13" ry="15" fill="#C99A3C"/>
+
+  <!-- Lower ring roof (primary purple) -->
+  <path d="M410 556 L614 556 L718 604 L306 604 Z" fill="#9781B4"/>
+
+  <!-- Conical roof with eave band -->
+  <path d="M512 342 C514 382 586 430 640 458 L384 458 C438 430 510 382 512 342 Z" fill="#3E2A5E"/>
+  <rect x="372" y="452" width="280" height="20" rx="10" fill="#9781B4"/>
+
+  <!-- Central drum with arched windows -->
+  <path fill-rule="evenodd" fill="#3E2A5E" d="M410 472 H614 V604 H410 Z M455 548 V508 A11 11 0 0 1 477 508 V548 Z M501 548 V508 A11 11 0 0 1 523 508 V548 Z M547 548 V508 A11 11 0 0 1 569 508 V548 Z"/>
+
+  <!-- Arcaded wall -->
+  <path fill-rule="evenodd" fill="#3E2A5E" d="M322 604 H702 V684 H322 Z M365 684 V646 A17 17 0 0 1 399 646 V684 Z M430 684 V646 A17 17 0 0 1 464 646 V684 Z M560 684 V646 A17 17 0 0 1 594 646 V684 Z M625 684 V646 A17 17 0 0 1 659 646 V684 Z M492 684 V640 A20 20 0 0 1 532 640 V684 Z"/>
+  <rect x="298" y="684" width="428" height="16" rx="8" fill="#3E2A5E"/>
+
+  <!-- Open hymn book -->
+  <g fill="#3E2A5E">
+    <path transform="translate(-12 14)" d="M508 748 C444 722 340 720 226 744 L226 812 C340 790 444 800 508 830 Z"/>
+    <path transform="translate(12 14)" d="M516 748 C580 722 684 720 798 744 L798 812 C684 790 580 800 516 830 Z"/>
+  </g>
+  <g fill="#9781B4">
+    <path d="M508 748 C444 722 340 720 226 744 L226 812 C340 790 444 800 508 830 Z"/>
+    <path d="M516 748 C580 722 684 720 798 744 L798 812 C684 790 580 800 516 830 Z"/>
+  </g>
+  <g fill="none" stroke="#C9BCDA" stroke-width="8" stroke-linecap="round">
+    <path d="M268 766 C340 750 420 750 470 768"/>
+    <path d="M268 790 C340 774 420 774 470 792"/>
+    <path d="M556 768 C604 750 684 750 756 766"/>
+    <path d="M556 792 C604 774 684 774 756 790"/>
+  </g>
+</g></svg>
