@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_languages.dart';
 import '../../../core/constants/language_provider.dart';
@@ -7,6 +8,27 @@ import '../../../core/theme/app_colors.dart';
 
 class HelpFeedbackScreen extends ConsumerWidget {
   const HelpFeedbackScreen({super.key});
+
+  Future<void> _openContact(BuildContext context, Uri uri) async {
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open this contact option.')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open this contact option.')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -140,7 +162,7 @@ class HelpFeedbackScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 28),
           Text(
-            tr('ያግኙን እና አስተያየት ይስጡ', 'Nu Qunnamaa fi Yaada Kennaa'),
+            tr('ያግኙን እና አስተያየት ይስጡ', 'Nu Qunnamuu fi Yaada Kennuuf'),
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
@@ -148,20 +170,45 @@ class HelpFeedbackScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Card(
-            child: ListTile(
-              leading: const Icon(
-                Icons.feedback_outlined,
-                color: AppColors.primary,
-              ),
-              title: Text(tr('አስተያየትዎን ያጋሩን', 'Yaada keessan nuuf qoodaa')),
-              subtitle: Text(
-                tr(
-                  'ስለ ችግሮች ወይም ማሻሻያ ሀሳቦችዎን ያሳውቁን።',
-                  'Waa’ee rakkoolee yookaan fooyya’iinsa barbaaddan nutti himaa.',
-                ),
+          _contactTile(
+            context: context,
+            icon: Icons.email_outlined,
+            title: tr('ኢሜይል', 'Imeelii'),
+            subtitle: 'juniorbek21@gmail.com',
+            onTap: () => _openContact(
+              context,
+              Uri(
+                scheme: 'mailto',
+                path: 'juniorbek21@gmail.com',
+                queryParameters: {'subject': 'BetaMezmur Support'},
               ),
             ),
+          ),
+          _contactTile(
+            context: context,
+            icon: Icons.phone_outlined,
+            title: tr('ስልክ', 'Bilbila'),
+            subtitle: '0955362180',
+            onTap: () =>
+                _openContact(context, Uri(scheme: 'tel', path: '0955362180')),
+          ),
+          _contactTile(
+            context: context,
+            icon: Icons.camera_alt_outlined,
+            title: 'Instagram',
+            subtitle: '@meg_bek0',
+            onTap: () => _openContact(
+              context,
+              Uri.parse('https://www.instagram.com/meg_bek0/'),
+            ),
+          ),
+          _contactTile(
+            context: context,
+            icon: Icons.send_outlined,
+            title: 'Telegram',
+            subtitle: '@Megvey',
+            onTap: () =>
+                _openContact(context, Uri.parse('https://t.me/Megvey')),
           ),
           const SizedBox(height: 12),
           Text(
@@ -173,6 +220,25 @@ class HelpFeedbackScreen extends ConsumerWidget {
             style: TextStyle(color: secondaryTextColor, fontSize: 13),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _contactTile({
+    required BuildContext context,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        onTap: onTap,
+        leading: Icon(icon, color: AppColors.primary),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.open_in_new_rounded, size: 18),
       ),
     );
   }
