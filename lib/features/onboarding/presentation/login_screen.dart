@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -65,7 +66,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       await ref
           .read(authDemoProvider.notifier)
           .loginMobileUser(
-            phone: _phoneController.text.trim(),
+            phone: '+251${_phoneController.text.trim()}',
             password: _passwordController.text,
           );
 
@@ -94,10 +95,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           : 'ስልክ ቁጥር ያስፈልጋል።';
     }
 
-    if (!RegExp(r'^\+?[0-9\s()-]{7,20}$').hasMatch(phone)) {
+    if (!RegExp(r'^[97]\d{8}$').hasMatch(phone)) {
       return isOromo
-          ? 'Lakkoofsa bilbilaa sirrii galchi.'
-          : 'ትክክለኛ የስልክ ቁጥር ያስገቡ።';
+          ? 'Lakkoofsa bilbilaa sirrii galchi (9 lakkoofsa).'
+          : 'ትክክለኛ 9 አሃዝ ያለው ስልክ ቁጥር ያስገቡ።';
     }
 
     return null;
@@ -267,6 +268,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           ),
                           const SizedBox(height: 20),
 
+                          // Ethiopian phone number
                           TextFormField(
                             controller: _phoneController,
                             enabled: !isLoading,
@@ -274,12 +276,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                             autofillHints: const [
                               AutofillHints.telephoneNumber,
                             ],
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(9),
+                            ],
+                            maxLength: 9,
                             decoration: _inputDecoration(
                               label: isOromo ? 'Lakkoofsa bilbilaa' : 'ስልክ ቁጥር',
-                              hint: '+251 9XXXXXXXX',
+                              hint: '9XXXXXXXX',
                               icon: Icons.phone_outlined,
                               colors: colors,
-                            ),
+                            ).copyWith(prefixText: '+251 ', counterText: ''),
                             validator: (value) =>
                                 _validatePhone(value, isOromo),
                           ),
@@ -327,6 +334,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               ),
                             ),
                           ),
+
                           if (user.registrationError != null) ...[
                             const SizedBox(height: 16),
                             Container(

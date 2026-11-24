@@ -1,7 +1,7 @@
 ﻿import 'package:dio/dio.dart';
 
-class AnonymousUserApi {
-  AnonymousUserApi({Dio? dio})
+class MobileAuthApi {
+  MobileAuthApi({Dio? dio})
     : _dio =
           dio ??
           Dio(

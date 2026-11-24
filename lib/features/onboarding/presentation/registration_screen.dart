@@ -1,6 +1,7 @@
 ﻿import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -72,7 +73,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
           .read(authDemoProvider.notifier)
           .registerMobileUser(
             fullName: _fullNameController.text.trim(),
-            phone: _phoneController.text.trim(),
+            phone: '+251${_phoneController.text.trim()}',
             email: _emailController.text.trim().isEmpty
                 ? null
                 : _emailController.text.trim(),
@@ -96,16 +97,16 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
   }
 
   String? _validateFullName(String? value, bool isOromo) {
-    final name = value?.trim() ?? '';
+    final fullName = value?.trim() ?? '';
 
-    if (name.isEmpty) {
-      return isOromo ? 'Maqaan barbaachisaadha.' : 'ሙሉ ስም ያስፈልጋል።';
+    if (fullName.isEmpty) {
+      return isOromo ? 'Maqaan guutuun barbaachisaadha.' : 'ሙሉ ስም ያስፈልጋል።';
     }
 
-    if (name.length < 2) {
+    if (fullName.length < 3) {
       return isOromo
-          ? 'Maqaan yoo xiqqaate qubee lama qabaachuu qaba.'
-          : 'ሙሉ ስም ቢያንስ ሁለት ፊደላት ሊኖሩት ይገባል።';
+          ? 'Maqaan guutuun yoo xiqqaate qubee 3 qabaachuu qaba.'
+          : 'ሙሉ ስም ቢያንስ 3 ፊደላት መያዝ አለበት።';
     }
 
     return null;
@@ -120,10 +121,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
           : 'ስልክ ቁጥር ያስፈልጋል።';
     }
 
-    if (!RegExp(r'^\+?[0-9\s()-]{7,20}$').hasMatch(phone)) {
+    if (!RegExp(r'^[97]\d{8}$').hasMatch(phone)) {
       return isOromo
-          ? 'Lakkoofsa bilbilaa sirrii galchi.'
-          : 'ትክክለኛ የስልክ ቁጥር ያስገቡ።';
+          ? 'Lakkoofsa bilbilaa sirrii galchi (lakkoofsa 9).'
+          : 'ትክክለኛ 9 አሃዝ ያለው ስልክ ቁጥር ያስገቡ።';
     }
 
     return null;
@@ -352,12 +353,17 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                             autofillHints: const [
                               AutofillHints.telephoneNumber,
                             ],
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(9),
+                            ],
                             decoration: _inputDecoration(
                               label: isOromo ? 'Lakkoofsa bilbilaa' : 'ስልክ ቁጥር',
-                              hint: '+251 9XXXXXXXX',
+                              hint: '9XXXXXXXX',
                               icon: Icons.phone_outlined,
                               colors: colors,
-                            ),
+                            ).copyWith(prefixText: '+251 ', counterText: ''),
+                            maxLength: 9,
                             validator: (value) =>
                                 _validatePhone(value, isOromo),
                           ),

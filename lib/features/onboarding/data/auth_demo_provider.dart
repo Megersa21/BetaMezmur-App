@@ -1,7 +1,7 @@
 ﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../data/remote/anonymous_user_api.dart';
+import '../../../data/remote/mobile_auth_api.dart';
 
 class UserAuthState {
   final bool isInitialized;
@@ -76,7 +76,7 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
   static const String _accessTokenKey = 'auth_access_token';
   static const String _refreshTokenKey = 'auth_refresh_token';
 
-  final AnonymousUserApi _api = AnonymousUserApi();
+  final MobileAuthApi _api = MobileAuthApi();
 
   @override
   UserAuthState build() {
