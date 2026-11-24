@@ -45,8 +45,8 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 _themeOption(
                   context: context,
-                  title: isOromo ? 'Ifa' : 'ቀላል ገጽታ',
-                  subtitle: isOromo ? 'Bifa ifaa fayyadami' : 'ቀላል ገጽታን ይጠቀሙ',
+                  title: isOromo ? 'Ifa' : 'የብርሃን ገጽታ',
+                  subtitle: isOromo ? 'Bifa ifaa fayyadami' : 'የብርሃን ገጽታን ይጠቀሙ',
                   icon: Icons.light_mode_outlined,
                   value: ThemeMode.light,
                   selected: themeMode,

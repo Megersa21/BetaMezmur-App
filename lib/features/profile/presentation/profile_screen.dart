@@ -86,16 +86,12 @@ class ProfileScreen extends ConsumerWidget {
         : '?';
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      // Use the page background instead of the white surface.
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+
+      // AppBar styling comes from the shared AppBarTheme.
       appBar: AppBar(
-        centerTitle: true,
-        backgroundColor: colors.primary,
-        foregroundColor: colors.onPrimary,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
-        ),
+        automaticallyImplyLeading: true,
         leading: IconButton(
           tooltip: isOromo ? 'Deebi’i' : 'ተመለስ',
           icon: const Icon(Icons.arrow_back_ios_new_rounded),
@@ -107,11 +103,10 @@ class ProfileScreen extends ConsumerWidget {
             }
           },
         ),
-        title: Text(
-          isOromo ? 'Piroofaayilii' : 'መገለጫዬ',
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
+        title: Text(isOromo ? 'Piroofaayilii' : 'መገለጫዬ'),
+        centerTitle: true,
       ),
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 28, 20, 32),
         child: Column(

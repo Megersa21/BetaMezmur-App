@@ -77,7 +77,7 @@ class _StorageManagementScreenState
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
           tooltip: isOromo ? 'Deebi\'i' : 'ተመለስ',
           onPressed: () => Navigator.of(context).pop(),
         ),

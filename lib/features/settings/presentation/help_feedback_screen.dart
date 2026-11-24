@@ -195,6 +195,7 @@ class HelpFeedbackScreen extends ConsumerWidget {
           _contactTile(
             context: context,
             icon: Icons.camera_alt_outlined,
+            isInstagram: true,
             title: 'Instagram',
             subtitle: '@meg_bek0',
             onTap: () => _openContact(
@@ -230,12 +231,15 @@ class HelpFeedbackScreen extends ConsumerWidget {
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    bool isInstagram = false,
   }) {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         onTap: onTap,
-        leading: Icon(icon, color: AppColors.primary),
+        leading: isInstagram
+            ? const _InstagramIcon()
+            : Icon(icon, color: AppColors.primary),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(subtitle),
         trailing: const Icon(Icons.open_in_new_rounded, size: 18),
@@ -276,4 +280,42 @@ class HelpFeedbackScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _InstagramIcon extends StatelessWidget {
+  const _InstagramIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(24, 24),
+      painter: _InstagramIconPainter(),
+    );
+  }
+}
+
+class _InstagramIconPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.primary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final outerRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(3, 3, 18, 18),
+      const Radius.circular(5),
+    );
+
+    canvas.drawRRect(outerRect, paint);
+    canvas.drawCircle(const Offset(12, 12), 4.2, paint);
+
+    paint.style = PaintingStyle.fill;
+    canvas.drawCircle(const Offset(17.5, 6.8), 1.2, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
