@@ -962,7 +962,7 @@
 
 .user-account-tabs {
   display: flex;
-  gap: 10px;
+  gap: 20px;
   margin: 20px 0;
   border-bottom: 1px solid #e5e7eb;
 }
