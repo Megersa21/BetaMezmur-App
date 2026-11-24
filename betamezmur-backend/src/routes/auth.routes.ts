@@ -1,7 +1,6 @@
 import { Router } from 'express';
 
 import {
-  register,
   mobileRegister,
   adminRegister,
   login,
@@ -11,6 +10,7 @@ import {
   refresh,
   logout,
   me,
+  updateMobileProfile,
 } from '../controllers/auth.controller.js';
 
 import {
@@ -30,33 +30,30 @@ import {
 
 const router = Router();
 
-// Existing email-based authentication routes
-router.post('/register', registerRateLimiter, register);
+// Admin email-based login
 router.post('/login', loginRateLimiter, login);
+router.post('/admin/register', registerRateLimiter, adminRegister);
+router.post('/admin/login', loginRateLimiter, adminLogin);
 
-// New Flutter mobile authentication routes
+// Flutter mobile authentication
 router.post('/mobile/register', registerRateLimiter, mobileRegister);
 router.post('/mobile/login', loginRateLimiter, mobileLogin);
-
 router.post(
   '/mobile/reset-password',
   forgotPasswordRateLimiter,
   mobilePasswordReset,
 );
 
-// Admin website authentication routes
-router.post('/admin/register', registerRateLimiter, adminRegister);
-router.post('/admin/login', loginRateLimiter, adminLogin);
-
 // Shared session routes
 router.post('/refresh', refreshRateLimiter, refresh);
 router.post('/logout', logout);
 
-// Password reset routes
+// Admin password recovery
 router.post('/forgot-password', forgotPasswordRateLimiter, forgotPassword);
 router.post('/reset-password', resetPasswordRateLimiter, resetPassword);
 
-// Protected profile route
+// Protected profile routes
 router.get('/me', authenticate, me);
+router.put('/mobile/profile', authenticate, updateMobileProfile);
 
 export default router;

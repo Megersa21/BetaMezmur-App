@@ -2,7 +2,6 @@ import type { Request, Response, NextFunction } from 'express';
 
 import {
   AuthError,
-  registerUser,
   registerMobileUser,
   registerAdminApplicant,
   loginUser,
@@ -29,45 +28,6 @@ import {
   REFRESH_COOKIE_OPTIONS,
   REFRESH_COOKIE_CLEAR_OPTIONS,
 } from '../config/auth-cookie.js';
-
-// ============================================================
-// EXISTING REGISTRATION
-// ============================================================
-
-export async function register(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const validation = registerSchema.safeParse(req.body);
-
-    if (!validation.success) {
-      res.status(400).json({
-        success: false,
-        message: 'Validation failed.',
-        errors: validation.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
-      });
-      return;
-    }
-
-    const result = await registerUser({
-      ...validation.data,
-      userAgent: req.get('user-agent') || undefined,
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'Registration successful.',
-      data: result,
-    });
-  } catch (error) {
-    next(error);
-  }
-}
 
 // ============================================================
 // MOBILE REGISTRATION

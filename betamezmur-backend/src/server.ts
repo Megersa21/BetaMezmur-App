@@ -14,7 +14,7 @@ import hymnRoutes from './routes/hymn.routes.js';
 import categoryRoutes from './routes/category.routes.js';
 import hymnCategoryRoutes from './routes/hymn-category.routes.js';
 import { handleAuthError } from './controllers/auth.controller.js';
-import anonymousRoutes from './routes/anonymous.routes.js';
+
 import adminInvitationRoutes from './routes/admin-invitation.routes.js';
 import { pool } from './config/database.js';
 import userManagementRoutes from './routes/user-management.routes.js';
@@ -80,7 +80,7 @@ app.get('/api/health', async (_req, res) => {
 
 // Authentication routes
 app.use('/api/auth', authRoutes);
-app.use('/api/anonymous', anonymousRoutes);
+
 // Language routes
 app.use('/api/languages', languageRoutes);
 

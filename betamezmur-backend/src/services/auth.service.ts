@@ -153,96 +153,6 @@ async function insertRefreshSession(
 }
 
 // ============================================================
-// EXISTING REGISTRATION
-// Admin website authentication remains unchanged.
-// ============================================================
-
-export async function registerUser(input: {
-  fullName: string;
-  email: string;
-  password: string;
-  userAgent?: string;
-}): Promise<AuthTokens> {
-  const fullName = input.fullName.trim();
-  const email = input.email.trim().toLowerCase();
-
-  if (fullName.length < 2 || fullName.length > 150) {
-    throw new AuthError('Full name must be between 2 and 150 characters.', 400);
-  }
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) {
-    throw new AuthError('Please provide a valid email address.', 400);
-  }
-
-  if (
-    input.password.length < 8 ||
-    Buffer.byteLength(input.password, 'utf8') > 72
-  ) {
-    throw new AuthError('Password must be between 8 and 72 UTF-8 bytes.', 400);
-  }
-
-  const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
-  const refreshToken = generateRefreshToken();
-  const tokenFamily = randomUUID();
-
-  const client = await pool.connect();
-
-  try {
-    await client.query('BEGIN');
-
-    const userResult = await client.query(
-      `INSERT INTO users (
-         full_name,
-         email,
-         password_hash,
-         role_id
-       )
-       SELECT $1, $2, $3, id
-       FROM roles
-       WHERE name = 'ORDINARY_USER'
-       RETURNING id::text AS id, full_name, email`,
-      [fullName, email, passwordHash],
-    );
-
-    if (userResult.rowCount !== 1) {
-      throw new Error('ORDINARY_USER role is missing from the database.');
-    }
-
-    const user = mapUser({
-      ...userResult.rows[0],
-      role: 'ORDINARY_USER',
-    });
-
-    await insertRefreshSession(
-      client,
-      user.id,
-      refreshToken,
-      tokenFamily,
-      input.userAgent,
-    );
-
-    await client.query('COMMIT');
-
-    return createAuthResponse(user, refreshToken);
-  } catch (error) {
-    await client.query('ROLLBACK');
-
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    ) {
-      throw new AuthError('An account with this email already exists.', 409);
-    }
-
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-// ============================================================
 // FLUTTER MOBILE REGISTRATION
 // Full name, phone and password required. Email optional.
 // ============================================================
@@ -297,11 +207,12 @@ export async function registerMobileUser(input: {
          email,
          phone_number,
          password_hash,
-         role_id
+         role_id,
+         account_type
        )
-       SELECT $1, $2, $3, $4, id
+       SELECT $1, $2, $3, $4, id, 'MOBILE'
        FROM roles
-       WHERE name = 'ORDINARY_USER'
+       WHERE name = 'USER'
        RETURNING
          id::text AS id,
          full_name,
@@ -311,12 +222,12 @@ export async function registerMobileUser(input: {
     );
 
     if (userResult.rowCount !== 1) {
-      throw new Error('ORDINARY_USER role is missing from the database.');
+      throw new Error('USER role is missing from the database.');
     }
 
     const user = mapUser({
       ...userResult.rows[0],
-      role: 'ORDINARY_USER',
+      role: 'USER',
     });
 
     await insertRefreshSession(
@@ -353,7 +264,7 @@ export async function registerMobileUser(input: {
 
 // ============================================================
 // ADMIN APPLICANT REGISTRATION
-// Existing email-based registration remains unchanged.
+// Email-based admin website registration.
 // ============================================================
 
 export async function registerAdminApplicant(input: {
@@ -369,6 +280,21 @@ export async function registerAdminApplicant(input: {
   const fullName = input.fullName.trim();
   const email = input.email.trim().toLowerCase();
 
+  if (fullName.length < 2 || fullName.length > 150) {
+    throw new AuthError('Full name must be between 2 and 150 characters.', 400);
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) {
+    throw new AuthError('Please provide a valid email address.', 400);
+  }
+
+  if (
+    input.password.length < 8 ||
+    Buffer.byteLength(input.password, 'utf8') > 72
+  ) {
+    throw new AuthError('Password must be between 8 and 72 UTF-8 bytes.', 400);
+  }
+
   const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
   const client = await pool.connect();
 
@@ -381,9 +307,10 @@ export async function registerAdminApplicant(input: {
          email,
          password_hash,
          role_id,
-         status
+         status,
+         account_type
        )
-       SELECT $1, $2, $3, id, 'PENDING'
+       SELECT $1, $2, $3, id, 'PENDING', 'ADMIN'
        FROM roles
        WHERE name = 'ORDINARY_USER'
        RETURNING
@@ -423,8 +350,8 @@ export async function registerAdminApplicant(input: {
 }
 
 // ============================================================
-// EXISTING EMAIL LOGIN
-// Admin website authentication remains unchanged.
+// ADMIN EMAIL LOGIN
+// Only ADMIN account type can use this login.
 // ============================================================
 
 export async function loginUser(input: {
@@ -477,7 +404,8 @@ export async function loginUser(input: {
          )
      ) AS language_data ON TRUE
 
-     WHERE u.email = $1`,
+     WHERE u.email = $1
+       AND u.account_type = 'ADMIN'`,
     [email],
   );
 
@@ -529,7 +457,7 @@ export async function loginUser(input: {
 
 // ============================================================
 // FLUTTER MOBILE LOGIN
-// Phone number only.
+// Phone number only. Only MOBILE / USER accounts.
 // ============================================================
 
 export async function loginMobileUser(input: {
@@ -587,7 +515,9 @@ export async function loginMobileUser(input: {
          )
      ) AS language_data ON TRUE
 
-     WHERE u.phone_number = $1`,
+     WHERE u.phone_number = $1
+       AND u.account_type = 'MOBILE'
+       AND r.name = 'USER'`,
     [phone],
   );
 
@@ -670,7 +600,6 @@ export async function resetMobileUserPassword(input: {
   }
 
   const passwordHash = await bcrypt.hash(input.newPassword, SALT_ROUNDS);
-
   const client = await pool.connect();
 
   try {
@@ -682,7 +611,8 @@ export async function resetMobileUserPassword(input: {
        INNER JOIN roles r ON r.id = u.role_id
        WHERE u.phone_number = $1
          AND LOWER(BTRIM(u.full_name)) = LOWER($2)
-         AND r.name = 'ORDINARY_USER'
+         AND u.account_type = 'MOBILE'
+         AND r.name = 'USER'
          AND u.status = 'ACTIVE'
        FOR UPDATE OF u`,
       [phone, fullName],
@@ -704,7 +634,6 @@ export async function resetMobileUserPassword(input: {
       [passwordHash, userId],
     );
 
-    // Revoke existing sessions so the user must log in again.
     await client.query(
       `UPDATE refresh_token_sessions
        SET revoked_at = COALESCE(revoked_at, NOW()),
@@ -722,10 +651,10 @@ export async function resetMobileUserPassword(input: {
     client.release();
   }
 }
+
 // ============================================================
 // FLUTTER MOBILE PROFILE UPDATE
-// Only authenticated active ordinary users can update their
-// own full name, phone number and optional email.
+// Only authenticated active MOBILE / USER accounts.
 // ============================================================
 
 export async function updateMobileUserProfile(
@@ -766,7 +695,8 @@ export async function updateMobileUserProfile(
        FROM roles AS r
        WHERE u.id = $1
          AND u.role_id = r.id
-         AND r.name = 'ORDINARY_USER'
+         AND u.account_type = 'MOBILE'
+         AND r.name = 'USER'
          AND u.status = 'ACTIVE'
        RETURNING
          u.id::text AS id,
@@ -805,6 +735,7 @@ export async function updateMobileUserProfile(
     throw error;
   }
 }
+
 // ============================================================
 // REFRESH SESSION
 // Existing refresh-token rotation and reuse protection.
@@ -875,6 +806,7 @@ export async function refreshUserSession(
              u.email,
              u.phone_number,
              u.status,
+             u.account_type,
              r.name AS role,
              COALESCE(language_data.languages, '[]'::json) AS languages
            FROM users u
@@ -918,7 +850,13 @@ export async function refreshUserSession(
 
         if (
           userResult.rowCount !== 1 ||
-          userResult.rows[0].status !== 'ACTIVE'
+          userResult.rows[0].status !== 'ACTIVE' ||
+          !(
+            (userResult.rows[0].account_type === 'ADMIN' &&
+              userResult.rows[0].role !== 'USER') ||
+            (userResult.rows[0].account_type === 'MOBILE' &&
+              userResult.rows[0].role === 'USER')
+          )
         ) {
           await client.query(
             `UPDATE refresh_token_sessions

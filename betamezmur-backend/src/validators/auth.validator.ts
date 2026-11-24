@@ -53,11 +53,42 @@ const mobileEmailSchema = z
     z.literal(''),
   ])
   .optional();
-
 const mobilePhoneSchema = z
   .string()
   .trim()
-  .regex(/^\+?[0-9\s()-]{7,20}$/, 'Please provide a valid phone number.');
+  .transform((value) => {
+    // Remove common formatting characters.
+    let phone = value.replace(/[\s()-]/g, '');
+
+    // Convert local format: 0912345678 → +251912345678
+    if (/^0[97]\d{8}$/.test(phone)) {
+      phone = `+251${phone.slice(1)}`;
+    }
+
+    // Convert international format with an extra zero:
+    // +2510912345678 → +251912345678
+    if (/^\+?2510[97]\d{8}$/.test(phone)) {
+      phone = `+251${phone.replace(/^\+?2510/, '')}`;
+    }
+
+    // Convert international format without the plus:
+    // 251912345678 → +251912345678
+    if (/^251[97]\d{8}$/.test(phone)) {
+      phone = `+${phone}`;
+    }
+
+    // Convert national subscriber number: 912345678 → +251912345678
+    if (/^[97]\d{8}$/.test(phone)) {
+      phone = `+251${phone}`;
+    }
+
+    return phone;
+  })
+  .pipe(
+    z
+      .string()
+      .regex(/^\+251[97]\d{8}$/, 'Enter a valid Ethiopian mobile number.'),
+  );
 
 export const mobileRegisterSchema = z
   .object({
