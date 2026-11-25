@@ -40,28 +40,31 @@ GoRouter createAppRouter(
         'initialized=${auth.isInitialized}',
       );
 
-      // Wait until anonymous registration initialization completes.
+      // Keep the splash visible while authentication initializes.
       if (!auth.isInitialized) {
         if (currentPath == '/splash') return null;
         return '/splash';
       }
 
-      // Users must complete anonymous registration before accessing content.
+      // The splash screen controls navigation after its animation.
+      if (currentPath == '/splash') return null;
+
+      // Users must register before accessing app content.
       if (!auth.isRegistered) {
         if (currentPath == '/register' ||
             currentPath == '/login' ||
             currentPath == '/forgot-password') {
           return null;
         }
+
         return '/register';
       }
 
-      // After registration, begin at the Welcome screen.
-      if (currentPath == '/splash' || currentPath == '/register') {
+      // Preserve the existing registered-user welcome flow.
+      if (currentPath == '/register') {
         return '/welcome';
       }
 
-      // Registered users can access the remaining app routes.
       return null;
     },
 
@@ -78,6 +81,7 @@ GoRouter createAppRouter(
         name: 'register',
         builder: (context, state) => const RegistrationScreen(),
       ),
+
       GoRoute(
         path: '/login',
         name: 'login',
@@ -188,21 +192,22 @@ GoRouter createAppRouter(
   );
 }
 
-class _SplashRedirect extends StatefulWidget {
+class _SplashRedirect extends ConsumerStatefulWidget {
   const _SplashRedirect();
 
   @override
-  State<_SplashRedirect> createState() => _SplashRedirectState();
+  ConsumerState<_SplashRedirect> createState() => _SplashRedirectState();
 }
 
-class _SplashRedirectState extends State<_SplashRedirect>
+class _SplashRedirectState extends ConsumerState<_SplashRedirect>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
-  late final Animation<double> _logoOpacity;
-  late final Animation<double> _logoScale;
   late final Animation<double> _textOpacity;
-  late final Animation<Offset> _textSlide;
+  late final Animation<double> _textScale;
+  late final Animation<double> _shimmer;
+
+  bool _navigationScheduled = false;
 
   @override
   void initState() {
@@ -210,35 +215,64 @@ class _SplashRedirectState extends State<_SplashRedirect>
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    );
-
-    _logoOpacity = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 0.65, curve: Curves.easeIn),
-    );
-
-    _logoScale = Tween<double>(begin: 0.78, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.75, curve: Curves.easeOutBack),
-      ),
+      duration: const Duration(milliseconds: 1000),
     );
 
     _textOpacity = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.4, 1.0, curve: Curves.easeIn),
+      curve: const Interval(0.0, 0.7, curve: Curves.easeOut),
     );
 
-    _textSlide = Tween<Offset>(begin: const Offset(0, 0.25), end: Offset.zero)
-        .animate(
-          CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.4, 1.0, curve: Curves.easeOutCubic),
-          ),
-        );
+    _textScale = Tween<double>(begin: 0.94, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.85, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    _shimmer = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.2, 1.0, curve: Curves.easeInOut),
+      ),
+    );
+
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _tryNavigate();
+      }
+    });
 
     _controller.forward();
+  }
+
+  void _tryNavigate() {
+    if (!mounted || !_controller.isCompleted || _navigationScheduled) {
+      return;
+    }
+
+    final auth = ref.read(authDemoProvider);
+
+    if (!auth.isInitialized) return;
+
+    _navigationScheduled = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      final latestAuth = ref.read(authDemoProvider);
+
+      if (!latestAuth.isInitialized) {
+        _navigationScheduled = false;
+        return;
+      }
+
+      if (latestAuth.isRegistered) {
+        context.go('/welcome');
+      } else {
+        context.go('/register');
+      }
+    });
   }
 
   @override
@@ -249,46 +283,72 @@ class _SplashRedirectState extends State<_SplashRedirect>
 
   @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authDemoProvider);
+
+    // If authentication finishes after the animation,
+    // navigate as soon as both are ready.
+    if (auth.isInitialized && _controller.isCompleted) {
+      _tryNavigate();
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF1EFF4),
       body: Center(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FadeTransition(
-                  opacity: _logoOpacity,
-                  child: ScaleTransition(
-                    scale: _logoScale,
-                    child: Image.asset(
-                      'lib/assets/branding/betamezmur_symbol_transparent.png',
-                      width: 140,
-                      height: 140,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                FadeTransition(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Existing app icon: unchanged and not animated.
+            Image.asset(
+              'lib/assets/branding/betamezmur_symbol_transparent.png',
+              width: 140,
+              height: 140,
+              fit: BoxFit.contain,
+            ),
+
+            const SizedBox(height: 18),
+
+            // Only the BetaMezmur name is animated.
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                return FadeTransition(
                   opacity: _textOpacity,
-                  child: SlideTransition(
-                    position: _textSlide,
-                    child: const Text(
-                      'BetaMezmur',
-                      style: TextStyle(
-                        color: Color(0xFF9781B4),
-                        fontSize: 27,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.6,
-                      ),
+                  child: ScaleTransition(
+                    scale: _textScale,
+                    child: ShaderMask(
+                      blendMode: BlendMode.srcIn,
+                      shaderCallback: (bounds) {
+                        final shift = _shimmer.value * 2.0;
+
+                        return LinearGradient(
+                          begin: Alignment(-1.5 + shift, 0),
+                          end: Alignment(-0.5 + shift, 0),
+                          colors: const [
+                            Color(0xFF9781B4),
+                            Color(0xFF9781B4),
+                            Color(0xFFFFFFFF),
+                            Color(0xFF9781B4),
+                            Color(0xFF9781B4),
+                          ],
+                          stops: const [0.0, 0.35, 0.5, 0.65, 1.0],
+                        ).createShader(bounds);
+                      },
+                      child: child,
                     ),
                   ),
+                );
+              },
+              child: const Text(
+                'BetaMezmur',
+                style: TextStyle(
+                  color: Color(0xFF9781B4),
+                  fontSize: 27,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.6,
                 ),
-              ],
-            );
-          },
+              ),
+            ),
+          ],
         ),
       ),
     );

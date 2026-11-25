@@ -1,5 +1,4 @@
 
-BEGIN;
 
 -- ======================================================
 -- 1. UPDATE SUPPORTED ROLE CONSTRAINT
@@ -120,4 +119,4 @@ ON users(account_type);
 CREATE INDEX idx_users_account_type_status
 ON users(account_type, status);
 
-COMMIT;
+

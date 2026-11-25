@@ -3,10 +3,9 @@ import type { Request, Response, NextFunction } from 'express';
 import {
   AuthError,
   registerMobileUser,
+  recoverMobileUser,
   registerAdminApplicant,
   loginUser,
-  loginMobileUser,
-  resetMobileUserPassword,
   updateMobileUserProfile,
   refreshUserSession,
   logoutUser,
@@ -15,9 +14,8 @@ import {
 import {
   registerSchema,
   mobileRegisterSchema,
+  mobileRecoverSchema,
   loginSchema,
-  mobileLoginSchema,
-  mobilePasswordResetSchema,
   mobileProfileUpdateSchema,
   refreshSchema,
   logoutSchema,
@@ -31,8 +29,8 @@ import {
 
 // ============================================================
 // MOBILE REGISTRATION
-// Full name, phone and password required.
-// Email is optional.
+// Full name and phone required. Email optional.
+// Creates account and authenticated session.
 // ============================================================
 
 export async function mobileRegister(
@@ -71,8 +69,49 @@ export async function mobileRegister(
 }
 
 // ============================================================
+// MOBILE ACCOUNT RECOVERY
+// Matches existing full name and phone.
+// Does not create a duplicate account.
+// ============================================================
+
+export async function mobileRecover(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const validation = mobileRecoverSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        success: false,
+        message: 'Validation failed.',
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+      return;
+    }
+
+    const result = await recoverMobileUser({
+      ...validation.data,
+      userAgent: req.get('user-agent') || undefined,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Account recovered successfully.',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// ============================================================
 // ADMIN APPLICANT REGISTRATION
-// Email remains required.
+// Email and password remain required.
 // ============================================================
 
 export async function adminRegister(
@@ -141,83 +180,6 @@ export async function login(
       success: true,
       message: 'Login successful.',
       data: result,
-    });
-  } catch (error) {
-    next(error);
-  }
-}
-
-// ============================================================
-// MOBILE LOGIN
-// Phone number and password only.
-// ============================================================
-
-export async function mobileLogin(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const validation = mobileLoginSchema.safeParse(req.body);
-
-    if (!validation.success) {
-      res.status(400).json({
-        success: false,
-        message: 'Validation failed.',
-        errors: validation.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
-      });
-      return;
-    }
-
-    const result = await loginMobileUser({
-      ...validation.data,
-      userAgent: req.get('user-agent') || undefined,
-    });
-
-    res.status(200).json({
-      success: true,
-      message: 'Login successful.',
-      data: result,
-    });
-  } catch (error) {
-    next(error);
-  }
-}
-
-// ============================================================
-// MOBILE PASSWORD RECOVERY
-// Full name and existing phone number; no SMS verification.
-// ============================================================
-
-export async function mobilePasswordReset(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const validation = mobilePasswordResetSchema.safeParse(req.body);
-
-    if (!validation.success) {
-      res.status(400).json({
-        success: false,
-        message: 'Validation failed.',
-        errors: validation.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
-      });
-      return;
-    }
-
-    await resetMobileUserPassword(validation.data);
-
-    res.status(200).json({
-      success: true,
-      message:
-        'Password updated successfully. Please log in with your new password.',
     });
   } catch (error) {
     next(error);
@@ -460,6 +422,11 @@ export function me(req: Request, res: Response): void {
     },
   });
 }
+
+// ============================================================
+// MOBILE PROFILE UPDATE
+// ============================================================
+
 export const updateMobileProfile = async (
   req: Request,
   res: Response,

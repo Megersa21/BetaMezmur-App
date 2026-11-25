@@ -25,7 +25,7 @@ const resetPasswordSchemaValidation = z
     message: 'Password cannot exceed 72 UTF-8 bytes.',
   });
 
-// Admin registration: email remains required.
+// Admin registration: email and password required.
 export const registerSchema = z.object({
   fullName: z
     .string()
@@ -42,7 +42,7 @@ export const registerSchema = z.object({
   password: registrationPasswordSchema,
 });
 
-// Mobile registration: phone is required; email is optional.
+// Mobile email: optional.
 const mobileEmailSchema = z
   .union([
     z
@@ -53,31 +53,30 @@ const mobileEmailSchema = z
     z.literal(''),
   ])
   .optional();
+
+// Ethiopian mobile number normalization.
 const mobilePhoneSchema = z
   .string()
   .trim()
   .transform((value) => {
-    // Remove common formatting characters.
     let phone = value.replace(/[\s()-]/g, '');
 
-    // Convert local format: 0912345678 → +251912345678
+    // 0912345678 -> +251912345678
     if (/^0[97]\d{8}$/.test(phone)) {
       phone = `+251${phone.slice(1)}`;
     }
 
-    // Convert international format with an extra zero:
-    // +2510912345678 → +251912345678
+    // +2510912345678 -> +251912345678
     if (/^\+?2510[97]\d{8}$/.test(phone)) {
       phone = `+251${phone.replace(/^\+?2510/, '')}`;
     }
 
-    // Convert international format without the plus:
-    // 251912345678 → +251912345678
+    // 251912345678 -> +251912345678
     if (/^251[97]\d{8}$/.test(phone)) {
       phone = `+${phone}`;
     }
 
-    // Convert national subscriber number: 912345678 → +251912345678
+    // 912345678 -> +251912345678
     if (/^[97]\d{8}$/.test(phone)) {
       phone = `+251${phone}`;
     }
@@ -90,6 +89,7 @@ const mobilePhoneSchema = z
       .regex(/^\+251[97]\d{8}$/, 'Enter a valid Ethiopian mobile number.'),
   );
 
+// Mobile registration: full name and phone required; email optional.
 export const mobileRegisterSchema = z
   .object({
     fullName: z
@@ -101,15 +101,24 @@ export const mobileRegisterSchema = z
     phone: mobilePhoneSchema,
 
     email: mobileEmailSchema,
-
-    password: registrationPasswordSchema,
   })
   .transform((data) => ({
     ...data,
     email: data.email || undefined,
   }));
 
-// Admin login: email remains required.
+// Mobile account recovery: existing full name and phone.
+export const mobileRecoverSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Full name must contain at least 2 characters.')
+    .max(150, 'Full name cannot exceed 150 characters.'),
+
+  phone: mobilePhoneSchema,
+});
+
+// Admin login: email and password required.
 export const loginSchema = z.object({
   email: z
     .string()
@@ -120,27 +129,7 @@ export const loginSchema = z.object({
   password: loginPasswordSchema,
 });
 
-// Mobile login: phone number only.
-export const mobileLoginSchema = z.object({
-  phone: mobilePhoneSchema,
-
-  password: loginPasswordSchema,
-});
-
-// Mobile password recovery.
-export const mobilePasswordResetSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .min(2, 'Full name must contain at least 2 characters.')
-    .max(150, 'Full name cannot exceed 150 characters.'),
-
-  phone: mobilePhoneSchema,
-
-  newPassword: resetPasswordSchemaValidation,
-});
-
-// Mobile profile update: full name and phone required; email optional.
+// Mobile profile update.
 export const mobileProfileUpdateSchema = z
   .object({
     fullName: z
@@ -158,13 +147,14 @@ export const mobileProfileUpdateSchema = z
     email: data.email || undefined,
   }));
 
+// Shared session validation.
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1, 'A refresh token is required.'),
 });
 
 export const logoutSchema = refreshSchema;
 
-// Existing email password recovery remains unchanged.
+// Admin email password recovery remains unchanged.
 export const forgotPasswordSchema = z.object({
   email: z
     .string()

@@ -114,7 +114,7 @@ function mapUser(row: {
   languages?: AuthLanguage[] | null;
 }): AuthUser {
   return {
-    id: row.id,
+    id: String(row.id),
     fullName: row.full_name,
     email: row.email ?? '',
     phoneNumber: row.phone_number ?? null,
@@ -152,50 +152,72 @@ async function insertRefreshSession(
   return String(result.rows[0].id);
 }
 
+function normalizePhone(phone: string): string {
+  return phone.trim().replace(/[\s()-]/g, '');
+}
+
+function validateMobileDetails(
+  fullName: string,
+  phone: string,
+): { fullName: string; phone: string } {
+  const normalizedName = fullName.trim();
+  const normalizedPhone = normalizePhone(phone);
+
+  if (normalizedName.length < 2 || normalizedName.length > 150) {
+    throw new AuthError('Full name must be between 2 and 150 characters.', 400);
+  }
+
+  if (!/^\+?[0-9]{7,20}$/.test(normalizedPhone)) {
+    throw new AuthError('Please provide a valid phone number.', 400);
+  }
+
+  return {
+    fullName: normalizedName,
+    phone: normalizedPhone,
+  };
+}
+
+function validateOptionalEmail(email?: string | null): string | null {
+  const normalizedEmail = email?.trim().toLowerCase() || null;
+
+  if (
+    normalizedEmail &&
+    (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+      normalizedEmail.length > 255)
+  ) {
+    throw new AuthError('Please provide a valid email address.', 400);
+  }
+
+  return normalizedEmail;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === '23505'
+  );
+}
+
 // ============================================================
 // FLUTTER MOBILE REGISTRATION
-// Full name, phone and password required. Email optional.
+// Full name and phone required. Email optional.
+// Creates the account and an authenticated refresh session.
 // ============================================================
 
 export async function registerMobileUser(input: {
   fullName: string;
   phone: string;
   email?: string;
-  password: string;
   userAgent?: string;
 }): Promise<AuthTokens> {
-  const fullName = input.fullName.trim();
-  const phone = input.phone.trim().replace(/[\s()-]/g, '');
-  const email = input.email?.trim().toLowerCase() || null;
+  const { fullName, phone } = validateMobileDetails(
+    input.fullName,
+    input.phone,
+  );
+  const email = validateOptionalEmail(input.email);
 
-  if (fullName.length < 2 || fullName.length > 150) {
-    throw new AuthError('Full name must be between 2 and 150 characters.', 400);
-  }
-
-  if (!/^\+?[0-9]{7,20}$/.test(phone)) {
-    throw new AuthError('Please provide a valid phone number.', 400);
-  }
-
-  if (
-    email &&
-    (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255)
-  ) {
-    throw new AuthError('Please provide a valid email address.', 400);
-  }
-
-  if (
-    input.password.length < 8 ||
-    Buffer.byteLength(input.password, 'utf8') > 72
-  ) {
-    throw new AuthError(
-      'Password must contain at least 8 characters and cannot exceed 72 UTF-8 bytes.',
-      400,
-    );
-  }
-
-  const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
-  const refreshToken = generateRefreshToken();
-  const tokenFamily = randomUUID();
   const client = await pool.connect();
 
   try {
@@ -210,7 +232,7 @@ export async function registerMobileUser(input: {
          role_id,
          account_type
        )
-       SELECT $1, $2, $3, $4, id, 'MOBILE'
+       SELECT $1, $2, $3, NULL, id, 'MOBILE'
        FROM roles
        WHERE name = 'USER'
        RETURNING
@@ -218,7 +240,7 @@ export async function registerMobileUser(input: {
          full_name,
          email,
          phone_number`,
-      [fullName, email, phone, passwordHash],
+      [fullName, email, phone],
     );
 
     if (userResult.rowCount !== 1) {
@@ -228,7 +250,13 @@ export async function registerMobileUser(input: {
     const user = mapUser({
       ...userResult.rows[0],
       role: 'USER',
+      languages: [],
     });
+
+    const refreshToken = generateRefreshToken();
+    const tokenFamily = randomUUID();
+
+    const authResponse = createAuthResponse(user, refreshToken);
 
     await insertRefreshSession(
       client,
@@ -240,22 +268,90 @@ export async function registerMobileUser(input: {
 
     await client.query('COMMIT');
 
-    return createAuthResponse(user, refreshToken);
+    return authResponse;
   } catch (error) {
     await client.query('ROLLBACK');
 
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    ) {
+    if (isUniqueViolation(error)) {
       throw new AuthError(
-        'An account with this phone number or email already exists.',
+        'An account with this phone number already exists. Use account recovery instead.',
         409,
       );
     }
 
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================================
+// FLUTTER MOBILE ACCOUNT RECOVERY
+// Matches existing full name and phone.
+// Never creates a new user.
+// Creates a new authenticated session for the existing user.
+// ============================================================
+
+export async function recoverMobileUser(input: {
+  fullName: string;
+  phone: string;
+  userAgent?: string;
+}): Promise<AuthTokens> {
+  const { fullName, phone } = validateMobileDetails(
+    input.fullName,
+    input.phone,
+  );
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const userResult = await client.query(
+      `SELECT
+         u.id::text AS id,
+         u.full_name,
+         u.email,
+         u.phone_number,
+         r.name AS role,
+         '[]'::json AS languages
+       FROM users u
+       INNER JOIN roles r ON r.id = u.role_id
+       WHERE u.phone_number = $1
+         AND LOWER(BTRIM(u.full_name)) = LOWER($2)
+         AND u.account_type = 'MOBILE'
+         AND r.name = 'USER'
+         AND u.status = 'ACTIVE'
+       FOR UPDATE OF u`,
+      [phone, fullName],
+    );
+
+    if (userResult.rowCount !== 1) {
+      throw new AuthError(
+        'No active account matches the provided full name and phone number.',
+        404,
+      );
+    }
+
+    const user = mapUser(userResult.rows[0]);
+    const refreshToken = generateRefreshToken();
+    const tokenFamily = randomUUID();
+
+    const authResponse = createAuthResponse(user, refreshToken);
+
+    await insertRefreshSession(
+      client,
+      user.id,
+      refreshToken,
+      tokenFamily,
+      input.userAgent,
+    );
+
+    await client.query('COMMIT');
+
+    return authResponse;
+  } catch (error) {
+    await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
@@ -334,12 +430,7 @@ export async function registerAdminApplicant(input: {
   } catch (error) {
     await client.query('ROLLBACK');
 
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    ) {
+    if (isUniqueViolation(error)) {
       throw new AuthError('An account with this email already exists.', 409);
     }
 
@@ -404,7 +495,7 @@ export async function loginUser(input: {
          )
      ) AS language_data ON TRUE
 
-     WHERE u.email = $1
+     WHERE LOWER(u.email) = $1
        AND u.account_type = 'ADMIN'`,
     [email],
   );
@@ -417,7 +508,7 @@ export async function loginUser(input: {
 
   const passwordMatches = await bcrypt.compare(
     input.password,
-    row.password_hash,
+    row.password_hash ?? '',
   );
 
   if (!passwordMatches) {
@@ -444,206 +535,11 @@ export async function loginUser(input: {
       input.userAgent,
     );
 
-    await client.query('COMMIT');
-
-    return createAuthResponse(user, refreshToken);
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-// ============================================================
-// FLUTTER MOBILE LOGIN
-// Phone number only. Only MOBILE / USER accounts.
-// ============================================================
-
-export async function loginMobileUser(input: {
-  phone: string;
-  password: string;
-  userAgent?: string;
-}): Promise<AuthTokens> {
-  const phone = input.phone.trim().replace(/[\s()-]/g, '');
-
-  if (!/^\+?[0-9]{7,20}$/.test(phone)) {
-    throw new AuthError('Please provide a valid phone number.', 400);
-  }
-
-  const result = await pool.query(
-    `SELECT
-       u.id::text AS id,
-       u.full_name,
-       u.email,
-       u.phone_number,
-       u.password_hash,
-       u.status,
-       r.name AS role,
-       COALESCE(language_data.languages, '[]'::json) AS languages
-     FROM users u
-     INNER JOIN roles r ON r.id = u.role_id
-
-     LEFT JOIN LATERAL (
-       SELECT
-         json_agg(
-           json_build_object(
-             'id', l.id::text,
-             'name', l.name,
-             'code', l.code
-           )
-           ORDER BY l.name
-         ) AS languages
-       FROM languages l
-       WHERE r.name IN ('LANGUAGE_ADMIN', 'MINOR_ADMIN')
-         AND l.is_active = TRUE
-         AND l.code IN ('am', 'om')
-         AND (
-           EXISTS (
-             SELECT 1
-             FROM language_admins la
-             WHERE la.user_id = u.id
-               AND la.language_id = l.id
-           )
-           OR
-           EXISTS (
-             SELECT 1
-             FROM minor_admins ma
-             WHERE ma.user_id = u.id
-               AND ma.language_id = l.id
-           )
-         )
-     ) AS language_data ON TRUE
-
-     WHERE u.phone_number = $1
-       AND u.account_type = 'MOBILE'
-       AND r.name = 'USER'`,
-    [phone],
-  );
-
-  if (result.rowCount !== 1) {
-    throw new AuthError('Invalid phone number or password.', 401);
-  }
-
-  const row = result.rows[0];
-
-  const passwordMatches = await bcrypt.compare(
-    input.password,
-    row.password_hash,
-  );
-
-  if (!passwordMatches) {
-    throw new AuthError('Invalid phone number or password.', 401);
-  }
-
-  if (row.status !== 'ACTIVE') {
-    throw new AuthError('This account is not active.', 403);
-  }
-
-  const user = mapUser(row);
-  const refreshToken = generateRefreshToken();
-  const tokenFamily = randomUUID();
-  const client = await pool.connect();
-
-  try {
-    await client.query('BEGIN');
-
-    await insertRefreshSession(
-      client,
-      user.id,
-      refreshToken,
-      tokenFamily,
-      input.userAgent,
-    );
+    const authResponse = createAuthResponse(user, refreshToken);
 
     await client.query('COMMIT');
 
-    return createAuthResponse(user, refreshToken);
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-// ============================================================
-// FLUTTER MOBILE PASSWORD RECOVERY
-// Matches existing full name and phone number.
-// Does not create a new account.
-// ============================================================
-
-export async function resetMobileUserPassword(input: {
-  fullName: string;
-  phone: string;
-  newPassword: string;
-}): Promise<void> {
-  const fullName = input.fullName.trim();
-  const phone = input.phone.trim().replace(/[\s()-]/g, '');
-
-  if (fullName.length < 2 || fullName.length > 150) {
-    throw new AuthError('Please provide a valid full name.', 400);
-  }
-
-  if (!/^\+?[0-9]{7,20}$/.test(phone)) {
-    throw new AuthError('Please provide a valid phone number.', 400);
-  }
-
-  if (
-    input.newPassword.length < 8 ||
-    Buffer.byteLength(input.newPassword, 'utf8') > 72
-  ) {
-    throw new AuthError(
-      'Password must contain at least 8 characters and cannot exceed 72 UTF-8 bytes.',
-      400,
-    );
-  }
-
-  const passwordHash = await bcrypt.hash(input.newPassword, SALT_ROUNDS);
-  const client = await pool.connect();
-
-  try {
-    await client.query('BEGIN');
-
-    const userResult = await client.query(
-      `SELECT u.id
-       FROM users u
-       INNER JOIN roles r ON r.id = u.role_id
-       WHERE u.phone_number = $1
-         AND LOWER(BTRIM(u.full_name)) = LOWER($2)
-         AND u.account_type = 'MOBILE'
-         AND r.name = 'USER'
-         AND u.status = 'ACTIVE'
-       FOR UPDATE OF u`,
-      [phone, fullName],
-    );
-
-    if (userResult.rowCount !== 1) {
-      throw new AuthError(
-        'The provided name and phone number do not match an active account.',
-        400,
-      );
-    }
-
-    const userId = userResult.rows[0].id;
-
-    await client.query(
-      `UPDATE users
-       SET password_hash = $1
-       WHERE id = $2`,
-      [passwordHash, userId],
-    );
-
-    await client.query(
-      `UPDATE refresh_token_sessions
-       SET revoked_at = COALESCE(revoked_at, NOW()),
-           revocation_reason = 'LOGOUT'
-       WHERE user_id = $1
-         AND revoked_at IS NULL`,
-      [userId],
-    );
-
-    await client.query('COMMIT');
+    return authResponse;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -665,24 +561,11 @@ export async function updateMobileUserProfile(
     email?: string | null;
   },
 ): Promise<AuthUser> {
-  const fullName = input.fullName.trim();
-  const phone = input.phone.trim().replace(/[\s()-]/g, '');
-  const email = input.email?.trim().toLowerCase() || null;
-
-  if (fullName.length < 2 || fullName.length > 150) {
-    throw new AuthError('Full name must be between 2 and 150 characters.', 400);
-  }
-
-  if (!/^\+?[0-9]{7,20}$/.test(phone)) {
-    throw new AuthError('Please provide a valid phone number.', 400);
-  }
-
-  if (
-    email &&
-    (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255)
-  ) {
-    throw new AuthError('Please provide a valid email address.', 400);
-  }
+  const { fullName, phone } = validateMobileDetails(
+    input.fullName,
+    input.phone,
+  );
+  const email = validateOptionalEmail(input.email);
 
   try {
     const result = await pool.query(
@@ -720,12 +603,7 @@ export async function updateMobileUserProfile(
       throw error;
     }
 
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    ) {
+    if (isUniqueViolation(error)) {
       throw new AuthError(
         'This phone number or email address is already used by another account.',
         409,
@@ -785,7 +663,7 @@ export async function refreshUserSession(
         );
 
         failure = new AuthError(
-          'Refresh token reuse detected. Please log in again.',
+          'Refresh token reuse detected. Please recover or log in again.',
           401,
         );
       } else if (new Date(session.expires_at).getTime() <= Date.now()) {

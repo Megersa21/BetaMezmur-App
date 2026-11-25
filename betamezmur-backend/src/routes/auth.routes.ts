@@ -2,10 +2,9 @@ import { Router } from 'express';
 
 import {
   mobileRegister,
+  mobileRecover,
   adminRegister,
   login,
-  mobileLogin,
-  mobilePasswordReset,
   adminLogin,
   refresh,
   logout,
@@ -30,29 +29,24 @@ import {
 
 const router = Router();
 
-// Admin email-based login
+// Admin authentication
 router.post('/login', loginRateLimiter, login);
 router.post('/admin/register', registerRateLimiter, adminRegister);
 router.post('/admin/login', loginRateLimiter, adminLogin);
 
-// Flutter mobile authentication
+// Mobile authentication
 router.post('/mobile/register', registerRateLimiter, mobileRegister);
-router.post('/mobile/login', loginRateLimiter, mobileLogin);
-router.post(
-  '/mobile/reset-password',
-  forgotPasswordRateLimiter,
-  mobilePasswordReset,
-);
+router.post('/mobile/recover', loginRateLimiter, mobileRecover);
 
-// Shared session routes
+// Shared session management
 router.post('/refresh', refreshRateLimiter, refresh);
 router.post('/logout', logout);
 
-// Admin password recovery
+// Admin password recovery remains unchanged
 router.post('/forgot-password', forgotPasswordRateLimiter, forgotPassword);
 router.post('/reset-password', resetPasswordRateLimiter, resetPassword);
 
-// Protected profile routes
+// Authenticated user endpoints
 router.get('/me', authenticate, me);
 router.put('/mobile/profile', authenticate, updateMobileProfile);
 
