@@ -21,6 +21,12 @@ const pool = new Pool({
         password: process.env.DB_PASSWORD,
       }),
 
+  // Set the public schema whenever a new connection is established.
+  // This is compatible with Neon pooler connections.
+  onConnect: async (client) => {
+    await client.query('SET search_path TO public');
+  },
+
   // Require certificate-verified TLS for hosted and production connections.
   ssl:
     databaseUrl || isProduction
