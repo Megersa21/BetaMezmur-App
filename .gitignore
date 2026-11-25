@@ -75,3 +75,10 @@ betamezmur-admin/node_modules/
 betamezmur-admin/dist/
 betamezmur-admin/.vite/
 betamezmur-admin/npm-debug.log*
+# Android release signing - NEVER commit these files
+/android/key.properties
+/android/app/*.jks
+/android/app/*.keystore
+
+# Local release APKs
+/BetaMezmur-Release/
