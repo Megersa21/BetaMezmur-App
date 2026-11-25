@@ -1,3 +1,4 @@
+
 import 'package:dio/dio.dart';
 
 class ContentApiClient {
@@ -6,7 +7,7 @@ class ContentApiClient {
           dio ??
           Dio(
             BaseOptions(
-              baseUrl: 'http://localhost:5000/api',
+              baseUrl: 'https://betamezmur-app.onrender.com/api',
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 30),
               headers: {'Accept': 'application/json'},
@@ -29,3 +30,4 @@ class ContentApiClient {
     return Map<String, dynamic>.from(response.data as Map);
   }
 }
+

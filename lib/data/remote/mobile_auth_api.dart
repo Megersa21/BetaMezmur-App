@@ -1,4 +1,5 @@
-﻿import 'package:dio/dio.dart';
+
+import 'package:dio/dio.dart';
 
 class MobileAuthApi {
   MobileAuthApi({Dio? dio})
@@ -6,7 +7,7 @@ class MobileAuthApi {
           dio ??
           Dio(
             BaseOptions(
-              baseUrl: 'http://localhost:5000/api',
+              baseUrl: 'https://betamezmur-app.onrender.com/api',
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 15),
               headers: {
@@ -155,3 +156,4 @@ class MobileAuthApi {
     return 'Something went wrong. Please try again.';
   }
 }
+
