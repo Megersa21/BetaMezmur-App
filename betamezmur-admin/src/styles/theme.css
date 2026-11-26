@@ -1025,3 +1025,60 @@ html[data-theme='dark'] .danger-button:hover:not(:disabled) {
   background: #e04756;
   color: #ffffff;
 }
+
+/* Mobile three-dot menu — dark mode */
+html[data-theme='dark'] .mobile-more-button {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .mobile-more-button:hover {
+  background: #443650;
+  border-color: #80649f;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .mobile-more-dropdown {
+  background: #211c29;
+  border-color: #51445e;
+  color: #eee9f5;
+}
+
+html[data-theme='dark'] .mobile-more-heading {
+  color: #f5efff;
+  border-bottom-color: #51445e;
+}
+
+html[data-theme='dark'] .mobile-option-field span {
+  color: #d9d0e3;
+}
+
+html[data-theme='dark'] .mobile-more-dropdown select {
+  background: #2b2435;
+  border-color: #51445e;
+  color: #f1ebf8;
+}
+
+html[data-theme='dark'] .mobile-more-dropdown select option {
+  background: #2b2435;
+  color: #f1ebf8;
+}
+
+/* Mobile logout button — dark mode */
+html[data-theme='dark'] .mobile-more-dropdown .mobile-logout-button {
+  background: #48252e;
+  border: 1px solid #713541;
+  color: #ffb8c2;
+}
+
+html[data-theme='dark'] .mobile-more-dropdown .mobile-logout-button:hover {
+  background: #5a2d38;
+  border-color: #914653;
+  color: #ffd1d7;
+}
+
+html[data-theme='dark'] .mobile-more-dropdown .mobile-logout-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
