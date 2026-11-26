@@ -1,5 +1,6 @@
 ﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../data/remote/mobile_auth_api.dart';
 
@@ -36,7 +37,6 @@ class UserAuthState {
     bool? hasSeenWelcome,
     String? fullName,
     String? phoneNumber,
-
     String? email,
     bool clearEmail = false,
     String? accessToken,
@@ -77,6 +77,7 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
   static const String _refreshTokenKey = 'auth_refresh_token';
 
   final MobileAuthApi _api = MobileAuthApi();
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
   @override
   UserAuthState build() {
@@ -88,10 +89,41 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      if (!ref.mounted) return;
+      // Read tokens from secure storage first.
+      var accessToken = await _secureStorage.read(key: _accessTokenKey);
 
-      final accessToken = prefs.getString(_accessTokenKey);
-      final refreshToken = prefs.getString(_refreshTokenKey);
+      var refreshToken = await _secureStorage.read(key: _refreshTokenKey);
+
+      // Migrate tokens saved by the previous app version.
+      if (accessToken == null || refreshToken == null) {
+        final oldAccessToken = prefs.getString(_accessTokenKey);
+        final oldRefreshToken = prefs.getString(_refreshTokenKey);
+
+        if ((accessToken == null || accessToken.isEmpty) &&
+            oldAccessToken != null &&
+            oldAccessToken.isNotEmpty) {
+          accessToken = oldAccessToken;
+          await _secureStorage.write(
+            key: _accessTokenKey,
+            value: oldAccessToken,
+          );
+        }
+
+        if ((refreshToken == null || refreshToken.isEmpty) &&
+            oldRefreshToken != null &&
+            oldRefreshToken.isNotEmpty) {
+          refreshToken = oldRefreshToken;
+          await _secureStorage.write(
+            key: _refreshTokenKey,
+            value: oldRefreshToken,
+          );
+        }
+
+        await prefs.remove(_accessTokenKey);
+        await prefs.remove(_refreshTokenKey);
+      }
+
+      if (!ref.mounted) return;
 
       final isSignedIn =
           accessToken != null &&
@@ -107,8 +139,8 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
         fullName: prefs.getString(_fullNameKey),
         phoneNumber: prefs.getString(_phoneKey),
         email: prefs.getString(_emailKey),
-        accessToken: accessToken,
-        refreshToken: refreshToken,
+        accessToken: isSignedIn ? accessToken : null,
+        refreshToken: isSignedIn ? refreshToken : null,
       );
     } catch (error) {
       if (!ref.mounted) return;
@@ -120,73 +152,31 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
     }
   }
 
+  // Password-free mobile registration.
   Future<void> registerMobileUser({
     required String fullName,
     required String phone,
-    required String password,
     String? email,
   }) async {
     await _authenticate(
-      request: () => _api.register(
-        fullName: fullName,
-        phone: phone,
-        password: password,
-        email: email,
-      ),
+      request: () =>
+          _api.register(fullName: fullName, phone: phone, email: email),
       fullName: fullName,
       phone: phone,
       email: email,
     );
   }
 
-  Future<void> loginMobileUser({
-    required String phone,
-    required String password,
-  }) async {
-    await _authenticate(
-      request: () => _api.login(phone: phone, password: password),
-      phone: phone,
-    );
-  }
-
-  Future<void> resetMobileUserPassword({
+  // Account recovery also creates an authenticated session.
+  Future<void> recoverMobileUser({
     required String fullName,
     required String phone,
-    required String newPassword,
   }) async {
-    state = state.copyWith(clearRegistrationError: true);
-
-    try {
-      final response = await _api.resetPassword(
-        fullName: fullName,
-        phone: phone,
-        newPassword: newPassword,
-      );
-
-      if (response['success'] != true) {
-        throw Exception(
-          response['message'] ?? 'Unable to reset your password.',
-        );
-      }
-
-      // If a session exists locally, clear it because the backend
-      // has revoked the user's existing refresh-token sessions.
-      if (state.isSignedIn) {
-        await _clearSession();
-      }
-
-      if (!ref.mounted) return;
-
-      state = state.copyWith(clearRegistrationError: true);
-    } catch (error) {
-      if (ref.mounted) {
-        state = state.copyWith(
-          registrationError: error.toString().replaceFirst('Exception: ', ''),
-        );
-      }
-
-      rethrow;
-    }
+    await _authenticate(
+      request: () => _api.recover(fullName: fullName, phone: phone),
+      fullName: fullName,
+      phone: phone,
+    );
   }
 
   Future<void> _authenticate({
@@ -223,15 +213,29 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
           ? Map<String, dynamic>.from(userData)
           : <String, dynamic>{};
 
-      final savedFullName = user['fullName'] as String? ?? fullName;
-      final savedPhone = user['phoneNumber'] as String? ?? phone;
-      final savedEmail = user['email'] as String? ?? email;
+      final savedFullName = user['fullName'] is String
+          ? user['fullName'] as String
+          : fullName;
+
+      final savedPhone = user['phoneNumber'] is String
+          ? user['phoneNumber'] as String
+          : phone;
+
+      final returnedEmail = user['email'] is String
+          ? (user['email'] as String).trim()
+          : email?.trim() ?? '';
+
+      final savedEmail = returnedEmail.isEmpty ? null : returnedEmail;
 
       final prefs = await SharedPreferences.getInstance();
 
+      // Store authentication tokens securely.
+      await _secureStorage.write(key: _accessTokenKey, value: accessToken);
+
+      await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+
+      // Store only non-sensitive profile information here.
       await prefs.setBool(_registeredKey, true);
-      await prefs.setString(_accessTokenKey, accessToken);
-      await prefs.setString(_refreshTokenKey, refreshToken);
 
       if (savedFullName != null) {
         await prefs.setString(_fullNameKey, savedFullName);
@@ -239,7 +243,7 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
 
       await prefs.setString(_phoneKey, savedPhone);
 
-      if (savedEmail != null && savedEmail.isNotEmpty) {
+      if (savedEmail != null) {
         await prefs.setString(_emailKey, savedEmail);
       } else {
         await prefs.remove(_emailKey);
@@ -278,7 +282,7 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
     final accessToken = state.accessToken;
 
     if (!state.isSignedIn || accessToken == null || accessToken.isEmpty) {
-      throw Exception('Please log in again to update your profile.');
+      throw Exception('Please recover your account again.');
     }
 
     state = state.copyWith(clearRegistrationError: true);
@@ -298,6 +302,7 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
       }
 
       final data = Map<String, dynamic>.from(response['data'] as Map);
+
       final userData = data['user'];
 
       if (userData is! Map) {
@@ -350,7 +355,7 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
     final token = state.refreshToken;
 
     if (token == null || token.isEmpty) {
-      throw Exception('Please log in again.');
+      throw Exception('Please recover your account again.');
     }
 
     try {
@@ -372,10 +377,9 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
         throw Exception('The server returned an invalid session.');
       }
 
-      final prefs = await SharedPreferences.getInstance();
+      await _secureStorage.write(key: _accessTokenKey, value: accessToken);
 
-      await prefs.setString(_accessTokenKey, accessToken);
-      await prefs.setString(_refreshTokenKey, refreshToken);
+      await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
 
       if (!ref.mounted) return;
 
@@ -398,8 +402,7 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
         await _api.logout(token);
       }
     } finally {
-      // Preserve registration information.
-      // Only the authentication session is cleared.
+      // Keep the user's registration and profile information.
       await _clearSession();
     }
   }
@@ -407,6 +410,10 @@ class AuthDemoNotifier extends Notifier<UserAuthState> {
   Future<void> _clearSession({bool clearRegistration = false}) async {
     final prefs = await SharedPreferences.getInstance();
 
+    await _secureStorage.delete(key: _accessTokenKey);
+    await _secureStorage.delete(key: _refreshTokenKey);
+
+    // Also remove old token copies from SharedPreferences.
     await prefs.remove(_accessTokenKey);
     await prefs.remove(_refreshTokenKey);
 

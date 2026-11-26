@@ -1,5 +1,4 @@
-
-import 'package:dio/dio.dart';
+﻿import 'package:dio/dio.dart';
 
 class MobileAuthApi {
   MobileAuthApi({Dio? dio})
@@ -22,7 +21,6 @@ class MobileAuthApi {
   Future<Map<String, dynamic>> register({
     required String fullName,
     required String phone,
-    required String password,
     String? email,
   }) async {
     try {
@@ -31,7 +29,6 @@ class MobileAuthApi {
         data: {
           'fullName': fullName.trim(),
           'phone': phone.trim(),
-          'password': password,
           if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
         },
       );
@@ -42,35 +39,14 @@ class MobileAuthApi {
     }
   }
 
-  Future<Map<String, dynamic>> login({
-    required String phone,
-    required String password,
-  }) async {
-    try {
-      final response = await _dio.post(
-        '/auth/mobile/login',
-        data: {'phone': phone.trim(), 'password': password},
-      );
-
-      return Map<String, dynamic>.from(response.data as Map);
-    } on DioException catch (error) {
-      throw _getErrorMessage(error);
-    }
-  }
-
-  Future<Map<String, dynamic>> resetPassword({
+  Future<Map<String, dynamic>> recover({
     required String fullName,
     required String phone,
-    required String newPassword,
   }) async {
     try {
       final response = await _dio.post(
-        '/auth/mobile/reset-password',
-        data: {
-          'fullName': fullName.trim(),
-          'phone': phone.trim(),
-          'newPassword': newPassword,
-        },
+        '/auth/mobile/recover',
+        data: {'fullName': fullName.trim(), 'phone': phone.trim()},
       );
 
       return Map<String, dynamic>.from(response.data as Map);
@@ -146,14 +122,13 @@ class MobileAuthApi {
 
     if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.receiveTimeout) {
-      return 'The connection timed out. Please try again.';
+      return 'Connection timed out.';
     }
 
     if (error.type == DioExceptionType.connectionError) {
-      return 'Cannot connect to the server. Please check your connection.';
+      return 'Unable to connect to the server.';
     }
 
-    return 'Something went wrong. Please try again.';
+    return 'Something went wrong.';
   }
 }
-
