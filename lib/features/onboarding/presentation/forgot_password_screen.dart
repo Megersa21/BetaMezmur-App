@@ -18,29 +18,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
 
   bool _isSubmitting = false;
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
 
   @override
   void dispose() {
     _fullNameController.dispose();
     _phoneController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
     super.dispose();
   }
 
   String? _validateFullName(String? value, bool isOromo) {
-    final name = value?.trim() ?? '';
-
-    if (name.length < 2) {
+    if ((value?.trim() ?? '').length < 2) {
       return isOromo ? 'Maqaa guutuu sirrii galchi.' : 'ትክክለኛ ሙሉ ስም ያስገቡ።';
     }
-
     return null;
   }
 
@@ -62,25 +53,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     return null;
   }
 
-  String? _validatePassword(String? value, bool isOromo) {
-    if (value == null || value.length < 8) {
-      return isOromo
-          ? 'Jecha iccitii yoo xiqqaate arfan lama qabaachuu qaba.'
-          : 'የይለፍ ቃል ቢያንስ 8 ቁምፊዎች ሊኖሩት ይገባል።';
-    }
-
-    return null;
-  }
-
-  String? _validateConfirmation(String? value, bool isOromo) {
-    if (value != _passwordController.text) {
-      return isOromo ? 'Jecha iccitiiwwan wal hin siman.' : 'የይለፍ ቃሎቹ አይዛመዱም።';
-    }
-
-    return null;
-  }
-
-  Future<void> _resetPassword(bool isOromo) async {
+  Future<void> _recoverAccount(bool isOromo) async {
     if (_isSubmitting) return;
 
     FocusScope.of(context).unfocus();
@@ -92,10 +65,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     try {
       await ref
           .read(authDemoProvider.notifier)
-          .resetMobileUserPassword(
+          .recoverMobileUser(
             fullName: _fullNameController.text.trim(),
             phone: _phoneController.text.trim(),
-            newPassword: _passwordController.text,
           );
 
       if (!mounted) return;
@@ -104,20 +76,25 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         SnackBar(
           content: Text(
             isOromo
-                ? 'Jecha iccitii milkaa’inaan jijjiirame. Maaloo seeni.'
-                : 'የይለፍ ቃልዎ በተሳካ ሁኔታ ተቀይሯል። እባክዎ ይግቡ።',
+                ? 'Herregni kee milkaa’inaan banameera.'
+                : 'መለያዎ በተሳካ ሁኔታ ተመልሷል።',
           ),
           behavior: SnackBarBehavior.floating,
         ),
       );
 
-      context.go('/login');
-    } catch (error) {
+      // Recovery creates an authenticated session.
+      context.go('/welcome');
+    } catch (_) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(
+            isOromo
+                ? 'Herrega hin argamne. Maqaa fi lakkoofsa bilbilaa kee mirkaneessi.'
+                : 'መለያው አልተገኘም። ሙሉ ስምዎንና ስልክ ቁጥርዎን ያረጋግጡ።',
+          ),
           backgroundColor: Theme.of(context).colorScheme.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -133,12 +110,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     required String label,
     required IconData icon,
     required ColorScheme colors,
-    Widget? suffixIcon,
   }) {
     return InputDecoration(
       labelText: label,
       prefixIcon: Icon(icon),
-      suffixIcon: suffixIcon,
       filled: true,
       fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.35),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -162,18 +137,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          isOromo ? 'Jecha iccitii jijjiiri' : 'የይለፍ ቃል ይቀይሩ',
+          isOromo ? 'Herrega deebisanii argachuu' : 'መለያን መልሶ ማግኘት',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
           TextButton.icon(
-            onPressed: () {
-              ref
-                  .read(languageProvider.notifier)
-                  .changeLanguage(
-                    isOromo ? AppLanguage.amharic : AppLanguage.oromo,
-                  );
-            },
+            onPressed: _isSubmitting
+                ? null
+                : () {
+                    ref
+                        .read(languageProvider.notifier)
+                        .changeLanguage(
+                          isOromo ? AppLanguage.amharic : AppLanguage.oromo,
+                        );
+                  },
             icon: const Icon(Icons.language_rounded),
             label: Text(isOromo ? 'አማርኛ' : 'Afaan Oromoo'),
           ),
@@ -200,15 +177,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Icon(
-                          Icons.lock_reset_rounded,
+                          Icons.account_circle_outlined,
                           size: 65,
                           color: colors.primary,
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          isOromo
-                              ? 'Jecha iccitii haaraa uumi'
-                              : 'አዲስ የይለፍ ቃል ይፍጠሩ',
+                          isOromo ? 'Herrega kee deebifadhu' : 'መለያዎን መልሰው ያግኙ',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(fontWeight: FontWeight.bold),
@@ -216,8 +191,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         const SizedBox(height: 10),
                         Text(
                           isOromo
-                              ? 'Maqaa fi lakkoofsa bilbilaa herrega kee irratti galmaa’e galchi.'
-                              : 'በመለያዎ ላይ የተመዘገበውን ሙሉ ስምና ስልክ ቁጥር ያስገቡ።',
+                              ? 'Maqaa guutuu fi lakkoofsa bilbilaa yeroo galmaa’uutti fayyadamte galchi.'
+                              : 'ሲመዘገቡ የተጠቀሙትን ሙሉ ስምና ስልክ ቁጥር ያስገቡ።',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: colors.onSurfaceVariant,
@@ -225,7 +200,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ),
                         ),
                         const SizedBox(height: 22),
-
                         TextFormField(
                           controller: _fullNameController,
                           enabled: !_isSubmitting,
@@ -239,7 +213,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                               _validateFullName(value, isOromo),
                         ),
                         const SizedBox(height: 14),
-
                         TextFormField(
                           controller: _phoneController,
                           enabled: !_isSubmitting,
@@ -251,71 +224,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ),
                           validator: (value) => _validatePhone(value, isOromo),
                         ),
-                        const SizedBox(height: 14),
-
-                        TextFormField(
-                          controller: _passwordController,
-                          enabled: !_isSubmitting,
-                          obscureText: _obscurePassword,
-                          decoration: _decoration(
-                            label: isOromo
-                                ? 'Jecha iccitii haaraa'
-                                : 'አዲስ የይለፍ ቃል',
-                            icon: Icons.lock_outline,
-                            colors: colors,
-                            suffixIcon: IconButton(
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                            ),
-                          ),
-                          validator: (value) =>
-                              _validatePassword(value, isOromo),
-                        ),
-                        const SizedBox(height: 14),
-
-                        TextFormField(
-                          controller: _confirmPasswordController,
-                          enabled: !_isSubmitting,
-                          obscureText: _obscureConfirmPassword,
-                          decoration: _decoration(
-                            label: isOromo
-                                ? 'Jecha iccitii irra deebi’i'
-                                : 'የይለፍ ቃል ያረጋግጡ',
-                            icon: Icons.lock_person_outlined,
-                            colors: colors,
-                            suffixIcon: IconButton(
-                              onPressed: () {
-                                setState(() {
-                                  _obscureConfirmPassword =
-                                      !_obscureConfirmPassword;
-                                });
-                              },
-                              icon: Icon(
-                                _obscureConfirmPassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                            ),
-                          ),
-                          validator: (value) =>
-                              _validateConfirmation(value, isOromo),
-                        ),
                         const SizedBox(height: 22),
-
                         SizedBox(
                           height: 48,
                           child: FilledButton(
                             onPressed: _isSubmitting
                                 ? null
-                                : () => _resetPassword(isOromo),
+                                : () => _recoverAccount(isOromo),
                             child: _isSubmitting
                                 ? const SizedBox(
                                     width: 22,
@@ -326,8 +241,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                   )
                                 : Text(
                                     isOromo
-                                        ? 'Jecha iccitii jijjiiri'
-                                        : 'የይለፍ ቃል ቀይር',
+                                        ? 'Herrega deebifadhu'
+                                        : 'መለያዬን መልስ',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -335,15 +250,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-
                         TextButton(
                           onPressed: _isSubmitting
                               ? null
-                              : () => context.go('/login'),
+                              : () => context.go('/register'),
                           child: Text(
                             isOromo
-                                ? 'Gara seensaatti deebi’i'
-                                : 'ወደ መግቢያ ተመለስ',
+                                ? 'Gara galmee haaraa deebi’i'
+                                : 'ወደ አዲስ ምዝገባ ተመለስ',
                           ),
                         ),
                       ],

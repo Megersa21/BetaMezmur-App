@@ -211,7 +211,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                                     const SizedBox(height: 12),
                                     Text(
                                       isOromo
-                                          ? '«Faarfannaa fi galataan, faaruu hafuuraatiinis garaa keessaniin Waaqayyoof faarfadhaa.»'
+                                          ? '«Faarfannaa fi galataan, faaruu hafuuraatiinis laphee keessaniin Waaqayyoof faarfadhaa.»'
                                           : '«በመዝሙርና በዝማሬ በመንፈሳዊም ቅኔ እርስ በርሳችሁ ተነጋገሩ፤ ለጌታ በልባችሁ ተቀኙና ዘምሩ።»',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(

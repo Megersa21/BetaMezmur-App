@@ -24,10 +24,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
   final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
 
   bool _isRegistering = false;
-  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -41,9 +39,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      final auth = ref.read(authDemoProvider);
-
-      if (auth.isSignedIn) {
+      if (ref.read(authDemoProvider).isSignedIn) {
         context.go('/welcome');
       }
     });
@@ -55,7 +51,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
     _fullNameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
-    _passwordController.dispose();
     super.dispose();
   }
 
@@ -77,18 +72,15 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
             email: _emailController.text.trim().isEmpty
                 ? null
                 : _emailController.text.trim(),
-            password: _passwordController.text,
           );
 
       if (!mounted) return;
 
-      final auth = ref.read(authDemoProvider);
-
-      if (auth.isSignedIn) {
+      if (ref.read(authDemoProvider).isSignedIn) {
         context.go('/welcome');
       }
     } catch (_) {
-      // The provider stores the error for display on this screen.
+      // A translated error message is displayed below.
     } finally {
       if (mounted) {
         setState(() => _isRegistering = false);
@@ -97,13 +89,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
   }
 
   String? _validateFullName(String? value, bool isOromo) {
-    final fullName = value?.trim() ?? '';
+    final name = value?.trim() ?? '';
 
-    if (fullName.isEmpty) {
+    if (name.isEmpty) {
       return isOromo ? 'Maqaan guutuun barbaachisaadha.' : 'ሙሉ ስም ያስፈልጋል።';
     }
 
-    if (fullName.length < 3) {
+    if (name.length < 3) {
       return isOromo
           ? 'Maqaan guutuun yoo xiqqaate qubee 3 qabaachuu qaba.'
           : 'ሙሉ ስም ቢያንስ 3 ፊደላት መያዝ አለበት።';
@@ -142,49 +134,16 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
     return null;
   }
 
-  String? _validatePassword(String? value, bool isOromo) {
-    final password = value ?? '';
-
-    if (password.isEmpty) {
-      return isOromo ? 'Jecha iccitii barbaachisaadha.' : 'የይለፍ ቃል ያስፈልጋል።';
-    }
-
-    if (password.length < 8) {
-      return isOromo
-          ? 'Jecha iccitii yoo xiqqaate qubee 8 qabaachuu qaba.'
-          : 'የይለፍ ቃሉ ቢያንስ 8 ቁምፊዎች ሊኖሩት ይገባል።';
-    }
-
-    if (utf8Length(password) > 72) {
-      return isOromo
-          ? 'Jecha iccitii baay\'ee dheeraa dha.'
-          : 'የይለፍ ቃሉ ከ72 UTF-8 ባይቶች መብለጥ የለበትም።';
-    }
-
-    return null;
-  }
-
-  int utf8Length(String value) {
-    return value.runes.fold(0, (total, rune) {
-      if (rune <= 0x7F) return total + 1;
-      if (rune <= 0x7FF) return total + 2;
-      if (rune <= 0xFFFF) return total + 3;
-      return total + 4;
-    });
-  }
-
   InputDecoration _inputDecoration({
     required String label,
     required IconData icon,
     required ColorScheme colors,
     String? hint,
-    Widget? suffixIcon,
   }) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
       prefixIcon: Icon(icon),
-      suffixIcon: suffixIcon,
       filled: true,
       fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.35),
       border: OutlineInputBorder(
@@ -227,13 +186,17 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
         ),
         actions: [
           TextButton.icon(
-            onPressed: () {
-              final newLanguage = isOromo
-                  ? AppLanguage.amharic
-                  : AppLanguage.oromo;
+            onPressed: isLoading
+                ? null
+                : () {
+                    final newLanguage = isOromo
+                        ? AppLanguage.amharic
+                        : AppLanguage.oromo;
 
-              ref.read(languageProvider.notifier).changeLanguage(newLanguage);
-            },
+                    ref
+                        .read(languageProvider.notifier)
+                        .changeLanguage(newLanguage);
+                  },
             icon: const Icon(Icons.language_rounded),
             label: Text(isOromo ? 'አማርኛ' : 'Afaan Oromoo'),
           ),
@@ -262,13 +225,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
-                  vertical: 4,
+                  vertical: 12,
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 430),
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: colors.surface.withValues(alpha: 0.96),
                       borderRadius: BorderRadius.circular(26),
@@ -286,8 +249,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                       child: Column(
                         children: [
                           Container(
-                            width: 64,
-                            height: 64,
+                            width: 68,
+                            height: 68,
                             decoration: BoxDecoration(
                               color: colors.primaryContainer,
                               shape: BoxShape.circle,
@@ -301,11 +264,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                             ),
                             child: Icon(
                               Icons.auto_stories_rounded,
-                              size: 45,
+                              size: 43,
                               color: colors.primary,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 10),
                           Text(
                             'BetaMezmur',
                             textAlign: TextAlign.center,
@@ -315,10 +278,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                                   color: colors.onSurface,
                                 ),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 8),
                           Text(
                             isOromo
-                                ? 'Galmee keessan uumuuf odeeffannoo armaan gadii guuta.'
+                                ? 'Herrega keessan uumuuf odeeffannoo armaan gadii guutaa.'
                                 : 'መለያዎን ለመፍጠር ከታች ያሉትን መረጃዎች ያስገቡ።',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -327,9 +290,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                               color: colors.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 22),
 
-                          // Full name
                           TextFormField(
                             controller: _fullNameController,
                             enabled: !isLoading,
@@ -343,9 +305,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                             validator: (value) =>
                                 _validateFullName(value, isOromo),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 14),
 
-                          // Phone number
                           TextFormField(
                             controller: _phoneController,
                             enabled: !isLoading,
@@ -367,9 +328,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                             validator: (value) =>
                                 _validatePhone(value, isOromo),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
 
-                          // Optional email
                           TextFormField(
                             controller: _emailController,
                             enabled: !isLoading,
@@ -385,39 +345,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                             validator: (value) =>
                                 _validateEmail(value, isOromo),
                           ),
-                          const SizedBox(height: 16),
-
-                          // Password
-                          TextFormField(
-                            controller: _passwordController,
-                            enabled: !isLoading,
-                            obscureText: _obscurePassword,
-                            autofillHints: const [AutofillHints.newPassword],
-                            decoration: _inputDecoration(
-                              label: isOromo ? 'Jecha iccitii' : 'የይለፍ ቃል',
-                              icon: Icons.lock_outline_rounded,
-                              colors: colors,
-                              suffixIcon: IconButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _obscurePassword = !_obscurePassword;
-                                  });
-                                },
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                ),
-                              ),
-                            ),
-                            validator: (value) =>
-                                _validatePassword(value, isOromo),
-                          ),
-
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 14),
 
                           if (user.registrationError != null) ...[
-                            const SizedBox(height: 18),
                             Container(
                               width: double.infinity,
                               padding: const EdgeInsets.all(13),
@@ -435,7 +365,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
-                                      user.registrationError!,
+                                      isOromo
+                                          ? 'Galmeen hin milkoofne. Odeeffannoo keessan mirkaneessaa, irra deebiʼaa yaalaa.'
+                                          : 'ምዝገባው አልተሳካም። ያስገቡትን መረጃ ያረጋግጡና እንደገና ይሞክሩ።',
                                       style: TextStyle(
                                         color: colors.onErrorContainer,
                                         fontSize: 13,
@@ -446,13 +378,12 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                                 ],
                               ),
                             ),
+                            const SizedBox(height: 14),
                           ],
-
-                          const SizedBox(height: 24),
 
                           SizedBox(
                             width: double.infinity,
-                            height: 44,
+                            height: 50,
                             child: FilledButton(
                               onPressed: isLoading
                                   ? null
@@ -474,7 +405,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                                       ),
                                     )
                                   : Text(
-                                      isOromo ? 'Galmaa’a' : 'ይመዝገቡ',
+                                      isOromo ? 'Galmaaʼi' : 'ይመዝገቡ',
                                       style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
@@ -482,19 +413,19 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                                     ),
                             ),
                           ),
+                          const SizedBox(height: 14),
 
-                          const SizedBox(height: 13),
                           Text(
                             isOromo
                                 ? 'Odeeffannoon keessan nageenyaan ni eegama.'
                                 : 'የመለያዎ መረጃ በደህንነት ይጠበቃል።',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: colors.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
 
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -512,9 +443,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                               TextButton(
                                 onPressed: isLoading
                                     ? null
-                                    : () => context.go('/login'),
+                                    : () => context.go('/recover'),
                                 child: Text(
-                                  isOromo ? 'Seeni' : 'ይግቡ',
+                                  isOromo ? 'Herrega deebifadhu' : 'መለያዬን መልስ',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -651,21 +582,6 @@ class _RegistrationBackgroundPainter extends CustomPainter {
             .withValues(alpha: opacity);
 
       canvas.drawCircle(Offset(x, y), i % 5 == 0 ? 2.8 : 1.5, particlePaint);
-    }
-
-    for (int i = 0; i < 3; i++) {
-      final x = w * (0.2 + i * 0.3);
-      final y = h * (0.25 + 0.2 * math.sin(angle + i));
-
-      final accentPaint = Paint()
-        ..color = colors.primary.withValues(alpha: isDark ? 0.18 : 0.10)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-
-      canvas.drawCircle(
-        Offset(x, y),
-        3 + 2 * math.sin(angle + i).abs(),
-        accentPaint,
-      );
     }
   }
 

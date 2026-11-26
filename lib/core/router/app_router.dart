@@ -12,15 +12,14 @@ import '../../features/home/presentation/home_screen.dart';
 import '../../features/mezmur/presentation/category_hymns_screen.dart';
 import '../../features/mezmur/presentation/hymn_reader_screen.dart';
 import '../../features/onboarding/data/auth_demo_provider.dart';
-import '../../features/onboarding/presentation/language_selection_screen.dart';
+
 import '../../features/onboarding/presentation/registration_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
+import '../../features/onboarding/presentation/forgot_password_screen.dart';
 import '../../features/favorites/presentation/favorites_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/notes/presentation/screens/notes_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
-import '../../features/onboarding/presentation/login_screen.dart';
-import '../../features/onboarding/presentation/forgot_password_screen.dart';
 
 GoRouter createAppRouter(
   WidgetRef ref, {
@@ -40,28 +39,26 @@ GoRouter createAppRouter(
         'initialized=${auth.isInitialized}',
       );
 
-      // Keep the splash visible while authentication initializes.
+      // Wait until authentication initialization is complete.
       if (!auth.isInitialized) {
         if (currentPath == '/splash') return null;
         return '/splash';
       }
 
-      // The splash screen controls navigation after its animation.
+      // Let the splash screen control its own navigation.
       if (currentPath == '/splash') return null;
 
-      // Users must register before accessing app content.
+      // Unregistered users can register or recover an existing account.
       if (!auth.isRegistered) {
-        if (currentPath == '/register' ||
-            currentPath == '/login' ||
-            currentPath == '/forgot-password') {
+        if (currentPath == '/register' || currentPath == '/recover') {
           return null;
         }
 
         return '/register';
       }
 
-      // Preserve the existing registered-user welcome flow.
-      if (currentPath == '/register') {
+      // Registered users should continue through the welcome flow.
+      if (currentPath == '/register' || currentPath == '/recover') {
         return '/welcome';
       }
 
@@ -83,14 +80,8 @@ GoRouter createAppRouter(
       ),
 
       GoRoute(
-        path: '/login',
-        name: 'login',
-        builder: (context, state) => const LoginScreen(),
-      ),
-
-      GoRoute(
-        path: '/forgot-password',
-        name: 'forgot-password',
+        path: '/recover',
+        name: 'recover',
         builder: (context, state) => const ForgotPasswordScreen(),
       ),
 
@@ -98,12 +89,6 @@ GoRouter createAppRouter(
         path: '/welcome',
         name: 'welcome',
         builder: (context, state) => const WelcomeScreen(),
-      ),
-
-      GoRoute(
-        path: '/language',
-        name: 'language',
-        builder: (context, state) => const LanguageSelectionScreen(),
       ),
 
       GoRoute(
@@ -268,7 +253,7 @@ class _SplashRedirectState extends ConsumerState<_SplashRedirect>
       }
 
       if (latestAuth.isRegistered) {
-        context.go('/welcome');
+        context.go('/home');
       } else {
         context.go('/register');
       }
@@ -285,8 +270,7 @@ class _SplashRedirectState extends ConsumerState<_SplashRedirect>
   Widget build(BuildContext context) {
     final auth = ref.watch(authDemoProvider);
 
-    // If authentication finishes after the animation,
-    // navigate as soon as both are ready.
+    // Navigate when both authentication and splash animation are ready.
     if (auth.isInitialized && _controller.isCompleted) {
       _tryNavigate();
     }
@@ -297,7 +281,6 @@ class _SplashRedirectState extends ConsumerState<_SplashRedirect>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Existing app icon: unchanged and not animated.
             Image.asset(
               'lib/assets/branding/betamezmur_symbol_transparent.png',
               width: 140,
@@ -307,7 +290,6 @@ class _SplashRedirectState extends ConsumerState<_SplashRedirect>
 
             const SizedBox(height: 18),
 
-            // Only the BetaMezmur name is animated.
             AnimatedBuilder(
               animation: _controller,
               builder: (context, child) {

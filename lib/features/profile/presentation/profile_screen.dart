@@ -59,7 +59,7 @@ class ProfileScreen extends ConsumerWidget {
 
     if (!context.mounted) return;
 
-    context.go('/login');
+    context.go('/recover');
   }
 
   @override

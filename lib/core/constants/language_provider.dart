@@ -10,6 +10,8 @@ final languageProvider = NotifierProvider<LanguageNotifier, AppLanguage>(
 class LanguageNotifier extends Notifier<AppLanguage> {
   static const String _languageKey = 'app_language';
 
+  bool _userChangedLanguage = false;
+
   @override
   AppLanguage build() {
     _loadSavedLanguage();
@@ -20,12 +22,13 @@ class LanguageNotifier extends Notifier<AppLanguage> {
     final preferences = await SharedPreferences.getInstance();
     final savedLanguage = preferences.getString(_languageKey);
 
-    if (!ref.mounted) return;
+    if (!ref.mounted || _userChangedLanguage) return;
 
     state = savedLanguage == 'am' ? AppLanguage.amharic : AppLanguage.oromo;
   }
 
   Future<void> changeLanguage(AppLanguage language) async {
+    _userChangedLanguage = true;
     state = language;
 
     final preferences = await SharedPreferences.getInstance();
