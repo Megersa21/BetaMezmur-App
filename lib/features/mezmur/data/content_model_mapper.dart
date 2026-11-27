@@ -96,6 +96,7 @@ class ContentModelMapper {
       'faarfannaa-hosaa-inaa': '${base}hosina.jpg',
       'faarfannaa-du-aa-ka-uumsa': '${base}tinsae.jpg',
       'faarfannaa-yeroo-hundaa': '${base}yemngizam.jpg',
+      'faarfannaa-bara-haraa': '${base}adis-amet.jpg',
     };
 
     return imagePaths[slug];
