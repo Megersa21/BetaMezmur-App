@@ -82,3 +82,7 @@ betamezmur-admin/npm-debug.log*
 
 # Local release APKs
 /BetaMezmur-Release/
+
+# Local release APK builds
+/release/
+
