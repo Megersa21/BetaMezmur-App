@@ -108,12 +108,16 @@ class HomeScreen extends ConsumerWidget {
                 case 'about':
                   context.push('/about');
                   break;
+
                 case 'share':
+                  const downloadUrl =
+                      'https://github.com/Megersa21/BetaMezmur-Releases/releases/latest';
+
                   SharePlus.instance.share(
                     ShareParams(
                       text: isOromo
-                          ? 'BetaMezmur — Appii faarfannaa Ortodoksii Tawaahidoo Afaan Oromoo fi Afaan Amaaraa dubbisuuf.'
-                          : 'BetaMezmur — የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙሮችን በአማርኛ እና በአፋን ኦሮሞ ለማንበብ የተዘጋጀ መተግበሪያ።',
+                          ? 'BetaMezmur — Appii faarfannaa Ortodoksii Tewaahidoo Itoophiyaa Afaan Oromoo fi Afaan Amaaraatiin dubbisuuf qophaa\'e.\n\n📥 Bilbila Android ammayyaa baay\'eedhaaf ARM64 APK buufachuun ni gorfama.\n\nAPKwwan meeshaalee biroof mijatanis as irraa argachuu dandeessu:\n$downloadUrl'
+                          : 'BetaMezmur — የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙሮችን በአማርኛ እና በአፋን ኦሮሞ ለማንበብ የተዘጋጀ መተግበሪያ።\n\n📥 ለአብዛኞቹ ዘመናዊ Android ስልኮች ARM64 APK ን እንዲያወርዱ እንመክራለን።\n\nሌሎች የስልክ አይነቶች የሚሆኑ APK አማራጮችም እዚህ ይገኛሉ፦\n$downloadUrl',
                       subject: 'BetaMezmur',
                     ),
                   );
@@ -247,21 +251,9 @@ class HomeScreen extends ConsumerWidget {
 
               Center(
                 child: Text(
-                  'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙር',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: secondaryTextColor,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 4),
-
-              Center(
-                child: Text(
-                  'Faarfannaa Ortodoksii Tewaahidoo Itoophiyaa',
+                  isOromo
+                      ? 'Faarfannaa Ortodoksii Tewaahidoo Itoophiyaa'
+                      : 'የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ መዝሙር',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,

@@ -320,7 +320,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                             ],
                             decoration: _inputDecoration(
                               label: isOromo ? 'Lakkoofsa bilbilaa' : 'ስልክ ቁጥር',
-                              hint: '9XXXXXXXX',
+                              hint: '955****80',
                               icon: Icons.phone_outlined,
                               colors: colors,
                             ).copyWith(prefixText: '+251 ', counterText: ''),
@@ -405,7 +405,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                                       ),
                                     )
                                   : Text(
-                                      isOromo ? 'Galmaaʼi' : 'ይመዝገቡ',
+                                      isOromo ? 'Galmaaʼa' : 'ይመዝገቡ',
                                       style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
@@ -445,7 +445,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen>
                                     ? null
                                     : () => context.go('/recover'),
                                 child: Text(
-                                  isOromo ? 'Herrega deebifadhu' : 'መለያዬን መልስ',
+                                  isOromo ? 'Herrega deebifadha' : 'መለያዬን መልስ',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                   ),

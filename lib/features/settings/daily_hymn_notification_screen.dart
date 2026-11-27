@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,17 +20,21 @@ class _DailyHymnNotificationScreenState
     extends ConsumerState<DailyHymnNotificationScreen> {
   bool _isUpdating = false;
 
+  bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   Future<void> _updateNotification({
     required bool isMorning,
     required bool enabled,
+    required bool isOromo,
   }) async {
-    if (_isUpdating) return;
+    if (_isUpdating || !_isAndroid) return;
 
     setState(() => _isUpdating = true);
 
-    final language = ref.read(languageProvider);
-    final isOromo = language == AppLanguage.oromo;
     final service = DailyHymnNotificationService.instance;
+    final notifier = ref.read(dailyHymnNotificationProvider.notifier);
+    final previousSettings = ref.read(dailyHymnNotificationProvider);
 
     try {
       if (enabled) {
@@ -44,8 +49,8 @@ class _DailyHymnNotificationScreenState
             SnackBar(
               content: Text(
                 isOromo
-                    ? 'Hayyamni beeksisaa hin kennamne.'
-                    : 'የማሳወቂያ ፈቃድ አልተሰጠም።',
+                    ? 'Hayyamni beeksisaa ykn hayyamni sa\'aatii sirrii hin kennamne. Mee qindaa\'ina Android ilaala.'
+                    : 'የማሳወቂያ ወይም ትክክለኛ ሰዓት ፈቃድ አልተሰጠም። እባክዎ የAndroid ቅንብሮችን ይመልከቱ።',
               ),
             ),
           );
@@ -53,8 +58,6 @@ class _DailyHymnNotificationScreenState
           return;
         }
       }
-
-      final notifier = ref.read(dailyHymnNotificationProvider.notifier);
 
       if (isMorning) {
         await notifier.setMorningEnabled(enabled);
@@ -74,6 +77,24 @@ class _DailyHymnNotificationScreenState
     } catch (error, stackTrace) {
       debugPrint('Daily Hymn notification update failed: $error');
       debugPrintStack(stackTrace: stackTrace);
+
+      // Restore the previous setting if scheduling fails.
+      try {
+        if (isMorning) {
+          await notifier.setMorningEnabled(previousSettings.morningEnabled);
+        } else {
+          await notifier.setEveningEnabled(previousSettings.eveningEnabled);
+        }
+
+        await service.syncNotifications(
+          morningEnabled: previousSettings.morningEnabled,
+          eveningEnabled: previousSettings.eveningEnabled,
+          isOromo: isOromo,
+          hymns: await ref.read(contentAllHymnsProvider.future),
+        );
+      } catch (rollbackError) {
+        debugPrint('Notification rollback failed: $rollbackError');
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -127,7 +148,7 @@ class _DailyHymnNotificationScreenState
                   Expanded(
                     child: Text(
                       isOromo
-                          ? 'Beeksisa ganamaa fi galgalaa argadhu. Yeroo barbaadde tokko tokkoon banachuu ykn cufuu dandeessa.'
+                          ? 'Beeksisa ganamaa fi galgalaa argadha. Yeroo barbaaddaan tokko tokkoon banachuu ykn cufuu dandeessu.'
                           : 'የጠዋትና የማታ ዕለታዊ የመዝሙር ማሳወቂያዎችን ያግኙ። እያንዳንዱን በተናጠል ማብራት ወይም ማጥፋት ይችላሉ።',
                       style: const TextStyle(height: 1.5),
                     ),
@@ -142,43 +163,69 @@ class _DailyHymnNotificationScreenState
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  secondary: Icon(
-                    Icons.wb_sunny_outlined,
-                    color: colors.primary,
-                  ),
-                  title: Text(isOromo ? 'Faaruu Ganamaa' : 'የጠዋት መዝሙር'),
-                  subtitle: Text(isOromo ? 'Ganama 6:00' : 'ጠዋት 6:00'),
-                  value: settings.morningEnabled,
-                  onChanged: _isUpdating
-                      ? null
-                      : (value) => _updateNotification(
-                          isMorning: true,
-                          enabled: value,
-                        ),
+
+          if (!_isAndroid)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.phone_android, color: colors.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        isOromo
+                            ? 'Beeksisni guyyaa appii Android BetaMezmur irratti qofa  hojjeta. Mee appicha bilbila Android irratti fayyadama.'
+                            : 'የዕለት መዝሙር ማሳወቂያ በAndroid BetaMezmur መተግበሪያ ላይ ብቻ ይሰራል። እባክዎ መተግበሪያውን በAndroid ስልክ ላይ ይጠቀሙ።',
+                        style: const TextStyle(height: 1.5),
+                      ),
+                    ),
+                  ],
                 ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  secondary: Icon(
-                    Icons.nightlight_outlined,
-                    color: colors.primary,
+              ),
+            )
+          else
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary: Icon(
+                      Icons.wb_sunny_outlined,
+                      color: colors.primary,
+                    ),
+                    title: Text(isOromo ? 'Faaruu Ganamaa' : 'የጠዋት መዝሙር'),
+                    subtitle: Text(isOromo ? 'Ganama 12:00' : 'ጠዋት 12:00'),
+                    value: settings.morningEnabled,
+                    onChanged: _isUpdating
+                        ? null
+                        : (value) => _updateNotification(
+                            isMorning: true,
+                            enabled: value,
+                            isOromo: isOromo,
+                          ),
                   ),
-                  title: Text(isOromo ? 'Faaruu Galgalaa' : 'የማታ መዝሙር'),
-                  subtitle: Text(isOromo ? 'Galgala 6:00' : 'ማታ 6:00'),
-                  value: settings.eveningEnabled,
-                  onChanged: _isUpdating
-                      ? null
-                      : (value) => _updateNotification(
-                          isMorning: false,
-                          enabled: value,
-                        ),
-                ),
-              ],
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: Icon(
+                      Icons.nightlight_outlined,
+                      color: colors.primary,
+                    ),
+                    title: Text(isOromo ? 'Faaruu Galgalaa' : 'የማታ መዝሙር'),
+                    subtitle: Text(isOromo ? 'Galgala 12:00' : 'ማታ 12:00'),
+                    value: settings.eveningEnabled,
+                    onChanged: _isUpdating
+                        ? null
+                        : (value) => _updateNotification(
+                            isMorning: false,
+                            enabled: value,
+                            isOromo: isOromo,
+                          ),
+                  ),
+                ],
+              ),
             ),
-          ),
+
           if (_isUpdating) ...[
             const SizedBox(height: 20),
             const Center(child: CircularProgressIndicator()),
