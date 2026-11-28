@@ -453,6 +453,39 @@ export const categoriesApi = {
     };
   },
 
+  async listAssignedCategories(
+    accessToken: string,
+    filters: CategoryFilters = {},
+  ): Promise<PaginatedResponse<AdminCategory>> {
+    const params = new URLSearchParams();
+
+    if (filters.page !== undefined) {
+      params.set('page', String(filters.page));
+    }
+
+    if (filters.limit !== undefined) {
+      params.set('limit', String(filters.limit));
+    }
+
+    const query = params.toString();
+
+    const response = await request<
+      ApiResponse<AdminCategory[]> & {
+        pagination: PaginatedResponse<AdminCategory>['pagination'];
+      }
+    >(`/categories/admin/assigned${query ? `?${query}` : ''}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    return {
+      data: response.data,
+      pagination: response.pagination,
+    };
+  },
+
   async createCategory(
     accessToken: string,
     input: CategoryInput,

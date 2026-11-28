@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import {
   getCategories,
+  getAssignedCategories,
   getCategoryById,
   getCategoryBySlug,
   createCategory as createCategoryService,
@@ -96,6 +97,59 @@ export async function listAllCategories(
 
     res.status(500).json({
       message: 'Failed to retrieve categories.',
+    });
+  }
+}
+
+export async function listAssignedCategories(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
+    if (req.user.role !== 'LANGUAGE_ADMIN' && req.user.role !== 'MINOR_ADMIN') {
+      res.status(403).json({
+        success: false,
+        message: 'You are not authorized to view assigned categories.',
+      });
+      return;
+    }
+
+    const validation = listCategoriesSchema.safeParse(req.query);
+
+    if (!validation.success) {
+      res.status(400).json({
+        message: 'Invalid category query parameters.',
+        errors: validation.error.flatten(),
+      });
+      return;
+    }
+
+    const result = await getAssignedCategories(
+      req.user.id,
+      req.user.role,
+      validation.data,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Assigned categories retrieved successfully.',
+      data: result.data,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    console.error('List assigned categories error:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve assigned categories.',
     });
   }
 }

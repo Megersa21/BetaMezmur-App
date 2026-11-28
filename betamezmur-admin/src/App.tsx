@@ -37,6 +37,15 @@ import ArchivedHymnsView from './components/hymns/ArchivedHymnsView';
 import AuditLogsView from './components/audit-logs/AuditLogsView';
 
 type Role = 'Super Admin' | 'Admin' | 'Language Admin' | 'Minor Admin';
+type HymnPagination = {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+};
+
 type HymnStatus = 'Draft' | 'Pending Approval' | 'Published' | 'Rejected';
 
 type Page =
@@ -197,6 +206,17 @@ function App() {
   const [hymns, setHymns] = useState<Hymn[]>([]);
   const [hymnsLoading, setHymnsLoading] = useState(true);
   const [hymnsError, setHymnsError] = useState('');
+  const [manageHymns, setManageHymns] = useState<Hymn[]>([]);
+  const [manageHymnsLoading, setManageHymnsLoading] = useState(true);
+  const [manageHymnsPagination, setManageHymnsPagination] =
+    useState<HymnPagination>({
+      page: 1,
+      limit: 50,
+      totalItems: 0,
+      totalPages: 0,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    });
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
 
   const [showCategoryForm, setShowCategoryForm] = useState(false);
@@ -238,10 +258,15 @@ function App() {
             ? (
                 await categoriesApi.listAdminCategories(token, {
                   page: 1,
-                  limit: 100,
+                  limit: 50,
                 })
               ).data
-            : await categoriesApi.listCategories();
+            : (
+                await categoriesApi.listAssignedCategories(token, {
+                  page: 1,
+                  limit: 50,
+                })
+              ).data;
 
         if (cancelled) return;
 
@@ -349,6 +374,78 @@ function App() {
     return () => window.clearTimeout(timeout);
   }, [logoutError]);
 
+  async function refreshManageHymns(
+    requestedPage = manageHymnsPagination.page,
+  ) {
+    if (!user || !accessToken) return;
+
+    setManageHymnsLoading(true);
+
+    try {
+      let result = await hymnsApi.listAdminHymns(accessToken, {
+        page: requestedPage,
+        limit: 50,
+      });
+
+      const safePage = Math.max(
+        1,
+        Math.min(requestedPage, result.pagination.totalPages || 1),
+      );
+
+      if (safePage !== requestedPage) {
+        result = await hymnsApi.listAdminHymns(accessToken, {
+          page: safePage,
+          limit: 50,
+        });
+      }
+
+      const currentRole: Role =
+        user.role === 'SUPER_ADMIN'
+          ? 'Super Admin'
+          : user.role === 'ADMIN'
+            ? 'Admin'
+            : user.role === 'LANGUAGE_ADMIN'
+              ? 'Language Admin'
+              : 'Minor Admin';
+
+      const mappedHymns: Hymn[] = result.data.flatMap((item) => {
+        const hymnLanguage = resolveHymnLanguage({
+          name: item.languageName,
+          code: '',
+        });
+
+        if (!hymnLanguage) return [];
+
+        return [
+          {
+            id: item.hymnId,
+            translationId: item.translationId,
+            revisionId: item.revisionId,
+            title: item.title,
+            language: hymnLanguage,
+            category:
+              item.categories?.map((category) => category.name).join(', ') ||
+              '—',
+            lyrics: item.lyrics,
+            source: '',
+            permissionConfirmed: false,
+            status: statusMap[item.status],
+            createdBy: item.createdBy === user.id ? currentRole : 'Unknown',
+          },
+        ];
+      });
+
+      setManageHymns(mappedHymns);
+      setManageHymnsPagination(result.pagination);
+    } catch (error) {
+      setHymnsError(
+        error instanceof Error ? error.message : 'Unable to load hymns.',
+      );
+    } finally {
+      setManageHymnsLoading(false);
+    }
+  }
+
   async function refreshHymns() {
     if (!user || !accessToken) return;
 
@@ -414,6 +511,7 @@ function App() {
       });
 
       setHymns(mappedHymns);
+      await refreshManageHymns();
     } catch (error) {
       setHymnsError(
         error instanceof Error ? error.message : 'Unable to load hymns.',
@@ -1429,8 +1527,10 @@ function App() {
             <ManageHymns
               role={role}
               language={language}
-              hymns={hymns}
-              hymnsLoading={hymnsLoading}
+              hymns={manageHymns}
+              hymnsLoading={manageHymnsLoading}
+              pagination={manageHymnsPagination}
+              onPageChange={(page) => void refreshManageHymns(page)}
               onAdd={() => {
                 setEditingHymn(null);
                 setShowHymnForm(true);
@@ -1690,9 +1790,9 @@ function Dashboard({
         </div>
 
         <HymnTable
-          hymns={visibleHymns.filter(
-            (hymn) => !isMinorAdmin || hymn.createdBy === 'Minor Admin',
-          )}
+          hymns={visibleHymns
+            .filter((hymn) => !isMinorAdmin || hymn.createdBy === 'Minor Admin')
+            .slice(0, 5)}
         />
       </div>
     </section>
@@ -2140,6 +2240,8 @@ function ManageHymns({
   language,
   hymns,
   hymnsLoading,
+  pagination,
+  onPageChange,
   onAdd,
   onEdit,
   onDelete,
@@ -2149,6 +2251,8 @@ function ManageHymns({
   language: Language;
   hymns: Hymn[];
   hymnsLoading: boolean;
+  pagination: HymnPagination;
+  onPageChange: (page: number) => void;
   onAdd: () => void;
   onEdit: (hymn: Hymn) => void;
   onDelete?: (hymn: Hymn) => void;
@@ -2183,7 +2287,7 @@ function ManageHymns({
           <div>
             <h2>{t('hymnCollection')}</h2>
             <p>
-              {visibleHymns.length} {t('hymns')}
+              {pagination.totalItems} {t('hymns')}
             </p>
           </div>
         </div>
@@ -2266,6 +2370,41 @@ function ManageHymns({
               )}
             </tbody>
           </table>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+            flexWrap: 'wrap',
+            marginTop: '20px',
+          }}
+        >
+          <span className="form-hint">
+            Page {pagination.page} of {Math.max(pagination.totalPages, 1)}
+          </span>
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={hymnsLoading || !pagination.hasPreviousPage}
+              onClick={() => onPageChange(pagination.page - 1)}
+            >
+              Previous
+            </button>
+
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={hymnsLoading || !pagination.hasNextPage}
+              onClick={() => onPageChange(pagination.page + 1)}
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
     </section>

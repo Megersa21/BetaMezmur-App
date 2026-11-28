@@ -179,6 +179,101 @@ export async function getCategories(
   };
 }
 
+export async function getAssignedCategories(
+  userId: string,
+  role: 'LANGUAGE_ADMIN' | 'MINOR_ADMIN',
+  query: ListCategoriesQuery,
+): Promise<PaginatedCategories> {
+  const { page, limit } = query;
+  const offset = (page - 1) * limit;
+
+  const eligibilityCondition =
+    role === 'LANGUAGE_ADMIN'
+      ? `EXISTS (
+          SELECT 1
+          FROM language_admins assignment
+          JOIN category_translations assigned_translation
+            ON assigned_translation.language_id = assignment.language_id
+          WHERE assignment.user_id = $1
+            AND assigned_translation.category_id = c.id
+        )`
+      : `EXISTS (
+          SELECT 1
+          FROM minor_admin_categories assignment
+          WHERE assignment.user_id = $1
+            AND assignment.category_id = c.id
+        )`;
+
+  const translationCondition =
+    role === 'LANGUAGE_ADMIN'
+      ? `ct.language_id IN (
+          SELECT language_id
+          FROM language_admins
+          WHERE user_id = $1
+        )`
+      : `EXISTS (
+          SELECT 1
+          FROM minor_admin_categories assignment
+          WHERE assignment.user_id = $1
+            AND assignment.category_id = c.id
+            AND assignment.language_id = ct.language_id
+        )`;
+
+  const [categoriesResult, countResult] = await Promise.all([
+    pool.query<CategoryRow>(
+      `SELECT
+         c.id,
+         c.slug,
+         c.is_active,
+         COALESCE(
+           JSONB_AGG(
+             JSONB_BUILD_OBJECT(
+               'id', ct.id::TEXT,
+               'languageId', ct.language_id::TEXT,
+               'name', ct.name,
+               'description', ct.description
+             )
+             ORDER BY ct.language_id
+           ) FILTER (WHERE ct.id IS NOT NULL),
+           '[]'::JSONB
+         ) AS translations
+       FROM categories c
+       LEFT JOIN category_translations ct
+         ON ct.category_id = c.id
+        AND ${translationCondition}
+       WHERE c.is_active = TRUE
+         AND ${eligibilityCondition}
+       GROUP BY c.id
+       ORDER BY c.slug ASC, c.id ASC
+       LIMIT $2 OFFSET $3`,
+      [userId, limit, offset],
+    ),
+
+    pool.query<CategoryCountRow>(
+      `SELECT COUNT(*) AS total
+       FROM categories c
+       WHERE c.is_active = TRUE
+         AND ${eligibilityCondition}`,
+      [userId],
+    ),
+  ]);
+
+  const totalItems = Number(countResult.rows[0]?.total ?? 0);
+  const totalPages = Math.ceil(totalItems / limit);
+
+  return {
+    data: categoriesResult.rows.map(mapCategory),
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1 && totalPages > 0,
+    },
+  };
+}
+
 // ======================================================
 // GET CATEGORY BY ID
 // ======================================================

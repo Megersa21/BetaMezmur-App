@@ -538,9 +538,9 @@ export async function getAdminHymns(
           revision.revision_number,
           revision.title,
           revision.lyrics,
-          revision.status,
-          revision.created_by,
-          revision.created_at,
+                  revision.status,
+          hymn.created_by AS created_by,
+          hymn.created_at AS created_at,
           revision.updated_at,
           translation.published_revision_id,
           revision.is_published,
@@ -579,7 +579,7 @@ export async function getAdminHymns(
             '[]'::JSONB
           ) AS categories
         ${baseQuery}
-        ORDER BY revision.updated_at DESC, hymn.id DESC
+        ORDER BY hymn.created_at DESC, hymn.id DESC
         LIMIT $${limitPosition}
         OFFSET $${offsetPosition}
       `,

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import {
   listCategories,
   listAllCategories,
+  listAssignedCategories,
   getCategory,
   getCategoryBySlugController,
   createCategory,
@@ -21,6 +22,13 @@ const router = Router();
 
 // Public routes
 router.get('/', listCategories);
+// Assigned categories for Language Admin and Minor Admin
+router.get(
+  '/admin/assigned',
+  authenticate,
+  authorize('LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+  listAssignedCategories,
+);
 router.get('/slug/:slug', getCategoryBySlugController);
 router.get('/:id', getCategory);
 
