@@ -356,10 +356,24 @@ function App() {
     setHymnsError('');
 
     try {
-      const result = await hymnsApi.listAdminHymns(accessToken, {
+      // Fetch the first page.
+      const firstPage = await hymnsApi.listAdminHymns(accessToken, {
         page: 1,
         limit: 100,
       });
+
+      // Keep all hymns from the first page.
+      const allHymns = [...firstPage.data];
+
+      // Fetch every remaining page.
+      for (let page = 2; page <= firstPage.pagination.totalPages; page += 1) {
+        const nextPage = await hymnsApi.listAdminHymns(accessToken, {
+          page,
+          limit: 100,
+        });
+
+        allHymns.push(...nextPage.data);
+      }
 
       const currentRole: Role =
         user.role === 'SUPER_ADMIN'
@@ -370,7 +384,7 @@ function App() {
               ? 'Language Admin'
               : 'Minor Admin';
 
-      const mappedHymns: Hymn[] = result.data.flatMap((item) => {
+      const mappedHymns: Hymn[] = allHymns.flatMap((item) => {
         const hymnLanguage = resolveHymnLanguage({
           name: item.languageName,
           code: '',
