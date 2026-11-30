@@ -13,6 +13,7 @@ export const getCategoryLanguageParamsSchema = z.object({
   categoryId: z.string().regex(/^[1-9]\d*$/, {
     message: 'Category ID must be a positive integer.',
   }),
+
   languageId: z.string().regex(/^[1-9]\d*$/, {
     message: 'Language ID must be a positive integer.',
   }),
@@ -88,6 +89,12 @@ export const listAdminHymnsQuerySchema = z.object({
     .string()
     .regex(/^[1-9]\d*$/, {
       message: 'Language ID must be a positive integer.',
+    })
+    .optional(),
+  categoryId: z
+    .string()
+    .regex(/^[1-9]\d*$/, {
+      message: 'Category ID must be a positive integer.',
     })
     .optional(),
 

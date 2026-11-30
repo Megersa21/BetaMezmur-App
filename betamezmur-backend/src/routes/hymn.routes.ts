@@ -11,6 +11,7 @@ import {
   getPublishedHymnByIdController,
   searchPublishedHymnsController,
   listAdminHymnsController,
+  getHymnContributionsController,
   deleteHymnController,
   restoreHymnController,
   permanentlyDeleteHymnController,
@@ -61,7 +62,13 @@ router.get(
   authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
   listAdminHymnsController,
 );
-
+// Admin hymn contribution report
+router.get(
+  '/admin/contributions',
+  authenticate,
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
+  getHymnContributionsController,
+);
 // Create a new draft revision.
 router.post(
   '/translations/:translationId/revisions',

@@ -35,6 +35,10 @@ import {
   searchPublishedHymnsByLanguage,
   getAdminHymns,
 } from '../services/hymn-query.service.js';
+import {
+  getHymnContributions,
+  type HymnContributionRole,
+} from '../services/hymn-contribution.service.js';
 // ======================================================
 // CREATE HYMN WITH INITIAL TRANSLATION
 // ======================================================
@@ -709,6 +713,55 @@ export async function listAdminHymnsController(
   }
 }
 
+// ======================================================
+// GET ADMIN HYMN CONTRIBUTIONS
+// ======================================================
+
+export async function getHymnContributionsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+      return;
+    }
+
+    const allowedRoles = [
+      'SUPER_ADMIN',
+      'ADMIN',
+      'LANGUAGE_ADMIN',
+      'MINOR_ADMIN',
+    ] as const;
+
+    if (
+      !allowedRoles.includes(req.user.role as (typeof allowedRoles)[number])
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'You are not authorized to access this resource.',
+      });
+      return;
+    }
+
+    const data = await getHymnContributions(
+      req.user.id,
+      req.user.role as HymnContributionRole,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Hymn contributions retrieved successfully.',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 // ======================================================
 // DELETE HYMN (SOFT DELETE)
 // ======================================================
