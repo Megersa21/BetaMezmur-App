@@ -93,6 +93,7 @@ async function runHymnCategoryTests(): Promise<void> {
       'unauthorized-language-admin',
     );
     const ordinaryUserId = await createUser('ORDINARY_USER', 'ordinary-user');
+    const minorAdminId = await createUser('MINOR_ADMIN', 'minor-admin');
 
     userIds = [
       superAdminId,
@@ -100,6 +101,7 @@ async function runHymnCategoryTests(): Promise<void> {
       languageAdminId,
       unauthorizedLanguageAdminId,
       ordinaryUserId,
+      minorAdminId,
     ];
 
     // 2. Assign the Language Admin access to Amharic.
@@ -109,6 +111,14 @@ async function runHymnCategoryTests(): Promise<void> {
         VALUES ($1, 1);
       `,
       [languageAdminId],
+    );
+
+    await client.query(
+      `
+        INSERT INTO minor_admins (user_id, language_id)
+        VALUES ($1, 1);
+      `,
+      [minorAdminId],
     );
 
     // 3. Create a temporary hymn and its Amharic translation.
@@ -177,12 +187,23 @@ async function runHymnCategoryTests(): Promise<void> {
       );
     }
 
-    // Commit fixtures because the service uses separate connections.
-    await client.query('COMMIT');
-
     const [firstCategory, secondCategory, thirdCategory, inactiveCategory] =
       categoryIds;
 
+    await client.query(
+      `
+    INSERT INTO minor_admin_categories (
+      user_id,
+      category_id,
+      language_id
+    )
+    VALUES ($1, $2, 1);
+  `,
+      [minorAdminId, firstCategory],
+    );
+
+    // Commit fixtures because the service uses separate connections.
+    await client.query('COMMIT');
     const superAdmin = {
       userId: superAdminId,
       role: 'SUPER_ADMIN' as UserRole,
@@ -206,6 +227,11 @@ async function runHymnCategoryTests(): Promise<void> {
     const ordinaryUser = {
       userId: ordinaryUserId,
       role: 'ORDINARY_USER' as UserRole,
+    };
+
+    const minorAdmin = {
+      userId: minorAdminId,
+      role: 'MINOR_ADMIN' as UserRole,
     };
 
     // TEST 1: Super Admin assigns multiple categories.
@@ -339,7 +365,35 @@ async function runHymnCategoryTests(): Promise<void> {
       }
     }
 
-    // TEST 11: Super Admin can remove a category.
+    // TEST 11: Minor Admin can assign an explicitly assigned category.
+    const minorAdminResult = await assignCategoriesToHymn(
+      hymnId,
+      [firstCategory],
+      minorAdmin,
+      testPool,
+    );
+    assertTest(
+      minorAdminResult.includes(firstCategory),
+      'Minor Admin can assign an explicitly assigned category.',
+    );
+
+    // TEST 12: Minor Admin cannot assign an unassigned category.
+    await expectServiceError(
+      () =>
+        assignCategoriesToHymn(hymnId, [secondCategory], minorAdmin, testPool),
+      403,
+      'Minor Admin cannot assign a category not assigned to their account.',
+    );
+
+    // TEST 13: Minor Admin cannot remove an unassigned category.
+    await expectServiceError(
+      () =>
+        removeCategoryFromHymn(hymnId, secondCategory, minorAdmin, testPool),
+      403,
+      'Minor Admin cannot remove a category not assigned to their account.',
+    );
+
+    // TEST 14: Super Admin can remove a category.
     await removeCategoryFromHymn(hymnId, firstCategory, superAdmin, testPool);
 
     const afterRemoval = await getHymnCategories(hymnId, testPool);

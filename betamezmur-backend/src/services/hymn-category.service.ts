@@ -91,7 +91,10 @@ async function lockAndAuthorizeHymn(
     return;
   }
 
-  if (manager.role !== 'LANGUAGE_ADMIN') {
+  if (
+    manager.role !== 'LANGUAGE_ADMIN' &&
+    manager.role !== 'MINOR_ADMIN'
+  ) {
     throw new HymnCategoryError(
       'You are not allowed to manage hymn categories.',
       403,
@@ -103,26 +106,110 @@ async function lockAndAuthorizeHymn(
       SELECT EXISTS (
         SELECT 1
         FROM hymn_translations ht
-        INNER JOIN language_admins la
-          ON la.language_id = ht.language_id
         INNER JOIN languages l
           ON l.id = ht.language_id
+         AND l.is_active = TRUE
         WHERE ht.hymn_id = $1
-          AND la.user_id = $2
-          AND l.is_active = TRUE
+          AND (
+            (
+              $3 = 'LANGUAGE_ADMIN'
+              AND EXISTS (
+                SELECT 1
+                FROM language_admins la
+                WHERE la.user_id = $2
+                  AND la.language_id = ht.language_id
+              )
+            )
+            OR
+            (
+              $3 = 'MINOR_ADMIN'
+              AND EXISTS (
+                SELECT 1
+                FROM minor_admins ma
+                WHERE ma.user_id = $2
+                  AND ma.language_id = ht.language_id
+              )
+            )
+          )
       ) AS has_access
     `,
-    [hymnId, manager.userId],
+    [hymnId, manager.userId, manager.role],
   );
 
   if (!accessResult.rows[0]?.has_access) {
     throw new HymnCategoryError(
-      'You do not have access to any language assigned to this hymn.',
+      'You do not have access to the language assigned to this hymn.',
       403,
     );
   }
 }
 
+async function authorizeCategoryAssignments(
+  client: PoolClient,
+  hymnId: string,
+  categoryIds: string[],
+  manager: CategoryManager,
+): Promise<void> {
+  if (manager.role === 'SUPER_ADMIN' || manager.role === 'ADMIN') {
+    return;
+  }
+
+  const result = await client.query<{ authorized_count: string }>(
+    `
+      SELECT COUNT(DISTINCT requested.category_id)::TEXT
+        AS authorized_count
+      FROM UNNEST($3::BIGINT[]) AS requested(category_id)
+      WHERE EXISTS (
+        SELECT 1
+        FROM hymn_translations ht
+        INNER JOIN category_translations ct
+          ON ct.category_id = requested.category_id
+         AND ct.language_id = ht.language_id
+        INNER JOIN languages l
+          ON l.id = ht.language_id
+         AND l.is_active = TRUE
+        WHERE ht.hymn_id = $1
+          AND (
+            (
+              $4 = 'LANGUAGE_ADMIN'
+              AND EXISTS (
+                SELECT 1
+                FROM language_admins la
+                WHERE la.user_id = $2
+                  AND la.language_id = ht.language_id
+              )
+            )
+            OR
+            (
+              $4 = 'MINOR_ADMIN'
+              AND EXISTS (
+                SELECT 1
+                FROM minor_admins ma
+                INNER JOIN minor_admin_categories mac
+                  ON mac.user_id = ma.user_id
+                 AND mac.language_id = ma.language_id
+                WHERE ma.user_id = $2
+                  AND ma.language_id = ht.language_id
+                  AND mac.category_id = requested.category_id
+              )
+            )
+          )
+      )
+    `,
+    [hymnId, manager.userId, categoryIds, manager.role],
+  );
+
+  const authorizedCount = Number(result.rows[0]?.authorized_count ?? 0);
+
+  if (authorizedCount !== categoryIds.length) {
+    throw new HymnCategoryError(
+      manager.role === 'MINOR_ADMIN'
+        ? 'You can only assign categories explicitly assigned to your account and language.'
+        : 'One or more categories are not available in your assigned language.',
+      403,
+    );
+  }
+}
 /**
  * Assigns multiple categories atomically.
  *
@@ -147,6 +234,12 @@ export async function assignCategoriesToHymn(
     transactionStarted = true;
 
     await lockAndAuthorizeHymn(client, hymnId, manager);
+    await authorizeCategoryAssignments(
+      client,
+      hymnId,
+      uniqueCategoryIds,
+      manager,
+    );
 
     const categoriesResult = await client.query(
       `
@@ -219,6 +312,12 @@ export async function removeCategoryFromHymn(
     transactionStarted = true;
 
     await lockAndAuthorizeHymn(client, hymnId, manager);
+    await authorizeCategoryAssignments(
+      client,
+      hymnId,
+      [categoryId],
+      manager,
+    );
 
     const result = await client.query(
       `
