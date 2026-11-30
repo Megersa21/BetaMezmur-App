@@ -18,7 +18,7 @@ router.get('/:hymnId/categories', getHymnCategoriesController);
 router.post(
   '/:hymnId/categories',
   authenticate,
-  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
   assignHymnCategories,
 );
 
@@ -26,7 +26,7 @@ router.post(
 router.delete(
   '/:hymnId/categories/:categoryId',
   authenticate,
-  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN'),
+  authorize('SUPER_ADMIN', 'ADMIN', 'LANGUAGE_ADMIN', 'MINOR_ADMIN'),
   removeHymnCategory,
 );
 

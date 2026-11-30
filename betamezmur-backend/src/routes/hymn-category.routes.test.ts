@@ -252,6 +252,13 @@ async function runRouteTests(): Promise<void> {
       { categoryIds: [firstCategory, secondCategory] },
     );
 
+    console.log('\n===== SUPER ADMIN API DEBUG =====');
+    console.log('Status:', superAdminAssign.status);
+    console.log('Response:', await superAdminAssign.clone().text());
+    console.log('Hymn ID:', hymnId);
+    console.log('Category IDs:', [firstCategory, secondCategory]);
+    console.log('=================================\n');
+
     assertTest(
       superAdminAssign.status === 200,
       'Super Admin can assign multiple categories.',

@@ -351,6 +351,7 @@ function App() {
       return;
     }
 
+    const token = accessToken;
     let cancelled = false;
 
     async function loadHymnContributions() {
@@ -358,7 +359,7 @@ function App() {
       setHymnContributionsError('');
 
       try {
-        const data = await hymnsApi.getContributions(accessToken);
+        const data = await hymnsApi.getContributions(token);
 
         if (!cancelled) {
           setHymnContributions(data);
@@ -990,20 +991,23 @@ function App() {
           },
         );
 
-        // If a category was chosen, find and assign it
-        const cat = adminCategories.find(
-          (c) =>
-            c.slug === values.category ||
-            c.translations.some((t) => t.name === values.category),
-        );
-        if (cat) {
-          try {
-            await hymnsApi.assignCategories(accessToken, created.hymnId, [
-              cat.id,
-            ]);
-          } catch {
-            // non-fatal category assignment
+        // Assign the selected category before submitting the hymn.
+        if (values.category?.trim()) {
+          const cat = adminCategories.find(
+            (c) =>
+              c.slug === values.category ||
+              c.translations.some((t) => t.name === values.category),
+          );
+
+          if (!cat) {
+            throw new Error(
+              'The selected category could not be found. Please refresh the category list and try again.',
+            );
           }
+
+          await hymnsApi.assignCategories(accessToken, created.hymnId, [
+            cat.id,
+          ]);
         }
 
         // If submitted for approval (or not draft)
