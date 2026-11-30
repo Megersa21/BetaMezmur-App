@@ -25,6 +25,7 @@ import {
   notificationsApi,
   type AdminCategory,
   type AdminHymnStatus,
+  type HymnContribution,
   type Language as ApiLanguage,
 } from './services/api';
 import ForgotPasswordPage from './auth/ForgotPasswordPage';
@@ -197,6 +198,7 @@ function App() {
   const [activePage, setActivePage] = useState<Page>('Dashboard');
   const [categories, setCategories] = useState<Category[]>([]);
   const [adminCategories, setAdminCategories] = useState<AdminCategory[]>([]);
+
   const [availableLanguages, setAvailableLanguages] = useState<ApiLanguage[]>(
     [],
   );
@@ -208,6 +210,10 @@ function App() {
   const [hymnsError, setHymnsError] = useState('');
   const [manageHymns, setManageHymns] = useState<Hymn[]>([]);
   const [manageHymnsLoading, setManageHymnsLoading] = useState(true);
+  const [manageHymnSearch, setManageHymnSearch] = useState('');
+  const [manageHymnLanguageId, setManageHymnLanguageId] = useState('');
+
+  const [manageHymnCategoryId, setManageHymnCategoryId] = useState('');
   const [manageHymnsPagination, setManageHymnsPagination] =
     useState<HymnPagination>({
       page: 1,
@@ -218,6 +224,12 @@ function App() {
       hasPreviousPage: false,
     });
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+  const [hymnContributions, setHymnContributions] = useState<
+    HymnContribution[]
+  >([]);
+  const [hymnContributionsLoading, setHymnContributionsLoading] =
+    useState(false);
+  const [hymnContributionsError, setHymnContributionsError] = useState('');
 
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -305,11 +317,7 @@ function App() {
         });
 
         setAvailableLanguages(languageList);
-        setAdminCategories(
-          currentUser.role === 'SUPER_ADMIN' || currentUser.role === 'ADMIN'
-            ? categoryList
-            : [],
-        );
+        setAdminCategories(categoryList);
         setCategories(mappedCategories);
         console.log('CATEGORY API DATA:', categoryList);
         console.log('MAPPED CATEGORIES:', mappedCategories);
@@ -329,6 +337,48 @@ function App() {
     }
 
     void loadCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, accessToken]);
+
+  useEffect(() => {
+    if (!user || !accessToken) {
+      setHymnContributions([]);
+      setHymnContributionsLoading(false);
+      setHymnContributionsError('');
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadHymnContributions() {
+      setHymnContributionsLoading(true);
+      setHymnContributionsError('');
+
+      try {
+        const data = await hymnsApi.getContributions(accessToken);
+
+        if (!cancelled) {
+          setHymnContributions(data);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setHymnContributionsError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load hymn contributions.',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setHymnContributionsLoading(false);
+        }
+      }
+    }
+
+    void loadHymnContributions();
 
     return () => {
       cancelled = true;
@@ -376,7 +426,17 @@ function App() {
 
   async function refreshManageHymns(
     requestedPage = manageHymnsPagination.page,
+    filterOverrides?: {
+      q?: string;
+      languageId?: string;
+      categoryId?: string;
+    },
   ) {
+    const filters = {
+      q: filterOverrides?.q ?? manageHymnSearch,
+      languageId: filterOverrides?.languageId ?? manageHymnLanguageId,
+      categoryId: filterOverrides?.categoryId ?? manageHymnCategoryId,
+    };
     if (!user || !accessToken) return;
 
     setManageHymnsLoading(true);
@@ -385,6 +445,9 @@ function App() {
       let result = await hymnsApi.listAdminHymns(accessToken, {
         page: requestedPage,
         limit: 50,
+        ...(filters.q ? { q: filters.q } : {}),
+        ...(filters.languageId ? { languageId: filters.languageId } : {}),
+        ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
       });
 
       const safePage = Math.max(
@@ -396,6 +459,9 @@ function App() {
         result = await hymnsApi.listAdminHymns(accessToken, {
           page: safePage,
           limit: 50,
+          ...(filters.q ? { q: filters.q } : {}),
+          ...(filters.languageId ? { languageId: filters.languageId } : {}),
+          ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
         });
       }
 
@@ -1465,6 +1531,9 @@ function App() {
             hasHymnLanguageAssignment={hasHymnLanguageAssignment}
             categoriesCount={categories.length}
             hymns={hymns}
+            hymnContributions={hymnContributions}
+            hymnContributionsLoading={hymnContributionsLoading}
+            hymnContributionsError={hymnContributionsError}
             onNavigate={navigate}
           />
         )}
@@ -1528,8 +1597,38 @@ function App() {
               role={role}
               language={language}
               hymns={manageHymns}
+              interfaceLanguage={interfaceLanguage}
+              availableLanguages={availableLanguages}
               hymnsLoading={manageHymnsLoading}
               pagination={manageHymnsPagination}
+              categories={adminCategories}
+              search={manageHymnSearch}
+              selectedCategoryId={manageHymnCategoryId}
+              selectedLanguageId={manageHymnLanguageId}
+              onLanguageChange={(value) => {
+                setManageHymnLanguageId(value);
+                void refreshManageHymns(1, {
+                  q: manageHymnSearch,
+                  languageId: value,
+                  categoryId: manageHymnCategoryId,
+                });
+              }}
+              onSearchChange={(value) => {
+                setManageHymnSearch(value);
+                void refreshManageHymns(1, {
+                  q: value,
+
+                  categoryId: manageHymnCategoryId,
+                });
+              }}
+              onCategoryChange={(value) => {
+                setManageHymnCategoryId(value);
+                void refreshManageHymns(1, {
+                  q: manageHymnSearch,
+
+                  categoryId: value,
+                });
+              }}
               onPageChange={(page) => void refreshManageHymns(page)}
               onAdd={() => {
                 setEditingHymn(null);
@@ -1577,6 +1676,9 @@ function Dashboard({
   hasHymnLanguageAssignment,
   categoriesCount,
   hymns,
+  hymnContributions,
+  hymnContributionsLoading,
+  hymnContributionsError,
   onNavigate,
 }: {
   role: Role;
@@ -1584,6 +1686,9 @@ function Dashboard({
   hasHymnLanguageAssignment: boolean;
   categoriesCount: number;
   hymns: Hymn[];
+  hymnContributions: HymnContribution[];
+  hymnContributionsLoading: boolean;
+  hymnContributionsError: string;
   onNavigate: (page: Page) => void;
 }) {
   const { t } = useLanguage();
@@ -1767,7 +1872,73 @@ function Dashboard({
           </div>
         </div>
       )}
+      <div className="content-card">
+        <div className="section-heading">
+          <div>
+            <h2>Hymn Contributions</h2>
+            <p>Hymns originally added by each administrator</p>
+          </div>
+        </div>
 
+        {hymnContributionsLoading ? (
+          <p>Loading hymn contributions...</p>
+        ) : hymnContributionsError ? (
+          <p role="alert">{hymnContributionsError}</p>
+        ) : hymnContributions.length === 0 ? (
+          <p>
+            No administrator hymn contributions found in your assigned scope.
+          </p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left', padding: '12px' }}>
+                    Administrator
+                  </th>
+                  <th style={{ textAlign: 'left', padding: '12px' }}>Role</th>
+                  <th style={{ textAlign: 'right', padding: '12px' }}>
+                    Hymns Added
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {hymnContributions.map((contribution) => {
+                  const contributionRole: Record<
+                    HymnContribution['role'],
+                    string
+                  > = {
+                    SUPER_ADMIN: 'Super Admin',
+                    ADMIN: 'Admin',
+                    LANGUAGE_ADMIN: 'Language Admin',
+                    MINOR_ADMIN: 'Minor Admin',
+                  };
+
+                  return (
+                    <tr key={contribution.userId}>
+                      <td style={{ padding: '12px' }}>
+                        {contribution.fullName}
+                      </td>
+                      <td style={{ padding: '12px' }}>
+                        {contributionRole[contribution.role]}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: 'right',
+                          padding: '12px',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {contribution.hymnCount}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
       {isMinorAdmin && (
         <div className="content-card notice-card">
           <h2>{t('submissionReminder')}</h2>
@@ -1969,6 +2140,7 @@ function HymnForm({
   role: Role;
   language: Language;
   interfaceLanguage: 'en' | 'am' | 'om';
+
   categories: Category[];
   initialHymn: Hymn | null;
   serverError: string;
@@ -2241,6 +2413,15 @@ function ManageHymns({
   hymns,
   hymnsLoading,
   pagination,
+  interfaceLanguage,
+  availableLanguages,
+  categories,
+  search,
+  selectedCategoryId,
+  selectedLanguageId,
+  onLanguageChange,
+  onSearchChange,
+  onCategoryChange,
   onPageChange,
   onAdd,
   onEdit,
@@ -2252,6 +2433,17 @@ function ManageHymns({
   hymns: Hymn[];
   hymnsLoading: boolean;
   pagination: HymnPagination;
+  interfaceLanguage: 'en' | 'am' | 'om';
+  availableLanguages: ApiLanguage[];
+  categories: AdminCategory[];
+  search: string;
+
+  selectedCategoryId: string;
+  selectedLanguageId: string;
+  onLanguageChange: (value: string) => void;
+  onSearchChange: (value: string) => void;
+
+  onCategoryChange: (value: string) => void;
   onPageChange: (page: number) => void;
   onAdd: () => void;
   onEdit: (hymn: Hymn) => void;
@@ -2261,10 +2453,16 @@ function ManageHymns({
   const { t } = useLanguage();
 
   const isGlobalAdmin = role === 'Super Admin' || role === 'Admin';
-
-  const visibleHymns = isGlobalAdmin
-    ? hymns
-    : hymns.filter((hymn) => hymn.language === language);
+  const visibleLanguages = isGlobalAdmin
+    ? availableLanguages
+    : availableLanguages.filter((item) =>
+        categories.some((category) =>
+          category.translations.some(
+            (translation) => translation.languageId === item.id,
+          ),
+        ),
+      );
+  const visibleHymns = hymns;
 
   return (
     <section className="page-content">
@@ -2284,6 +2482,85 @@ function ManageHymns({
 
       <div className="content-card">
         <div className="section-heading">
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: '12px',
+              width: '100%',
+              marginBottom: '20px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <input
+              type="search"
+              value={search}
+              placeholder="Search hymns by title or lyrics..."
+              onChange={(event) => onSearchChange(event.target.value)}
+              style={{
+                flex: '0 1 320px',
+                width: '320px',
+                maxWidth: '100%',
+                minWidth: '180px',
+                padding: '10px 12px',
+                border: '1px solid var(--border-color, #d1d5db)',
+                borderRadius: '8px',
+              }}
+            />
+
+            <select
+              value={selectedCategoryId}
+              onChange={(event) => onCategoryChange(event.target.value)}
+              style={{
+                flex: '0 1 220px',
+                minWidth: '180px',
+                padding: '10px 12px',
+                border: '1px solid var(--border-color, #d1d5db)',
+                borderRadius: '8px',
+              }}
+            >
+              <option value="">All categories</option>
+              {categories.map((category) => {
+                const preferredLanguage = availableLanguages.find(
+                  (item) => item.code.toLowerCase() === interfaceLanguage,
+                );
+
+                const translation = preferredLanguage
+                  ? (category.translations.find(
+                      (item) => item.languageId === preferredLanguage.id,
+                    ) ?? category.translations[0])
+                  : category.translations[0];
+
+                return (
+                  <option key={category.id} value={category.id}>
+                    {translation?.name ?? category.slug}
+                  </option>
+                );
+              })}
+            </select>
+            <select
+              value={selectedLanguageId}
+              onChange={(event) => onLanguageChange(event.target.value)}
+              style={{
+                flex: '0 1 200px',
+                width: '200px',
+                maxWidth: '100%',
+                minWidth: '160px',
+                padding: '10px 12px',
+                border: '1px solid var(--border-color, #d1d5db)',
+                borderRadius: '8px',
+              }}
+            >
+              <option value="">All languages</option>
+              {visibleLanguages.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.nativeName || item.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <h2>{t('hymnCollection')}</h2>
             <p>

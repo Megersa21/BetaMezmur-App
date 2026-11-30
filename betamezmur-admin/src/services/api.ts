@@ -134,6 +134,13 @@ export type AdminHymn = {
   isPublished: boolean;
   categories: AdminHymnCategory[];
 };
+
+export type HymnContribution = {
+  userId: string;
+  fullName: string;
+  role: 'SUPER_ADMIN' | 'ADMIN' | 'LANGUAGE_ADMIN' | 'MINOR_ADMIN';
+  hymnCount: number;
+};
 export type AdminHymnCategory = {
   id: string;
   slug: string;
@@ -145,6 +152,7 @@ export type AdminHymnFilters = {
   q?: string;
   status?: AdminHymnStatus;
   languageId?: string;
+  categoryId?: string;
 };
 
 // ======================================================
@@ -603,6 +611,9 @@ export const hymnsApi = {
     if (filters.languageId) {
       params.set('languageId', filters.languageId);
     }
+    if (filters.categoryId) {
+      params.set('categoryId', filters.categoryId);
+    }
 
     const query = params.toString();
     const endpoint = `/hymns/admin${query ? `?${query}` : ''}`;
@@ -623,7 +634,19 @@ export const hymnsApi = {
       pagination: response.pagination,
     };
   },
+  async getContributions(accessToken: string): Promise<HymnContribution[]> {
+    const response = await request<ApiResponse<HymnContribution[]>>(
+      '/hymns/admin/contributions',
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
 
+    return response.data;
+  },
   async approveRevision(
     accessToken: string,
     translationId: string,
