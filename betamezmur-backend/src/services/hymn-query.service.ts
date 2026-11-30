@@ -380,6 +380,7 @@ export interface ListAdminHymnsQuery {
   q?: string;
   status?: 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
   languageId?: string;
+  categoryId?: string;
   archived?: boolean;
 }
 
@@ -427,7 +428,7 @@ export async function getAdminHymns(
   userRole: 'SUPER_ADMIN' | 'ADMIN' | 'LANGUAGE_ADMIN' | 'MINOR_ADMIN',
   query: ListAdminHymnsQuery,
 ): Promise<PaginatedAdminHymns> {
-  const { page, limit, q, status, languageId } = query;
+  const { page, limit, q, status, languageId, categoryId } = query;
   const offset = (page - 1) * limit;
 
   const values: unknown[] = [userId, userRole];
@@ -474,6 +475,17 @@ export async function getAdminHymns(
   if (languageId) {
     values.push(languageId);
     conditions.push(`translation.language_id = $${values.length}`);
+  }
+  if (categoryId) {
+    values.push(Number(categoryId));
+    conditions.push(`
+      EXISTS (
+        SELECT 1
+        FROM hymn_categories AS category_filter
+        WHERE category_filter.hymn_id = hymn.id
+          AND category_filter.category_id = $${values.length}
+      )
+    `);
   }
 
   if (status) {
